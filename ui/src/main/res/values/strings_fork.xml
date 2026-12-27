@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fork_totp_autofill_subtitle_default">Fill verification code</string>
+    <string name="fork_totp_autofill_unlock_title">Unlock Bitwarden</string>
+    <string name="fork_totp_autofill_unlock_subtitle">Fill verification code</string>
+    <string name="fork_totp_picker_title">Choose verification code</string>
+</resources>

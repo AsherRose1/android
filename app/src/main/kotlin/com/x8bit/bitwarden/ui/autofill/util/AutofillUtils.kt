@@ -43,4 +43,9 @@ private fun getAutofillSuggestionCipherType(
             autofillAppInfo.context,
             BitwardenString.type_identity,
         )
+
+        is AutofillCipher.Totp -> ContextCompat.getString(
+            autofillAppInfo.context,
+            BitwardenString.verification_code_totp,
+        )
     }

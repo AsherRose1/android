@@ -110,4 +110,18 @@ sealed class AutofillCipher {
         override val isTotpEnabled: Boolean
             get() = false
     }
+
+    /**
+     * The TOTP [AutofillCipher] model used for authentication-gated single-field OTP fill.
+     * Intentionally holds NO TOTP secret or generated digits.
+     */
+    data class Totp(
+        override val cipherId: String?,
+        override val name: String,
+        override val subtitle: String,
+        @DrawableRes override val iconRes: Int = BitwardenDrawable.ic_key,
+    ) : AutofillCipher() {
+        override val isTotpEnabled: Boolean
+            get() = true
+    }
 }

@@ -13,9 +13,11 @@ import com.x8bit.bitwarden.data.autofill.builder.FillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.builder.FilledDataBuilder
 import com.x8bit.bitwarden.data.autofill.builder.SaveInfoBuilder
 import com.x8bit.bitwarden.data.autofill.model.AutofillAppInfo
+import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
 import com.x8bit.bitwarden.data.autofill.model.AutofillRequest
 import com.x8bit.bitwarden.data.autofill.model.AutofillSaveItem
 import com.x8bit.bitwarden.data.autofill.parser.AutofillParser
+import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.util.createAutofillSavedItemIntentSender
 import com.x8bit.bitwarden.data.autofill.util.logName
 import com.x8bit.bitwarden.data.autofill.util.toAutofillSaveItem
@@ -42,6 +44,7 @@ class AutofillProcessorImpl(
     private val parser: AutofillParser,
     private val saveInfoBuilder: SaveInfoBuilder,
     private val settingsRepository: SettingsRepository,
+    private val totpFillResponseBuilder: TotpFillResponseBuilder,
 ) : AutofillProcessor {
 
     /**
@@ -261,6 +264,21 @@ class AutofillProcessorImpl(
         when (autofillRequest) {
             is AutofillRequest.Fillable -> {
                 Timber.d("Autofill request is Fillable -- ${fillRequest.id}")
+                if (autofillRequest.partition is AutofillPartition.Totp) {
+                    val totpResponse = totpFillResponseBuilder.build(
+                        autofillAppInfo = autofillAppInfo,
+                        autofillRequest = autofillRequest,
+                        totpPartition = autofillRequest.partition,
+                    )
+                    @Suppress("TooGenericExceptionCaught")
+                    try {
+                        Timber.d("Autofill request success: Totp -- ${fillRequest.id}")
+                        fillCallback.onSuccess(totpResponse)
+                    } catch (e: RuntimeException) {
+                        Timber.e(e, "Autofill Error")
+                    }
+                    return
+                }
                 // Fulfill the [autofillRequest].
                 val filledData = filledDataBuilder.build(
                     autofillRequest = autofillRequest,

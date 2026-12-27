@@ -30,6 +30,9 @@ import com.x8bit.bitwarden.data.autofill.processor.AutofillProcessor
 import com.x8bit.bitwarden.data.autofill.processor.AutofillProcessorImpl
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProvider
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProviderImpl
+import com.x8bit.bitwarden.data.autofill.totp.TotpDatasetFactory
+import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
+import com.x8bit.bitwarden.data.autofill.totp.TotpPendingFillStore
 import com.x8bit.bitwarden.data.platform.datasource.disk.SettingsDiskSource
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.FirstTimeActionManager
@@ -175,6 +178,7 @@ object AutofillModule {
         policyManager: PolicyManager,
         saveInfoBuilder: SaveInfoBuilder,
         settingsRepository: SettingsRepository,
+        totpFillResponseBuilder: TotpFillResponseBuilder,
     ): AutofillProcessor =
         AutofillProcessorImpl(
             dispatcherManager = dispatcherManager,
@@ -185,7 +189,30 @@ object AutofillModule {
             policyManager = policyManager,
             saveInfoBuilder = saveInfoBuilder,
             settingsRepository = settingsRepository,
+            totpFillResponseBuilder = totpFillResponseBuilder,
         )
+
+    @Singleton
+    @Provides
+    fun providesTotpPendingFillStore(
+        clock: Clock,
+    ): TotpPendingFillStore = TotpPendingFillStore(clock = clock)
+
+    @Singleton
+    @Provides
+    fun providesTotpDatasetFactory(
+        pendingFillStore: TotpPendingFillStore,
+    ): TotpDatasetFactory = TotpDatasetFactory(pendingFillStore = pendingFillStore)
+
+    @Singleton
+    @Provides
+    fun providesTotpFillResponseBuilder(
+        autofillCipherProvider: AutofillCipherProvider,
+        totpDatasetFactory: TotpDatasetFactory,
+    ): TotpFillResponseBuilder = TotpFillResponseBuilder(
+        autofillCipherProvider = autofillCipherProvider,
+        totpDatasetFactory = totpDatasetFactory,
+    )
 
     @Singleton
     @Provides
