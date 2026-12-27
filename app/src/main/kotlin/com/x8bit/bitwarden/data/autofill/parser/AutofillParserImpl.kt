@@ -18,6 +18,7 @@ import com.x8bit.bitwarden.data.autofill.parser.util.logWindowNodeStart
 import com.x8bit.bitwarden.data.autofill.util.buildFillAssistViews
 import com.x8bit.bitwarden.data.autofill.util.buildPackageNameOrNull
 import com.x8bit.bitwarden.data.autofill.util.buildUriOrNull
+import com.x8bit.bitwarden.data.autofill.util.extractTextValue
 import com.x8bit.bitwarden.data.autofill.util.getInlinePresentationSpecs
 import com.x8bit.bitwarden.data.autofill.util.getMaxInlineSuggestionsCount
 import com.x8bit.bitwarden.data.autofill.util.isEmailField
@@ -106,6 +107,7 @@ internal class AutofillParserImpl(
     private val settingsRepository: SettingsRepository,
     private val fillAssistManager: FillAssistManager,
     private val featureFlagManager: FeatureFlagManager,
+    private val totpAutofillParserHelper: TotpAutofillParserHelper = TotpAutofillParserHelper(),
 ) : AutofillParser {
     override fun parse(
         autofillAppInfo: AutofillAppInfo,
@@ -234,7 +236,10 @@ internal class AutofillParserImpl(
         // Find the focused view, or fallback to the first fillable item on the screen (so
         // we at least have something to hook into). If heuristics found nothing at all, only
         // give fill-assist a chance to rescue the page when it's actually enabled -- otherwise
-        // the view is unfillable since there are no focused views.
+        // try single-field TOTP fallback before returning Unfillable.
+        val packageName = traversalDataList.buildPackageNameOrNull(
+            assistStructure = assistStructure,
+        )
         val focusedView = autofillViews.firstFocusedOrNull()
             ?: if (isFillAssistEnabled) {
                 traversalDataList
@@ -243,100 +248,169 @@ internal class AutofillParserImpl(
             } else {
                 null
             }
-            ?: return unfillable(
+        val (partition, uri) = if (focusedView == null) {
+            val totpPartition = totpAutofillParserHelper.parseFocusedTotpPartition(
+                structure = assistStructure,
+                claimedAutofillIds = emptySet(),
+                toAutofillViewData = { node, parentWebsite ->
+                    node.toTotpAutofillViewData(
+                        parentWebsite = parentWebsite,
+                        urlBarWebsite = urlBarWebsite,
+                    )
+                },
+            ) ?: return unfillable(
                 reason = UnfillableReason.NO_CANDIDATE_VIEWS,
                 requestId = fillRequest?.id,
                 context = "views=${traversalDataList.sumOf { it.autofillViews.size }} " +
                     "fillableViews=${autofillViews.size} " +
                     "fillAssist=$isFillAssistEnabled",
             )
+            val totpUri = totpPartition.view.buildUriOrNull(packageName = packageName)
+            if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(totpUri)) {
+                return unfillable(
+                    reason = UnfillableReason.BLOCKED_URI,
+                    requestId = fillRequest?.id,
+                    context = blockedUriContext(
+                        focusedView = totpPartition.view,
+                        urlBarWebsite = urlBarWebsite,
+                        uri = totpUri,
+                    ),
+                )
+            }
+            totpPartition to totpUri
+        } else {
+            val initialUri = focusedView.buildUriOrNull(packageName = packageName)
 
-        val packageName = traversalDataList.buildPackageNameOrNull(
-            assistStructure = assistStructure,
-        )
-        val uri = focusedView.buildUriOrNull(packageName = packageName)
+            // The view is unfillable if the URI is block listed.
+            if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(initialUri)) {
+                return unfillable(
+                    reason = UnfillableReason.BLOCKED_URI,
+                    requestId = fillRequest?.id,
+                    context = blockedUriContext(
+                        focusedView = focusedView,
+                        urlBarWebsite = urlBarWebsite,
+                        uri = initialUri,
+                    ),
+                )
+            }
 
-        // The view is unfillable if the URI is block listed.
-        if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(uri)) {
-            return unfillable(
-                reason = UnfillableReason.BLOCKED_URI,
-                requestId = fillRequest?.id,
-                context = blockedUriContext(
+            // Looked up once: reading the rules decodes them from disk.
+            val hostRules = if (isFillAssistEnabled) {
+                getFillAssistHostRulesOrNull(uri = initialUri)
+            } else {
+                null
+            }
+            val effectiveViews = if (hostRules != null) {
+                autofillViews.toEffectiveViews(
+                    assistStructure = assistStructure,
+                    hostRules = hostRules,
                     focusedView = focusedView,
                     urlBarWebsite = urlBarWebsite,
-                    uri = uri,
-                ),
-            )
-        }
-
-        // Looked up once: reading the rules decodes them from disk.
-        val hostRules = if (isFillAssistEnabled) getFillAssistHostRulesOrNull(uri = uri) else null
-        val effectiveViews = if (hostRules != null) {
-            autofillViews.toEffectiveViews(
-                assistStructure = assistStructure,
-                hostRules = hostRules,
-                focusedView = focusedView,
-                urlBarWebsite = urlBarWebsite,
-                isIdentityAutofillEnabled = isIdentityAutofillEnabled,
-            )
-        } else {
-            autofillViews
-        }
-
-        val effectiveFocusedView = effectiveViews.firstFocusedOrNull()
-            ?: return unfillable(
-                reason = UnfillableReason.NO_FOCUSED_VIEW_AFTER_FILL_ASSIST,
-                requestId = fillRequest?.id,
-                context = noFocusedViewContext(
-                    effectiveViews = effectiveViews,
-                    heuristicViews = autofillViews,
-                    traversalDataList = traversalDataList,
-                    hasHostRules = hostRules != null,
-                ),
-            )
-
-        // Choose the first focused partition of data for fulfillment.
-        val partition = when (effectiveFocusedView) {
-            is AutofillView.Card -> {
-                AutofillPartition.Card(
-                    views = effectiveViews.filterIsInstance<AutofillView.Card>(),
+                    isIdentityAutofillEnabled = isIdentityAutofillEnabled,
                 )
+            } else {
+                autofillViews
             }
 
-            is AutofillView.Login -> {
-                AutofillPartition.Login(
-                    views = effectiveViews.filterIsInstance<AutofillView.Login>(),
-                )
-            }
+            // Hard-reject any focused node already claimed by Fill Assist, Login, Card, or
+            // Identity parsers.
+            val claimedAutofillIds = effectiveViews.map { it.data.autofillId }.toSet()
+            val focusedTotpPartition = totpAutofillParserHelper.parseFocusedTotpPartition(
+                structure = assistStructure,
+                claimedAutofillIds = claimedAutofillIds,
+                toAutofillViewData = { node, parentWebsite ->
+                    node.toTotpAutofillViewData(
+                        parentWebsite = parentWebsite,
+                        urlBarWebsite = urlBarWebsite,
+                    )
+                },
+            )
 
-            is AutofillView.Identity -> {
-                // Gated behind FlagKey.IdentityAutofill until the feature is ready for
-                // production; disabled matches this partition's pre-feature behavior.
-                if (!isIdentityAutofillEnabled) {
+            if (focusedTotpPartition != null) {
+                val totpUri = focusedTotpPartition.view.buildUriOrNull(packageName = packageName)
+                if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
+                        .contains(totpUri)
+                ) {
                     return unfillable(
-                        reason = UnfillableReason.IDENTITY_FLAG_OFF,
+                        reason = UnfillableReason.BLOCKED_URI,
                         requestId = fillRequest?.id,
+                        context = blockedUriContext(
+                            focusedView = focusedTotpPartition.view,
+                            urlBarWebsite = urlBarWebsite,
+                            uri = totpUri,
+                        ),
                     )
                 }
-                AutofillPartition.Identity(
-                    views = effectiveViews.filterIsInstance<AutofillView.Identity>(),
-                )
-            }
+                focusedTotpPartition to totpUri
+            } else {
+                val effectiveFocusedView = effectiveViews.firstFocusedOrNull()
+                    ?: return unfillable(
+                        reason = UnfillableReason.NO_FOCUSED_VIEW_AFTER_FILL_ASSIST,
+                        requestId = fillRequest?.id,
+                        context = noFocusedViewContext(
+                            effectiveViews = effectiveViews,
+                            heuristicViews = autofillViews,
+                            traversalDataList = traversalDataList,
+                            hasHostRules = hostRules != null,
+                        ),
+                    )
 
-            is AutofillView.Unused -> {
-                // This will never happen: the heuristic path filters out Unused views, and the
-                // fill-assist path never constructs one (toAutofillViewForFieldKey has no Unused
-                // case).
-                return unfillable(
-                    reason = UnfillableReason.UNEXPECTED_UNUSED_VIEW,
-                    requestId = fillRequest?.id,
-                )
+                // Choose the first focused partition of data for fulfillment.
+                val resolvedPartition = when (effectiveFocusedView) {
+                    is AutofillView.Card -> {
+                        AutofillPartition.Card(
+                            views = effectiveViews.filterIsInstance<AutofillView.Card>(),
+                        )
+                    }
+
+                    is AutofillView.Login -> {
+                        AutofillPartition.Login(
+                            views = effectiveViews.filterIsInstance<AutofillView.Login>(),
+                        )
+                    }
+
+                    is AutofillView.Identity -> {
+                        // Gated behind FlagKey.IdentityAutofill until the feature is ready for
+                        // production; disabled matches this partition's pre-feature behavior.
+                        if (!isIdentityAutofillEnabled) {
+                            return unfillable(
+                                reason = UnfillableReason.IDENTITY_FLAG_OFF,
+                                requestId = fillRequest?.id,
+                            )
+                        }
+                        AutofillPartition.Identity(
+                            views = effectiveViews.filterIsInstance<AutofillView.Identity>(),
+                        )
+                    }
+
+                    is AutofillView.Totp -> {
+                        effectiveFocusedView.let { AutofillPartition.Totp(view = it) }
+                    }
+
+                    is AutofillView.Unused -> {
+                        // This will never happen: the heuristic path filters out Unused views, and
+                        // the fill-assist path never constructs one (toAutofillViewForFieldKey has
+                        // no Unused case).
+                        return unfillable(
+                            reason = UnfillableReason.UNEXPECTED_UNUSED_VIEW,
+                            requestId = fillRequest?.id,
+                        )
+                    }
+                }
+                resolvedPartition to initialUri
             }
         }
-        // Flatten the ignorable autofill ids.
+        // Flatten the ignorable autofill ids, excluding the active TOTP target if rescued.
         val ignoreAutofillIds = traversalDataList
             .map { it.ignoreAutofillIds }
             .flatten()
+            .let { ids ->
+                if (partition is AutofillPartition.Totp) {
+                    ids.filterNot { it == partition.view.data.autofillId }
+                } else {
+                    ids
+                }
+            }
 
         // Get inline information if available
         val isInlineAutofillEnabled = settingsRepository.isInlineAutofillEnabled
@@ -385,6 +459,7 @@ internal class AutofillParserImpl(
                 is AutofillView.Card -> rule.category in CARD_FILL_ASSIST_CATEGORIES
                 is AutofillView.Login -> rule.category in fillAssistCategories
                 is AutofillView.Identity -> rule.category in IDENTITY_FILL_ASSIST_CATEGORIES
+                is AutofillView.Totp -> false
                 is AutofillView.Unused -> {
                     val identityCoversRule = isIdentityAutofillEnabled &&
                         rule.category in IDENTITY_FILL_ASSIST_CATEGORIES
@@ -710,6 +785,23 @@ private fun AutofillView.updateWebsiteIfNecessary(website: String?): AutofillVie
 
         is AutofillView.Identity.PostalCode -> this.copy(data = this.data.copy(website = site))
         is AutofillView.Identity.Ssn -> this.copy(data = this.data.copy(website = site))
+        is AutofillView.Totp -> this.copy(data = this.data.copy(website = site))
         is AutofillView.Unused -> this.copy(data = this.data.copy(website = site))
     }
+}
+
+private fun AssistStructure.ViewNode.toTotpAutofillViewData(
+    parentWebsite: String?,
+    urlBarWebsite: String?,
+): AutofillView.Data? {
+    val nodeAutofillId = autofillId ?: return null
+    return AutofillView.Data(
+        autofillId = nodeAutofillId,
+        autofillOptions = autofillOptions.orEmpty().map { it.toString() },
+        autofillType = autofillType,
+        isFocused = isFocused,
+        textValue = autofillValue?.extractTextValue(),
+        hasPasswordTerms = false,
+        website = website ?: parentWebsite ?: urlBarWebsite,
+    )
 }

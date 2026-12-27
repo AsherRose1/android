@@ -146,6 +146,8 @@ class FilledDataBuilderImpl(
                     )
                 }
         }
+
+        is AutofillPartition.Totp -> emptyList()
     }
 
     /**

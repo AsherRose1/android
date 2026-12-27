@@ -93,4 +93,5 @@ val AutofillPartition.logName: String
         is AutofillPartition.Card -> "Card"
         is AutofillPartition.Identity -> "Identity"
         is AutofillPartition.Login -> "Login"
+        is AutofillPartition.Totp -> "Totp"
     }

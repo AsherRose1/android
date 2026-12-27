@@ -120,6 +120,8 @@ private fun AutofillView.buildListAutofillValueOrNull(
                 .takeIf { it != -1 }
                 ?.let { AutofillValue.forList(it) }
         }
+
+        is AutofillView.Totp -> null
     }
 
 /**

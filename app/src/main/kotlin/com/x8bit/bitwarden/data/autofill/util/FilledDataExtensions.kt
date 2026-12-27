@@ -38,6 +38,9 @@ fun FilledData.buildVaultItemDataset(
             is AutofillPartition.Card -> AutofillSelectionData.Type.CARD
             is AutofillPartition.Login -> AutofillSelectionData.Type.LOGIN
             is AutofillPartition.Identity -> AutofillSelectionData.Type.IDENTITY
+            is AutofillPartition.Totp -> error(
+                "AutofillPartition.Totp is handled by TotpFillResponseBuilder.",
+            )
         },
         uri = this.uri,
     )
