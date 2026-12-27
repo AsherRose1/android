@@ -33,6 +33,8 @@ import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProviderImpl
 import com.x8bit.bitwarden.data.autofill.totp.TotpDatasetFactory
 import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.totp.TotpPendingFillStore
+import com.x8bit.bitwarden.data.autofill.totp.TotpVaultGateway
+import com.x8bit.bitwarden.data.autofill.totp.TotpVaultGatewayImpl
 import com.x8bit.bitwarden.data.platform.datasource.disk.SettingsDiskSource
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.FirstTimeActionManager
@@ -212,6 +214,16 @@ object AutofillModule {
     ): TotpFillResponseBuilder = TotpFillResponseBuilder(
         autofillCipherProvider = autofillCipherProvider,
         totpDatasetFactory = totpDatasetFactory,
+    )
+
+    @Singleton
+    @Provides
+    fun providesTotpVaultGateway(
+        autofillCipherProvider: AutofillCipherProvider,
+        vaultRepository: VaultRepository,
+    ): TotpVaultGateway = TotpVaultGatewayImpl(
+        autofillCipherProvider = autofillCipherProvider,
+        vaultRepository = vaultRepository,
     )
 
     @Singleton
