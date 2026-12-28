@@ -63,7 +63,6 @@ class OtpFieldDetectorTest {
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
             InputType.TYPE_CLASS_DATETIME,
-            InputType.TYPE_CLASS_PHONE,
         ],
     )
     fun `rejects disallowed Android inputTypes even with explicit OTP hint`(inputType: Int) {
@@ -72,7 +71,7 @@ class OtpFieldDetectorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["email", "url", "date", "datetime-local", "tel", "search"])
+    @ValueSource(strings = ["email", "url", "date", "datetime-local", "search"])
     fun `rejects disallowed HTML input types`(htmlType: String) {
         val node = baseNode(
             htmlTag = "input",
@@ -236,5 +235,101 @@ class OtpFieldDetectorTest {
         assertEquals(OtpDetectionResult.NotOtp, detector.detect(tooShort))
         assertEquals(OtpDetectionResult.NotOtp, detector.detect(tooLong))
         assertEquals(OtpDetectionResult.NotOtp, detector.detect(unsetLength))
+    }
+
+    // --- Soft tel/phone rejection (Google totpPin regression) ---
+
+    @Test
+    fun `matches Google tel totpPin field as heuristic`() {
+        val node = baseNode(
+            htmlTag = "input",
+            htmlAttributes = mapOf(
+                "type" to "tel",
+                "name" to "totpPin",
+                "id" to "totpPin",
+                "aria-label" to "Enter code",
+                "autocomplete" to "off",
+            ),
+        )
+        assertEquals(OtpDetectionResult.Matched(OtpDetectionTier.HEURISTIC), detector.detect(node))
+    }
+
+    @Test
+    fun `tel with explicit one-time-code matches explicit hint`() {
+        val node = baseNode(
+            htmlTag = "input",
+            htmlAttributes = mapOf("type" to "tel", "autocomplete" to "one-time-code"),
+        )
+        assertEquals(OtpDetectionResult.Matched(OtpDetectionTier.EXPLICIT_HINT), detector.detect(node))
+    }
+
+    @Test
+    fun `phone input class with totpPin matches heuristic`() {
+        val node = baseNode(inputType = InputType.TYPE_CLASS_PHONE, idEntry = "totpPin")
+        assertEquals(OtpDetectionResult.Matched(OtpDetectionTier.HEURISTIC), detector.detect(node))
+    }
+
+    @Test
+    fun `tel traps stay rejected`() {
+        // Blocklisted phone field.
+        assertEquals(
+            OtpDetectionResult.NotOtp,
+            detector.detect(
+                baseNode(htmlTag = "input", htmlAttributes = mapOf("type" to "tel", "name" to "phone")),
+            ),
+        )
+        // Bare "code" on tel: soft rejection vetoes weak tier even when numeric/length fit.
+        assertEquals(
+            OtpDetectionResult.NotOtp,
+            detector.detect(
+                baseNode(
+                    htmlTag = "input",
+                    htmlAttributes = mapOf(
+                        "type" to "tel",
+                        "aria-label" to "Enter code",
+                        "maxlength" to "6",
+                        "inputmode" to "numeric",
+                    ),
+                ),
+            ),
+        )
+        // Search remains a hard rejection.
+        assertEquals(
+            OtpDetectionResult.NotOtp,
+            detector.detect(
+                baseNode(
+                    htmlTag = "input",
+                    htmlAttributes = mapOf("type" to "search", "name" to "verification_code"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `password guard rejects password fields even with OTP identifiers`() {
+        assertEquals(
+            OtpDetectionResult.NotOtp,
+            detector.detect(
+                baseNode(htmlTag = "input", htmlAttributes = mapOf("type" to "password", "name" to "totpPin")),
+            ),
+        )
+        assertEquals(
+            OtpDetectionResult.NotOtp,
+            detector.detect(
+                baseNode(
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                    autofillHints = listOf("2faAppOTPCode"),
+                ),
+            ),
+        )
+        assertEquals(
+            OtpDetectionResult.NotOtp,
+            detector.detect(
+                baseNode(
+                    htmlTag = "input",
+                    htmlAttributes = mapOf("autocomplete" to "current-password", "name" to "totpPin"),
+                ),
+            ),
+        )
     }
 }

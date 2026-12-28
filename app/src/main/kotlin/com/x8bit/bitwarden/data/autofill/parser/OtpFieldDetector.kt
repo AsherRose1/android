@@ -67,13 +67,43 @@ class OtpFieldDetector {
      * Evaluates [node] and returns [OtpDetectionResult.Matched] or [OtpDetectionResult.NotOtp].
      */
     fun detect(node: OtpCandidateNode): OtpDetectionResult {
-        if (!passesPreFilter(node)) {
+        if (!passesPreFilter(node) || isPasswordField(node)) {
             return OtpDetectionResult.NotOtp
         }
         if (matchesExplicitHint(node)) {
             return OtpDetectionResult.Matched(OtpDetectionTier.EXPLICIT_HINT)
         }
-        return matchHeuristics(node)
+        return matchHeuristics(node, hasSoftTypeRejection = hasSoftTypeRejection(node))
+    }
+
+    /**
+     * Soft type rejections (HTML `tel`, Android phone class) veto only the weak
+     * bare-"code" tier. Explicit hints and strong-token heuristics still match:
+     * Google's TOTP field is `<input type="tel" name="totpPin">`, which a hard
+     * tel/phone rejection silently killed before heuristics ever ran.
+     */
+    private fun hasSoftTypeRejection(node: OtpCandidateNode): Boolean {
+        if ((node.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_PHONE) {
+            return true
+        }
+        return node.htmlAttribute("type")?.lowercase() == "tel"
+    }
+
+    /** Password fields are never OTP fields, even with OTP-looking identifiers. */
+    private fun isPasswordField(node: OtpCandidateNode): Boolean {
+        if (node.htmlAttribute("type")?.lowercase() == "password") return true
+        val autocomplete = node.htmlAttribute("autocomplete")?.lowercase()
+        if (autocomplete != null &&
+            autocomplete.split(WHITESPACE_REGEX).any { it.contains("password") }
+        ) {
+            return true
+        }
+        if (node.autofillHints.any { it.contains("password", ignoreCase = true) }) return true
+        if ((node.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT) {
+            val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+            if (variation in PASSWORD_TEXT_VARIATIONS) return true
+        }
+        return false
     }
 
     private fun passesPreFilter(node: OtpCandidateNode): Boolean {
@@ -100,7 +130,7 @@ class OtpFieldDetector {
     private fun hasRejectedInputType(inputType: Int): Boolean {
         if (inputType == InputType.TYPE_NULL) return false
         val typeClass = inputType and InputType.TYPE_MASK_CLASS
-        if (typeClass == InputType.TYPE_CLASS_DATETIME || typeClass == InputType.TYPE_CLASS_PHONE) {
+        if (typeClass == InputType.TYPE_CLASS_DATETIME) {
             return true
         }
         if (typeClass == InputType.TYPE_CLASS_TEXT) {
@@ -132,7 +162,10 @@ class OtpFieldDetector {
         return tokens.any { it == HTML_AUTOCOMPLETE_ONE_TIME_CODE }
     }
 
-    private fun matchHeuristics(node: OtpCandidateNode): OtpDetectionResult {
+    private fun matchHeuristics(
+        node: OtpCandidateNode,
+        hasSoftTypeRejection: Boolean,
+    ): OtpDetectionResult {
         val rawSignals = listOfNotNull(
             node.idEntry,
             node.htmlAttribute("id"),
@@ -158,7 +191,7 @@ class OtpFieldDetector {
 
         // Bare "code" rule: only with max length 6..8 AND numeric input.
         val hasBareCode = normalizedSignals.any { BARE_CODE_REGEX.containsMatchIn(it) }
-        if (hasBareCode && isBareCodeLengthAndNumeric(node)) {
+        if (!hasSoftTypeRejection && hasBareCode && isBareCodeLengthAndNumeric(node)) {
             return OtpDetectionResult.Matched(OtpDetectionTier.HEURISTIC_BARE_CODE)
         }
 
@@ -200,6 +233,12 @@ class OtpFieldDetector {
         private val CAMEL_SPLIT_ACRONYM = Regex("([A-Z]+)([A-Z][a-z])")
         private val SMS_OTP_INDEXED_HINT_REGEX = Regex("^smsOTPCode[0-9]+$", RegexOption.IGNORE_CASE)
 
+        private val PASSWORD_TEXT_VARIATIONS = setOf(
+            InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        )
+
         private val REJECTED_TEXT_VARIATIONS = setOf(
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
             InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
@@ -214,7 +253,6 @@ class OtpFieldDetector {
             "time",
             "month",
             "week",
-            "tel",
             "search",
             "checkbox",
             "radio",
