@@ -5,6 +5,7 @@ import android.view.View
 import android.view.autofill.AutofillId
 import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
 import com.x8bit.bitwarden.data.autofill.model.AutofillView
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.autofill.util.website
 
 /**
@@ -20,14 +21,29 @@ class TotpAutofillParserHelper(
         claimedAutofillIds: Set<AutofillId>,
         toAutofillViewData: (node: AssistStructure.ViewNode, parentWebsite: String?) -> AutofillView.Data?,
     ): AutofillPartition.Totp? {
-        val (focusedNode, parentWebsite) = findFocusedNode(structure) ?: return null
-        val autofillId = focusedNode.autofillId ?: return null
+        val found = findFocusedNode(structure)
+        if (found == null) {
+            TotpDebugLog.log("helper: no focused node windows=${structure.windowNodeCount}")
+            return null
+        }
+        val (focusedNode, parentWebsite) = found
+        val autofillId = focusedNode.autofillId
+        TotpDebugLog.log(
+            "helper focused class=${focusedNode.className} autofillType=${focusedNode.autofillType} " +
+                "visibility=${focusedNode.visibility} enabled=${focusedNode.isEnabled} " +
+                "idEntry=${focusedNode.idEntry} htmlTag=${focusedNode.htmlInfo?.tag} " +
+                "parentWebsite=$parentWebsite claimedCount=${claimedAutofillIds.size} " +
+                "claimed=${autofillId != null && autofillId in claimedAutofillIds}",
+        )
+        if (autofillId == null) return null
         if (autofillId in claimedAutofillIds) return null
 
         val candidate = focusedNode.toOtpCandidateNode(isAlreadyClaimed = false)
         val match = otpFieldDetector.detect(candidate) as? OtpDetectionResult.Matched
             ?: return null
-        val viewData = toAutofillViewData(focusedNode, parentWebsite) ?: return null
+        val viewData = toAutofillViewData(focusedNode, parentWebsite)
+        TotpDebugLog.log("helper matched tier=${match.tier} viewDataNull=${viewData == null}")
+        if (viewData == null) return null
 
         return AutofillPartition.Totp(
             view = AutofillView.Totp(

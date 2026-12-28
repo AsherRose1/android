@@ -18,9 +18,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,6 +51,7 @@ import com.bitwarden.ui.platform.resource.BitwardenString
 import com.bitwarden.ui.platform.theme.BitwardenTheme
 import com.bitwarden.ui.util.Text
 import com.bitwarden.ui.util.asText
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 
 /**
  * Displays the about screen.
@@ -61,6 +66,10 @@ fun AboutScreen(
     intentManager: IntentManager = LocalIntentManager.current,
 ) {
     val state by viewModel.stateFlow.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var isTotpDebugLoggingEnabled by rememberSaveable {
+        mutableStateOf(TotpDebugLog.isEnabled(context))
+    }
     EventsEffect(viewModel = viewModel) { event ->
         when (event) {
             is AboutEvent.NavigateToWebVault -> intentManager.launchUri(event.vaultUrl.toUri())
@@ -121,6 +130,11 @@ fun AboutScreen(
             onViewRecordedLogsClick = {
                 viewModel.trySendAction(AboutAction.ViewRecordedLogsClick)
             },
+            isTotpDebugLoggingEnabled = isTotpDebugLoggingEnabled,
+            onTotpDebugLoggingCheckedChange = { enabled ->
+                isTotpDebugLoggingEnabled = enabled
+                TotpDebugLog.setEnabled(context, enabled)
+            },
             onVersionClick = { viewModel.trySendAction(AboutAction.VersionClick) },
             onWebVaultClick = { viewModel.trySendAction(AboutAction.WebVaultClick) },
         )
@@ -139,6 +153,8 @@ private fun AboutScreenContent(
     onFlightRecorderTooltipClick: () -> Unit,
     onViewRecordedLogsClick: () -> Unit,
     onVersionClick: () -> Unit,
+    isTotpDebugLoggingEnabled: Boolean = false,
+    onTotpDebugLoggingCheckedChange: (Boolean) -> Unit = {},
     onWebVaultClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -158,6 +174,8 @@ private fun AboutScreenContent(
             onFlightRecorderCheckedChange = onFlightRecorderCheckedChange,
             onFlightRecorderTooltipClick = onFlightRecorderTooltipClick,
             onViewRecordedLogsClick = onViewRecordedLogsClick,
+            isTotpDebugLoggingEnabled = isTotpDebugLoggingEnabled,
+            onTotpDebugLoggingCheckedChange = onTotpDebugLoggingCheckedChange,
         )
         BitwardenExternalLinkRow(
             text = stringResource(id = BitwardenString.bitwarden_help_center),
@@ -270,6 +288,8 @@ private fun ColumnScope.FlightRecorderCard(
     onFlightRecorderCheckedChange: (Boolean) -> Unit,
     onFlightRecorderTooltipClick: () -> Unit,
     onViewRecordedLogsClick: () -> Unit,
+    isTotpDebugLoggingEnabled: Boolean = false,
+    onTotpDebugLoggingCheckedChange: (Boolean) -> Unit = {},
 ) {
     BitwardenSwitch(
         label = stringResource(id = BitwardenString.flight_recorder),
@@ -290,9 +310,21 @@ private fun ColumnScope.FlightRecorderCard(
     BitwardenPushRow(
         text = stringResource(id = BitwardenString.view_recorded_logs),
         onClick = onViewRecordedLogsClick,
-        cardStyle = CardStyle.Bottom,
+        cardStyle = CardStyle.Middle(),
         modifier = Modifier
             .testTag(tag = "ViewRecordedLogs")
+            .fillMaxWidth()
+            .standardHorizontalMargin(),
+    )
+    BitwardenSwitch(
+        label = "TOTP autofill debug logging",
+        contentDescription = "TOTP autofill debug logging",
+        subtext = "Fork debug: logs field metadata to logcat (BW_TOTP_DEBUG)",
+        isChecked = isTotpDebugLoggingEnabled,
+        onCheckedChange = onTotpDebugLoggingCheckedChange,
+        cardStyle = CardStyle.Bottom,
+        modifier = Modifier
+            .testTag(tag = "TotpDebugLoggingSwitch")
             .fillMaxWidth()
             .standardHorizontalMargin(),
     )

@@ -32,7 +32,12 @@ class TotpFillResponseBuilder @Inject constructor(
         autofillRequest: AutofillRequest.Fillable,
         totpPartition: AutofillPartition.Totp,
     ): FillResponse? {
-        val uri = autofillRequest.uri ?: return null
+        val uri = autofillRequest.uri
+        TotpDebugLog.log(
+            "builder tier=${totpPartition.view.detectionTier} uri=$uri " +
+                "locked=${autofillCipherProvider.isVaultLocked()}",
+        )
+        if (uri == null) return null
         val autofillId = totpPartition.view.data.autofillId
         val context = autofillAppInfo.context
         val inlineSpecs = autofillRequest.inlinePresentationSpecs.orEmpty()
@@ -64,8 +69,8 @@ class TotpFillResponseBuilder @Inject constructor(
 
         // Unlocked path: reuse upstream's URI-matched Login ciphers filtered by isTotpEnabled.
         // No TOTP secret or digits ever enter AutofillCipher.Totp.
-        val totpCiphers = autofillCipherProvider
-            .getLoginAutofillCiphers(uri = uri)
+        val loginCiphers = autofillCipherProvider.getLoginAutofillCiphers(uri = uri)
+        val totpCiphers = loginCiphers
             .filter { it.isTotpEnabled && it.cipherId != null }
             .map { login ->
                 AutofillCipher.Totp(
@@ -75,6 +80,10 @@ class TotpFillResponseBuilder @Inject constructor(
                 )
             }
 
+        TotpDebugLog.log(
+            "builder loginCiphers=${loginCiphers.size} " +
+                "totpEnabled=${loginCiphers.count { it.isTotpEnabled }} matched=${totpCiphers.size}",
+        )
         if (totpCiphers.isEmpty()) return null
 
         val responseBuilder = FillResponse.Builder()

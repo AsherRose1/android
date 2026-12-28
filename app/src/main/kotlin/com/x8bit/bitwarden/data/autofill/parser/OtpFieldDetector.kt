@@ -2,6 +2,7 @@ package com.x8bit.bitwarden.data.autofill.parser
 
 import android.text.InputType
 import androidx.autofill.HintConstants
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 
 /**
  * Confidence tier for an OTP field detection result.
@@ -67,13 +68,25 @@ class OtpFieldDetector {
      * Evaluates [node] and returns [OtpDetectionResult.Matched] or [OtpDetectionResult.NotOtp].
      */
     fun detect(node: OtpCandidateNode): OtpDetectionResult {
-        if (!passesPreFilter(node) || isPasswordField(node)) {
-            return OtpDetectionResult.NotOtp
+        val preFilter = passesPreFilter(node)
+        val password = isPasswordField(node)
+        val result = when {
+            !preFilter || password -> OtpDetectionResult.NotOtp
+            matchesExplicitHint(node) -> OtpDetectionResult.Matched(OtpDetectionTier.EXPLICIT_HINT)
+            else -> matchHeuristics(node, hasSoftTypeRejection = hasSoftTypeRejection(node))
         }
-        if (matchesExplicitHint(node)) {
-            return OtpDetectionResult.Matched(OtpDetectionTier.EXPLICIT_HINT)
-        }
-        return matchHeuristics(node, hasSoftTypeRejection = hasSoftTypeRejection(node))
+        val safeAttrs = node.htmlAttributes.entries
+            .filter { it.key.lowercase() in SAFE_HTML_ATTRS }
+            .joinToString(",") { "${it.key}=${it.value.take(60)}" }
+        TotpDebugLog.log(
+            "detector verdict=$result preFilter=$preFilter password=$password " +
+                "softTel=${hasSoftTypeRejection(node)} editable=${node.isEditable} " +
+                "visible=${node.isVisible} enabled=${node.isEnabled} claimed=${node.isAlreadyClaimed} " +
+                "inputType=${node.inputType} maxLen=${node.maxTextLength} hints=${node.autofillHints} " +
+                "idEntry=${node.idEntry} hint=${node.hint?.take(60)} " +
+                "contentDesc=${node.contentDescription?.take(60)} htmlTag=${node.htmlTag} attrs=[$safeAttrs]",
+        )
+        return result
     }
 
     /**
@@ -221,6 +234,10 @@ class OtpFieldDetector {
         htmlAttributes.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
 
     internal companion object {
+        private val SAFE_HTML_ATTRS = setOf(
+            "type", "name", "id", "autocomplete", "aria-label", "placeholder",
+            "inputmode", "maxlength", "pattern", "readonly",
+        )
         private const val MIN_REJECTED_MAX_LENGTH = 1
         private const val MAX_REJECTED_SHORT_LENGTH = 3
         private const val BARE_CODE_MIN_LENGTH = 6

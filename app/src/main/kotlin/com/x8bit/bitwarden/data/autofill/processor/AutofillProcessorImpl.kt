@@ -17,6 +17,7 @@ import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
 import com.x8bit.bitwarden.data.autofill.model.AutofillRequest
 import com.x8bit.bitwarden.data.autofill.model.AutofillSaveItem
 import com.x8bit.bitwarden.data.autofill.parser.AutofillParser
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.util.createAutofillSavedItemIntentSender
 import com.x8bit.bitwarden.data.autofill.util.logName
@@ -63,6 +64,8 @@ class AutofillProcessorImpl(
         fillCallback: FillCallback,
         request: FillRequest,
     ) {
+        TotpDebugLog.init(autofillAppInfo.context)
+        TotpDebugLog.log("processor fillRequest id=${request.id} contexts=${request.fillContexts.size}")
         Timber.d("Begin processing Autofill fill request -- ${request.id}")
         // Set the listener so that any long running work is cancelled when it is no longer needed.
         cancellationSignal.setOnCancelListener {
@@ -261,6 +264,13 @@ class AutofillProcessorImpl(
             autofillAppInfo = autofillAppInfo,
             fillRequest = fillRequest,
         )
+        TotpDebugLog.log(
+            "processor parsed=" + when (autofillRequest) {
+                is AutofillRequest.Fillable ->
+                    "Fillable partition=${autofillRequest.partition::class.simpleName} uri=${autofillRequest.uri}"
+                AutofillRequest.Unfillable -> "Unfillable"
+            },
+        )
         when (autofillRequest) {
             is AutofillRequest.Fillable -> {
                 Timber.d("Autofill request is Fillable -- ${fillRequest.id}")
@@ -270,6 +280,7 @@ class AutofillProcessorImpl(
                         autofillRequest = autofillRequest,
                         totpPartition = autofillRequest.partition,
                     )
+                    TotpDebugLog.log("processor totpResponseNull=${totpResponse == null}")
                     @Suppress("TooGenericExceptionCaught")
                     try {
                         Timber.d("Autofill request success: Totp -- ${fillRequest.id}")

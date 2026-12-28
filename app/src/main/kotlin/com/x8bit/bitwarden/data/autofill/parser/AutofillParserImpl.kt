@@ -24,6 +24,7 @@ import com.x8bit.bitwarden.data.autofill.util.getMaxInlineSuggestionsCount
 import com.x8bit.bitwarden.data.autofill.util.isEmailField
 import com.x8bit.bitwarden.data.autofill.util.isPhoneField
 import com.x8bit.bitwarden.data.autofill.util.toAutofillView
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.autofill.util.website
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
@@ -250,6 +251,11 @@ internal class AutofillParserImpl(
             } else {
                 null
             }
+        TotpDebugLog.log(
+            "parser focusedView=${focusedView?.let { it::class.simpleName }} " +
+                "autofillViews=${autofillViews.size} fillAssist=$isFillAssistEnabled " +
+                "urlBarWebsite=$urlBarWebsite package=$packageName",
+        )
         val (partition, uri) = if (focusedView == null) {
             val totpPartition = totpAutofillParserHelper.parseFocusedTotpPartition(
                 structure = assistStructure,
@@ -328,6 +334,10 @@ internal class AutofillParserImpl(
                 },
             )
 
+            TotpDebugLog.log(
+                "parser claimedCount=${claimedAutofillIds.size} " +
+                    "focusedTotpPartition=${focusedTotpPartition != null} initialUri=$initialUri",
+            )
             if (focusedTotpPartition != null) {
                 val totpUri = focusedTotpPartition.view.buildUriOrNull(packageName = packageName)
                 if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
