@@ -1,5 +1,10 @@
 package com.x8bit.bitwarden.ui.platform.feature.settings.about
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -7,12 +12,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -28,7 +36,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +79,63 @@ fun AboutScreen(
     val context = LocalContext.current
     var isTotpDebugLoggingEnabled by rememberSaveable {
         mutableStateOf(TotpDebugLog.isEnabled(context))
+    }
+    var showTotpDebugLog by rememberSaveable { mutableStateOf(false) }
+    var totpDebugLogText by rememberSaveable { mutableStateOf("") }
+    if (showTotpDebugLog) {
+        AlertDialog(
+            onDismissRequest = { showTotpDebugLog = false },
+            title = { Text(text = "TOTP debug log") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .height(height = 400.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        text = totpDebugLogText.ifEmpty {
+                            "(empty — turn logging on, focus a code field, reopen)"
+                        },
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.End) {
+                    TextButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(
+                                Context.CLIPBOARD_SERVICE,
+                            ) as ClipboardManager
+                            clipboard.setPrimaryClip(
+                                ClipData.newPlainText("TOTP debug log", totpDebugLogText),
+                            )
+                        },
+                    ) { Text(text = "Copy") }
+                    TextButton(
+                        onClick = {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, totpDebugLogText)
+                            }
+                            context.startActivity(
+                                Intent.createChooser(sendIntent, "Share TOTP debug log"),
+                            )
+                        },
+                    ) { Text(text = "Share") }
+                    TextButton(
+                        onClick = {
+                            TotpDebugLog.clearLog(context)
+                            totpDebugLogText = ""
+                        },
+                    ) { Text(text = "Clear") }
+                    TextButton(onClick = { showTotpDebugLog = false }) {
+                        Text(text = "Close")
+                    }
+                }
+            },
+        )
     }
     EventsEffect(viewModel = viewModel) { event ->
         when (event) {
@@ -135,6 +202,10 @@ fun AboutScreen(
                 isTotpDebugLoggingEnabled = enabled
                 TotpDebugLog.setEnabled(context, enabled)
             },
+            onViewTotpDebugLogClick = {
+                totpDebugLogText = TotpDebugLog.readLog(context)
+                showTotpDebugLog = true
+            },
             onVersionClick = { viewModel.trySendAction(AboutAction.VersionClick) },
             onWebVaultClick = { viewModel.trySendAction(AboutAction.WebVaultClick) },
         )
@@ -155,6 +226,7 @@ private fun AboutScreenContent(
     onVersionClick: () -> Unit,
     isTotpDebugLoggingEnabled: Boolean = false,
     onTotpDebugLoggingCheckedChange: (Boolean) -> Unit = {},
+    onViewTotpDebugLogClick: () -> Unit = {},
     onWebVaultClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -176,6 +248,7 @@ private fun AboutScreenContent(
             onViewRecordedLogsClick = onViewRecordedLogsClick,
             isTotpDebugLoggingEnabled = isTotpDebugLoggingEnabled,
             onTotpDebugLoggingCheckedChange = onTotpDebugLoggingCheckedChange,
+            onViewTotpDebugLogClick = onViewTotpDebugLogClick,
         )
         BitwardenExternalLinkRow(
             text = stringResource(id = BitwardenString.bitwarden_help_center),
@@ -290,6 +363,7 @@ private fun ColumnScope.FlightRecorderCard(
     onViewRecordedLogsClick: () -> Unit,
     isTotpDebugLoggingEnabled: Boolean = false,
     onTotpDebugLoggingCheckedChange: (Boolean) -> Unit = {},
+    onViewTotpDebugLogClick: () -> Unit = {},
 ) {
     BitwardenSwitch(
         label = stringResource(id = BitwardenString.flight_recorder),
@@ -319,12 +393,21 @@ private fun ColumnScope.FlightRecorderCard(
     BitwardenSwitch(
         label = "TOTP autofill debug logging",
         contentDescription = "TOTP autofill debug logging",
-        subtext = "Fork debug: logs field metadata to logcat (BW_TOTP_DEBUG)",
+        subtext = "Fork debug: capture field metadata, view below (no Termux)",
         isChecked = isTotpDebugLoggingEnabled,
         onCheckedChange = onTotpDebugLoggingCheckedChange,
-        cardStyle = CardStyle.Bottom,
+        cardStyle = CardStyle.Middle(),
         modifier = Modifier
             .testTag(tag = "TotpDebugLoggingSwitch")
+            .fillMaxWidth()
+            .standardHorizontalMargin(),
+    )
+    BitwardenPushRow(
+        text = "View TOTP debug log",
+        onClick = onViewTotpDebugLogClick,
+        cardStyle = CardStyle.Bottom,
+        modifier = Modifier
+            .testTag(tag = "ViewTotpDebugLog")
             .fillMaxWidth()
             .standardHorizontalMargin(),
     )
