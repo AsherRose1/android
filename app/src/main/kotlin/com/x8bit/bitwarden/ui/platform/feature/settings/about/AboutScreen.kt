@@ -39,6 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,15 +116,29 @@ fun AboutScreen(
                     ) { Text(text = "Copy") }
                     TextButton(
                         onClick = {
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, totpDebugLogText)
+                            // Export as a .txt file attachment, not pasted text.
+                            val exportFile = TotpDebugLog.exportFile(context)
+                            if (exportFile != null) {
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    exportFile,
+                                )
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    putExtra(Intent.EXTRA_SUBJECT, exportFile.name)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        sendIntent,
+                                        "Export debug log file",
+                                    ),
+                                )
                             }
-                            context.startActivity(
-                                Intent.createChooser(sendIntent, "Share TOTP debug log"),
-                            )
                         },
-                    ) { Text(text = "Share") }
+                    ) { Text(text = "Export") }
                     TextButton(
                         onClick = {
                             TotpDebugLog.clearLog(context)

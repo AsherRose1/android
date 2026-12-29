@@ -91,6 +91,29 @@ object TotpDebugLog {
         }
     }
 
+    /**
+     * Copies the current log to a timestamped .txt in cacheDir for sharing as a file
+     * (FileProvider cache-path). Returns null when there is nothing to export.
+     */
+    fun exportFile(context: Context): File? {
+        init(context)
+        return synchronized(lock) {
+            try {
+                val source = logFile(context)
+                if (!source.exists() || source.length() == 0L) {
+                    null
+                } else {
+                    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                    val target = File(context.cacheDir, "bitwarden-fork-debug-log-$stamp.txt")
+                    source.copyTo(target, overwrite = true)
+                    target
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
     fun clearLog(context: Context) {
         init(context)
         synchronized(lock) {

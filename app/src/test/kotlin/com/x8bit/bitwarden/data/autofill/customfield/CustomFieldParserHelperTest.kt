@@ -1,0 +1,138 @@
+package com.x8bit.bitwarden.data.autofill.customfield
+
+import android.text.InputType
+import android.view.View
+import android.view.autofill.AutofillId
+import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
+import io.mockk.mockk
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+
+/**
+ * Gate that lets custom/identity preempt an upstream partition claiming sibling fields,
+ * without hijacking login/card focus or bare message/search fields.
+ */
+class CustomFieldParserHelperTest {
+
+    private val helper = CustomFieldParserHelper()
+
+    private fun node(
+        htmlAttributes: Map<String, String> = emptyMap(),
+        autofillHints: List<String> = emptyList(),
+        idEntry: String? = null,
+        hint: String? = null,
+        htmlTag: String? = "input",
+        inputType: Int = InputType.TYPE_CLASS_TEXT,
+    ) = AutofillScannedNode(
+        autofillId = mockk<AutofillId>(),
+        isFocused = true,
+        isEditable = true,
+        isVisible = true,
+        isEnabled = true,
+        autofillType = View.AUTOFILL_TYPE_TEXT,
+        inputType = inputType,
+        maxTextLength = -1,
+        className = null,
+        autofillHints = autofillHints,
+        idEntry = idEntry,
+        hint = hint,
+        contentDescription = null,
+        htmlTag = htmlTag,
+        htmlAttributes = htmlAttributes,
+        inheritedWebDomain = "formfillerapp.com",
+        inheritedWebScheme = "https",
+    )
+
+    @Test
+    fun `first_name on a form with claimed siblings is an identity match`() {
+        // Chrome test form regression: email/password claimed upstream, first_name unclaimed.
+        val result = helper.classifyMatchKind(
+            node = node(
+                htmlAttributes = mapOf(
+                    "name" to "first_name",
+                    "type" to "text",
+                    "id" to "first_name",
+                ),
+                autofillHints = listOf("given-name"),
+            ),
+            isManualRequest = false,
+        )
+        assertEquals("identity:FIRST_NAME", result)
+    }
+
+    @Test
+    fun `named non-identity field is a custom candidate`() {
+        val result = helper.classifyMatchKind(
+            node = node(
+                htmlAttributes = mapOf(
+                    "name" to "account_number",
+                    "type" to "text",
+                    "id" to "account_number",
+                ),
+            ),
+            isManualRequest = false,
+        )
+        assertEquals("customCandidate", result)
+    }
+
+    @Test
+    fun `father name custom field is a custom candidate`() {
+        val result = helper.classifyMatchKind(
+            node = node(htmlAttributes = mapOf("name" to "father_name", "type" to "text")),
+            isManualRequest = false,
+        )
+        assertEquals("customCandidate", result)
+    }
+
+    @Test
+    fun `bare message and search fields do not preempt upstream`() {
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(idEntry = "entry", htmlTag = null),
+                isManualRequest = false,
+            ),
+        )
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "search", "type" to "search"),
+                ),
+                isManualRequest = false,
+            ),
+        )
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "message", "type" to "textarea"),
+                    htmlTag = "textarea",
+                ),
+                isManualRequest = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `password field never preempts`() {
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "password", "type" to "password"),
+                    autofillHints = listOf("current-password"),
+                ),
+                isManualRequest = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `manual request always eligible for picker`() {
+        assertEquals(
+            "manual",
+            helper.classifyMatchKind(
+                node = node(idEntry = "entry", htmlTag = null),
+                isManualRequest = true,
+            ),
+        )
+    }
+}

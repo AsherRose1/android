@@ -11,6 +11,7 @@ import com.bitwarden.ui.platform.theme.color.darkBitwardenColorScheme
 import com.bitwarden.ui.platform.theme.color.lightBitwardenColorScheme
 import com.x8bit.bitwarden.R
 import com.x8bit.bitwarden.ui.autofill.util.isSystemDarkMode
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import javax.inject.Inject
 
 /**
@@ -66,6 +67,10 @@ class CustomFieldFillResponseBuilder @Inject constructor(
             }
 
         if (vaultGateway.isVaultLocked()) {
+            TotpDebugLog.log(
+                "custom builder locked=true manual=$isManualRequest " +
+                    "responseNull=${!isManualRequest}",
+            )
             if (!isManualRequest) return null
             val spec = if (maxInline > 0) inlineSpecs.firstOrNull() else null
             val unlockDataset = datasetFactory.buildManualPickerDataset(
@@ -107,7 +112,21 @@ class CustomFieldFillResponseBuilder @Inject constructor(
             orderedIdentityFields = orderedIdentityFields,
         )
 
+        TotpDebugLog.log(
+            "custom builder locked=false manual=$isManualRequest " +
+                "identityKind=$matchedIdentityKind " +
+                "uriMatchedCustomFields=${uriMatchedCustomFields.size} " +
+                "identityFields=${orderedIdentityFields.size} " +
+                "autoOffers=${autoOffers.size} " +
+                "offerKinds=${autoOffers.map { offer ->
+                    when (val key = offer.key) {
+                        is FillFieldKey.IdentityField -> "identity:${key.kind}"
+                        is FillFieldKey.LoginCustomField -> "loginCustomField"
+                    }
+                }}",
+        )
         if (autoOffers.isEmpty() && !isManualRequest) {
+            TotpDebugLog.log("custom builder responseNull=true reason=noAutoOffersPassive")
             return null
         }
 

@@ -352,7 +352,49 @@ internal class AutofillParserImpl(
                 "parser claimedCount=${claimedAutofillIds.size} " +
                     "focusedTotpPartition=${focusedTotpPartition != null} initialUri=$initialUri",
             )
-            if (focusedTotpPartition != null) {
+            // Custom/identity auto-offer: upstream may claim sibling fields (email/password)
+            // while the actually-focused field (first_name, account number, ...) is unclaimed.
+            // Only on a real fill request -- save-request parsing must keep the upstream
+            // partition so save info is not lost. Claimed focused fields return null from
+            // the scanner, so login/card/upstream-identity focus is never hijacked.
+            val focusedCustomPartition = if (focusedTotpPartition == null && fillRequest != null) {
+                customFieldParserHelper.parseFocusedCustomFieldPartition(
+                    structure = assistStructure,
+                    claimedAutofillIds = claimedAutofillIds,
+                    isManualRequest = (fillRequest.flags and FillRequest.FLAG_MANUAL_REQUEST) != 0,
+                    toAutofillViewData = { node, parentWebsite ->
+                        node.toTotpAutofillViewData(
+                            parentWebsite = parentWebsite,
+                            urlBarWebsite = urlBarWebsite,
+                        )
+                    },
+                )
+            } else {
+                null
+            }
+            TotpDebugLog.log(
+                "parser customPartition=${focusedCustomPartition != null} " +
+                    "upstreamFocused=${focusedView::class.simpleName} " +
+                    "claimedCount=${claimedAutofillIds.size}",
+            )
+            if (focusedCustomPartition != null) {
+                val customUri = focusedCustomPartition.view
+                    .buildUriOrNull(packageName = packageName) ?: initialUri
+                if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
+                        .contains(customUri)
+                ) {
+                    return unfillable(
+                        reason = UnfillableReason.BLOCKED_URI,
+                        requestId = fillRequest?.id,
+                        context = blockedUriContext(
+                            focusedView = focusedCustomPartition.view,
+                            urlBarWebsite = urlBarWebsite,
+                            uri = customUri,
+                        ),
+                    )
+                }
+                focusedCustomPartition to customUri
+            } else if (focusedTotpPartition != null) {
                 val totpUri = focusedTotpPartition.view.buildUriOrNull(packageName = packageName)
                 if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
                         .contains(totpUri)
