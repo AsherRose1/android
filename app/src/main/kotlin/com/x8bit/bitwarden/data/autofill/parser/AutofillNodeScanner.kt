@@ -197,6 +197,20 @@ class AutofillNodeScanner @Inject constructor() {
      * Reserved for the future whole-form fill increment so whole-form autofill reuses the exact
      * same visibility, editability, claimed-ID, and WebView-domain rules.
      */
+    /** All visible editable nodes in [structure] (whole-form identity scan). */
+    fun scanAllEditableNodes(structure: AssistStructure): List<AutofillScannedNode> {
+        val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
+        val roots = buildList {
+            for (i in 0 until structure.windowNodeCount) {
+                val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
+                add(snapshotTree(root, null, null, nodeLookup))
+            }
+        }
+        val results = mutableListOf<AutofillScannedNode>()
+        roots.forEach { collectEditableDescendants(it, results, depth = 0) }
+        return results.distinctBy { it.autofillId }
+    }
+
     internal fun scanAllUnclaimedEditableNodes(
         roots: List<AutofillScannedNode>,
         claimedAutofillIds: Set<AutofillId>,

@@ -282,6 +282,7 @@ sealed class AutofillView {
         override val data: Data,
         val scannedNode: AutofillScannedNode,
         val isManualRequest: Boolean,
+        val formNodes: List<AutofillScannedNode> = emptyList(),
     ) : AutofillView()
 
     /**

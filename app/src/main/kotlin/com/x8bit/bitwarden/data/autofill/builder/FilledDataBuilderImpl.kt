@@ -276,7 +276,7 @@ private fun AutofillCipher.Card.getAutofillValueOrNull(autofillView: AutofillVie
 
         is AutofillView.Card.ExpirationDate -> {
             if (expirationMonth.isNotBlank() && expirationYear.isNotBlank()) {
-                expirationMonth.padStart(2, '0') + "/" + expirationYear.takeLast(2)
+                expirationMonth.padStart(2, '0') + expirationYear.takeLast(2)
             } else {
                 null
             }

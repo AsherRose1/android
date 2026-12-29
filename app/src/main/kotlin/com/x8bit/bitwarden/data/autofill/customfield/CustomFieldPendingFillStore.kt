@@ -31,6 +31,7 @@ data class PendingCustomFieldFillRequest(
     val autofillId: AutofillId,
     val expectedUri: String,
     val createdAt: Instant,
+    val bindings: List<FieldFillBinding> = emptyList(),
 )
 
 /**
@@ -49,6 +50,7 @@ class CustomFieldPendingFillStore @Inject constructor(
         preselectedKey: FillFieldKey?,
         autofillId: AutofillId,
         expectedUri: String,
+        bindings: List<FieldFillBinding> = emptyList(),
     ): String {
         val now = clock.instant()
         val token = UUID.randomUUID().toString()
@@ -63,6 +65,7 @@ class CustomFieldPendingFillStore @Inject constructor(
                 autofillId = autofillId,
                 expectedUri = expectedUri,
                 createdAt = now,
+                bindings = bindings,
             )
         }
         return token

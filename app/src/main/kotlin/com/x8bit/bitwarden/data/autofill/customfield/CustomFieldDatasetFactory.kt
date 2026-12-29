@@ -36,17 +36,20 @@ class CustomFieldDatasetFactory @Inject constructor(
         iconRes: Int,
         inlinePresentationSpec: InlinePresentationSpec?,
         buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -> RemoteViews,
+        bindings: List<FieldFillBinding> = emptyList(),
     ): Dataset {
         val token = pendingFillStore.put(
             mode = PendingFieldFillMode.AUTO_MATCHED_FIELD,
             preselectedKey = descriptor.key,
             autofillId = autofillId,
             expectedUri = expectedUri,
+            bindings = bindings,
         )
         return buildGatedDataset(
             context = context,
             token = token,
             autofillId = autofillId,
+            extraAutofillIds = bindings.map { it.autofillId },
             title = descriptor.title,
             subtitle = descriptor.subtitle,
             iconRes = iconRes,
@@ -96,6 +99,7 @@ class CustomFieldDatasetFactory @Inject constructor(
         context: Context,
         token: String,
         autofillId: AutofillId,
+        extraAutofillIds: List<AutofillId> = emptyList(),
         title: String,
         subtitle: String,
         iconRes: Int,
@@ -125,6 +129,7 @@ class CustomFieldDatasetFactory @Inject constructor(
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             buildDatasetApi33(
                 autofillId = autofillId,
+                extraAutofillIds = extraAutofillIds,
                 authIntentSender = authIntentSender,
                 menuPresentation = menuPresentation,
                 inlinePresentation = inlinePresentation,
@@ -132,6 +137,7 @@ class CustomFieldDatasetFactory @Inject constructor(
         } else {
             buildDatasetPre33(
                 autofillId = autofillId,
+                extraAutofillIds = extraAutofillIds,
                 authIntentSender = authIntentSender,
                 menuPresentation = menuPresentation,
                 inlinePresentation = inlinePresentation,
@@ -142,6 +148,7 @@ class CustomFieldDatasetFactory @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun buildDatasetApi33(
         autofillId: AutofillId,
+        extraAutofillIds: List<AutofillId> = emptyList(),
         authIntentSender: IntentSender,
         menuPresentation: RemoteViews,
         inlinePresentation: InlinePresentation?,
@@ -152,30 +159,30 @@ class CustomFieldDatasetFactory @Inject constructor(
             presentationsBuilder.setInlinePresentation(inlinePresentation)
         }
         val presentations = presentationsBuilder.build()
-        return Dataset.Builder(presentations)
+        val builder = Dataset.Builder(presentations)
             .setAuthentication(authIntentSender)
-            .setField(
-                autofillId,
-                Field.Builder()
-                    .setPresentations(presentations)
-                    .build(),
-            )
-            .build()
+        (listOf(autofillId) + extraAutofillIds).distinct().forEach { id ->
+            builder.setField(id, Field.Builder().setPresentations(presentations).build())
+        }
+        return builder.build()
     }
 
     @Suppress("DEPRECATION")
     private fun buildDatasetPre33(
         autofillId: AutofillId,
+        extraAutofillIds: List<AutofillId> = emptyList(),
         authIntentSender: IntentSender,
         menuPresentation: RemoteViews,
         inlinePresentation: InlinePresentation?,
     ): Dataset {
         val builder = Dataset.Builder(menuPresentation)
             .setAuthentication(authIntentSender)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlinePresentation != null) {
-            builder.setValue(autofillId, null, menuPresentation, inlinePresentation)
-        } else {
-            builder.setValue(autofillId, null, menuPresentation)
+        (listOf(autofillId) + extraAutofillIds).distinct().forEach { id ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlinePresentation != null) {
+                builder.setValue(id, null, menuPresentation, inlinePresentation)
+            } else {
+                builder.setValue(id, null, menuPresentation)
+            }
         }
         return builder.build()
     }

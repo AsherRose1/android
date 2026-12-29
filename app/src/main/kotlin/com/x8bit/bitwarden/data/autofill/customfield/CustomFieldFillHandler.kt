@@ -15,6 +15,7 @@ sealed class CustomFieldFillOutcome {
     data class FillReady(
         val autofillId: AutofillId,
         val value: String,
+        val extraValues: List<Pair<AutofillId, String>> = emptyList(),
     ) : CustomFieldFillOutcome()
 
     /** Vault is locked: launch `MainActivity` unlock flow and retry on `RESULT_OK`. */
@@ -86,6 +87,13 @@ class CustomFieldFillHandler @Inject constructor(
                     return CustomFieldFillOutcome.Rejected
                 }
                 val resolved = vaultGateway.resolveFieldAtFillTime(key = key, liveUri = liveUri)
+                val extras = pending.bindings
+                    .filter { it.autofillId != pending.autofillId }
+                    .mapNotNull { binding ->
+                        vaultGateway.resolveFieldAtFillTime(key = binding.key, liveUri = liveUri)
+                            ?.takeIf { it.value.isNotBlank() }
+                            ?.let { binding.autofillId to it.value }
+                    }
                 pendingFillStore.consume(token)
                 if (resolved == null || resolved.value.isBlank()) {
                     CustomFieldFillOutcome.Rejected
@@ -93,6 +101,7 @@ class CustomFieldFillHandler @Inject constructor(
                     CustomFieldFillOutcome.FillReady(
                         autofillId = pending.autofillId,
                         value = resolved.value,
+                        extraValues = extras,
                     )
                 }
             }
@@ -179,18 +188,21 @@ class CustomFieldFillHandler @Inject constructor(
      */
     @Suppress("DEPRECATION")
     fun buildResultDataset(outcome: CustomFieldFillOutcome.FillReady): Dataset {
-        val value = AutofillValue.forText(outcome.value)
+        val all = (listOf(outcome.autofillId to outcome.value) + outcome.extraValues)
+            .distinctBy { it.first }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Dataset.Builder()
-                .setField(
-                    outcome.autofillId,
-                    Field.Builder().setValue(value).build(),
+            val builder = Dataset.Builder()
+            all.forEach { (id, v) ->
+                builder.setField(
+                    id,
+                    Field.Builder().setValue(AutofillValue.forText(v)).build(),
                 )
-                .build()
+            }
+            builder.build()
         } else {
-            Dataset.Builder()
-                .setValue(outcome.autofillId, value)
-                .build()
+            val builder = Dataset.Builder()
+            all.forEach { (id, v) -> builder.setValue(id, AutofillValue.forText(v)) }
+            builder.build()
         }
     }
 

@@ -160,6 +160,13 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                 is FillFieldKey.CardExpiry -> BitwardenDrawable.ic_payment_card
                 is FillFieldKey.LoginCustomField -> iconRes
             }
+            val bindings = wholeFormIdentityBindings(offer, view.formNodes, orderedIdentityFields)
+            if (bindings.isNotEmpty()) {
+                TotpDebugLog.log(
+                    "custom wholeForm bindings=${bindings.size} kinds=" +
+                        bindings.map { (it.key as? FillFieldKey.IdentityField)?.kind },
+                )
+            }
             responseBuilder.addDataset(
                 datasetFactory.buildAutoOfferDataset(
                     context = context,
@@ -169,6 +176,7 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                     iconRes = offerIcon,
                     inlinePresentationSpec = spec,
                     buildMenuPresentation = buildMenuPresentation,
+                    bindings = bindings,
                 ),
             )
         }
@@ -194,5 +202,33 @@ class CustomFieldFillResponseBuilder @Inject constructor(
         }
 
         return responseBuilder.build()
+    }
+
+    /**
+     * Whole-form identity: when the offer is an Identity field, bind every other form node
+     * that matches an Identity kind on the SAME identity item (name/email/phone/address/...).
+     * Excludes USERNAME (login piggyback); matcher hard-rejects password/card/OTP/search.
+     */
+    private fun wholeFormIdentityBindings(
+        offer: AutoOfferFieldDescriptor,
+        formNodes: List<com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode>,
+        orderedIdentityFields: List<ResolvedFillField>,
+    ): List<FieldFillBinding> {
+        val offerKey = offer.key as? FillFieldKey.IdentityField ?: return emptyList()
+        val seenKinds = mutableSetOf<IdentityFieldKind>()
+        val seenIds = mutableSetOf<android.view.autofill.AutofillId>()
+        return formNodes.mapNotNull { node ->
+            val id = node.autofillId ?: return@mapNotNull null
+            if (!seenIds.add(id)) return@mapNotNull null
+            val kind = identityFieldMatcher.match(node) ?: return@mapNotNull null
+            if (kind == IdentityFieldKind.USERNAME) return@mapNotNull null
+            if (!seenKinds.add(kind)) return@mapNotNull null
+            val field = orderedIdentityFields.firstOrNull {
+                it.cipherId == offerKey.cipherId &&
+                    (it.key as? FillFieldKey.IdentityField)?.kind == kind &&
+                    it.value.isNotBlank()
+            } ?: return@mapNotNull null
+            FieldFillBinding(autofillId = id, key = field.key, requiresUriMatch = false)
+        }
     }
 }

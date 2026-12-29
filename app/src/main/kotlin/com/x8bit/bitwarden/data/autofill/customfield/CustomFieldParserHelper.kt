@@ -84,6 +84,7 @@ class CustomFieldParserHelper @Inject constructor(
                 data = viewData,
                 scannedNode = node,
                 isManualRequest = isManualRequest,
+                formNodes = nodeScanner.scanAllEditableNodes(structure),
             ),
         )
     }

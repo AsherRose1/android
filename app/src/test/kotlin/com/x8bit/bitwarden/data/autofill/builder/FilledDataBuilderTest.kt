@@ -394,7 +394,7 @@ class FilledDataBuilderTest {
             val expirationMonth = "01"
             val expirationYear = "1999"
             val number = "1234567890"
-            val expirationDate = "01/99"
+            val expirationDate = "0199"
             val cardholderName = "John"
             val autofillCipher = AutofillCipher.Card(
                 cardholderName = cardholderName,
