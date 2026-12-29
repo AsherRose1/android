@@ -1,0 +1,205 @@
+package com.x8bit.bitwarden.data.autofill.customfield
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.IntentSender
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.service.autofill.Dataset
+import android.service.autofill.Field
+import android.service.autofill.InlinePresentation
+import android.service.autofill.Presentations
+import android.view.autofill.AutofillId
+import android.widget.RemoteViews
+import android.widget.inline.InlinePresentationSpec
+import androidx.annotation.RequiresApi
+import androidx.autofill.inline.v1.InlineSuggestionUi
+import com.bitwarden.ui.platform.resource.BitwardenString
+import javax.inject.Inject
+
+/**
+ * Constructs authentication-gated [Dataset]s for Phase 2 auto-offered custom/identity fields and
+ * manual picker entries on API 33+ and API 29-32.
+ *
+ * Security invariant: NEVER attaches a field value during `onFillRequest()`, and NEVER renders a
+ * field value in inline chips or popup rows (names/subtitles only).
+ */
+class CustomFieldDatasetFactory @Inject constructor(
+    private val pendingFillStore: CustomFieldPendingFillStore,
+) {
+
+    fun buildAutoOfferDataset(
+        context: Context,
+        descriptor: AutoOfferFieldDescriptor,
+        autofillId: AutofillId,
+        expectedUri: String,
+        iconRes: Int,
+        inlinePresentationSpec: InlinePresentationSpec?,
+        buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -> RemoteViews,
+    ): Dataset {
+        val token = pendingFillStore.put(
+            mode = PendingFieldFillMode.AUTO_MATCHED_FIELD,
+            preselectedKey = descriptor.key,
+            autofillId = autofillId,
+            expectedUri = expectedUri,
+        )
+        return buildGatedDataset(
+            context = context,
+            token = token,
+            autofillId = autofillId,
+            title = descriptor.title,
+            subtitle = descriptor.subtitle,
+            iconRes = iconRes,
+            inlinePresentationSpec = inlinePresentationSpec,
+            buildMenuPresentation = buildMenuPresentation,
+        )
+    }
+
+    fun buildManualPickerDataset(
+        context: Context,
+        autofillId: AutofillId,
+        expectedUri: String,
+        isVaultLocked: Boolean,
+        hasAutoOffersAlongside: Boolean,
+        iconRes: Int,
+        inlinePresentationSpec: InlinePresentationSpec?,
+        buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -> RemoteViews,
+    ): Dataset {
+        val token = pendingFillStore.put(
+            mode = PendingFieldFillMode.MANUAL_PICKER,
+            preselectedKey = null,
+            autofillId = autofillId,
+            expectedUri = expectedUri,
+        )
+        val title = when {
+            isVaultLocked -> context.getString(BitwardenString.fork_totp_autofill_unlock_title)
+            hasAutoOffersAlongside -> context.getString(BitwardenString.fork_custom_field_autofill_more_title)
+            else -> context.getString(BitwardenString.fork_custom_field_autofill_manual_title)
+        }
+        val subtitle = when {
+            isVaultLocked -> context.getString(BitwardenString.fork_custom_field_autofill_unlock_subtitle)
+            else -> context.getString(BitwardenString.fork_custom_field_autofill_manual_subtitle)
+        }
+        return buildGatedDataset(
+            context = context,
+            token = token,
+            autofillId = autofillId,
+            title = title,
+            subtitle = subtitle,
+            iconRes = iconRes,
+            inlinePresentationSpec = inlinePresentationSpec,
+            buildMenuPresentation = buildMenuPresentation,
+        )
+    }
+
+    private fun buildGatedDataset(
+        context: Context,
+        token: String,
+        autofillId: AutofillId,
+        title: String,
+        subtitle: String,
+        iconRes: Int,
+        inlinePresentationSpec: InlinePresentationSpec?,
+        buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -> RemoteViews,
+    ): Dataset {
+        val authIntentSender = CustomFieldPendingIntentContract
+            .createAuthenticationPendingIntent(context, token)
+            .intentSender
+        val menuPresentation = buildMenuPresentation(title, subtitle, iconRes)
+        val inlinePresentation = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            inlinePresentationSpec != null
+        ) {
+            buildInlinePresentationApi30(
+                context = context,
+                token = token,
+                title = title,
+                subtitle = subtitle,
+                iconRes = iconRes,
+                spec = inlinePresentationSpec,
+            )
+        } else {
+            null
+        }
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            buildDatasetApi33(
+                autofillId = autofillId,
+                authIntentSender = authIntentSender,
+                menuPresentation = menuPresentation,
+                inlinePresentation = inlinePresentation,
+            )
+        } else {
+            buildDatasetPre33(
+                autofillId = autofillId,
+                authIntentSender = authIntentSender,
+                menuPresentation = menuPresentation,
+                inlinePresentation = inlinePresentation,
+            )
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun buildDatasetApi33(
+        autofillId: AutofillId,
+        authIntentSender: IntentSender,
+        menuPresentation: RemoteViews,
+        inlinePresentation: InlinePresentation?,
+    ): Dataset {
+        val presentationsBuilder = Presentations.Builder()
+            .setMenuPresentation(menuPresentation)
+        if (inlinePresentation != null) {
+            presentationsBuilder.setInlinePresentation(inlinePresentation)
+        }
+        val presentations = presentationsBuilder.build()
+        return Dataset.Builder(presentations)
+            .setAuthentication(authIntentSender)
+            .setField(
+                autofillId,
+                Field.Builder()
+                    .setPresentations(presentations)
+                    .build(),
+            )
+            .build()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buildDatasetPre33(
+        autofillId: AutofillId,
+        authIntentSender: IntentSender,
+        menuPresentation: RemoteViews,
+        inlinePresentation: InlinePresentation?,
+    ): Dataset {
+        val builder = Dataset.Builder(menuPresentation)
+            .setAuthentication(authIntentSender)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlinePresentation != null) {
+            builder.setValue(autofillId, null, menuPresentation, inlinePresentation)
+        } else {
+            builder.setValue(autofillId, null, menuPresentation)
+        }
+        return builder.build()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    @SuppressLint("RestrictedApi")
+    private fun buildInlinePresentationApi30(
+        context: Context,
+        token: String,
+        title: String,
+        subtitle: String,
+        iconRes: Int,
+        spec: InlinePresentationSpec,
+    ): InlinePresentation {
+        val attribution = CustomFieldPendingIntentContract.createInlineAttributionPendingIntent(
+            context = context,
+            token = token,
+        )
+        val slice = InlineSuggestionUi.newContentBuilder(attribution)
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setStartIcon(Icon.createWithResource(context, iconRes))
+            .build()
+            .slice
+        return InlinePresentation(slice, spec, false)
+    }
+}

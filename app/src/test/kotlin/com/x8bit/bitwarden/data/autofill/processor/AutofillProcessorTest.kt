@@ -90,6 +90,7 @@ class AutofillProcessorTest {
             saveInfoBuilder = saveInfoBuilder,
             settingsRepository = settingsRepository,
             totpFillResponseBuilder = mockk<TotpFillResponseBuilder>(),
+            customFieldFillResponseBuilder = mockk<com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder>(),
         )
     }
 

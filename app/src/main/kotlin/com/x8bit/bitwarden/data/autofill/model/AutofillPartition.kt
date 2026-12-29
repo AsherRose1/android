@@ -138,4 +138,20 @@ sealed class AutofillPartition {
         override val saveType: Int
             get() = SaveInfo.SAVE_DATA_TYPE_GENERIC
     }
+
+    /**
+     * A single-field custom/identity [AutofillPartition]. Save requests are never offered.
+     */
+    data class CustomField(
+        val view: AutofillView.CustomField,
+    ) : AutofillPartition() {
+        override val views: List<AutofillView>
+            get() = listOf(view)
+        override val optionalSaveIds: List<AutofillId>
+            get() = emptyList()
+        override val requiredSaveIds: List<AutofillId>
+            get() = emptyList()
+        override val saveType: Int
+            get() = SaveInfo.SAVE_DATA_TYPE_GENERIC
+    }
 }

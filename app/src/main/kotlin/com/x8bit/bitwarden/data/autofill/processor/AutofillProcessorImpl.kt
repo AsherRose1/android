@@ -17,6 +17,7 @@ import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
 import com.x8bit.bitwarden.data.autofill.model.AutofillRequest
 import com.x8bit.bitwarden.data.autofill.model.AutofillSaveItem
 import com.x8bit.bitwarden.data.autofill.parser.AutofillParser
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.util.createAutofillSavedItemIntentSender
@@ -46,6 +47,7 @@ class AutofillProcessorImpl(
     private val saveInfoBuilder: SaveInfoBuilder,
     private val settingsRepository: SettingsRepository,
     private val totpFillResponseBuilder: TotpFillResponseBuilder,
+    private val customFieldFillResponseBuilder: CustomFieldFillResponseBuilder,
 ) : AutofillProcessor {
 
     /**
@@ -285,6 +287,21 @@ class AutofillProcessorImpl(
                     try {
                         Timber.d("Autofill request success: Totp -- ${fillRequest.id}")
                         fillCallback.onSuccess(totpResponse)
+                    } catch (e: RuntimeException) {
+                        Timber.e(e, "Autofill Error")
+                    }
+                    return
+                }
+                if (autofillRequest.partition is AutofillPartition.CustomField) {
+                    val customResponse = customFieldFillResponseBuilder.build(
+                        autofillAppInfo = autofillAppInfo,
+                        autofillRequest = autofillRequest,
+                        customFieldPartition = autofillRequest.partition,
+                    )
+                    TotpDebugLog.log("processor customFieldResponseNull=${customResponse == null}")
+                    @Suppress("TooGenericExceptionCaught")
+                    try {
+                        fillCallback.onSuccess(customResponse)
                     } catch (e: RuntimeException) {
                         Timber.e(e, "Autofill Error")
                     }

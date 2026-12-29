@@ -24,6 +24,7 @@ import com.x8bit.bitwarden.data.autofill.util.getMaxInlineSuggestionsCount
 import com.x8bit.bitwarden.data.autofill.util.isEmailField
 import com.x8bit.bitwarden.data.autofill.util.isPhoneField
 import com.x8bit.bitwarden.data.autofill.util.toAutofillView
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldParserHelper
 import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.autofill.util.website
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
@@ -111,6 +112,7 @@ internal class AutofillParserImpl(
     private val fillAssistManager: FillAssistManager,
     private val featureFlagManager: FeatureFlagManager,
     private val totpAutofillParserHelper: TotpAutofillParserHelper = TotpAutofillParserHelper(),
+    private val customFieldParserHelper: CustomFieldParserHelper = CustomFieldParserHelper(),
 ) : AutofillParser {
     override fun parse(
         autofillAppInfo: AutofillAppInfo,
@@ -257,9 +259,21 @@ internal class AutofillParserImpl(
                 "urlBarWebsite=$urlBarWebsite package=$packageName",
         )
         val (partition, uri) = if (focusedView == null) {
+            val isManualRequest = fillRequest != null &&
+                (fillRequest.flags and FillRequest.FLAG_MANUAL_REQUEST) != 0
             val totpPartition = totpAutofillParserHelper.parseFocusedTotpPartition(
                 structure = assistStructure,
                 claimedAutofillIds = emptySet(),
+                toAutofillViewData = { node, parentWebsite ->
+                    node.toTotpAutofillViewData(
+                        parentWebsite = parentWebsite,
+                        urlBarWebsite = urlBarWebsite,
+                    )
+                },
+            ) ?: customFieldParserHelper.parseFocusedCustomFieldPartition(
+                structure = assistStructure,
+                claimedAutofillIds = emptySet(),
+                isManualRequest = isManualRequest,
                 toAutofillViewData = { node, parentWebsite ->
                     node.toTotpAutofillViewData(
                         parentWebsite = parentWebsite,
@@ -273,13 +287,13 @@ internal class AutofillParserImpl(
                     "fillableViews=${autofillViews.size} " +
                     "fillAssist=$isFillAssistEnabled",
             )
-            val totpUri = totpPartition.view.buildUriOrNull(packageName = packageName)
+            val totpUri = totpPartition.views.first().buildUriOrNull(packageName = packageName)
             if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(totpUri)) {
                 return unfillable(
                     reason = UnfillableReason.BLOCKED_URI,
                     requestId = fillRequest?.id,
                     context = blockedUriContext(
-                        focusedView = totpPartition.view,
+                        focusedView = totpPartition.views.first(),
                         urlBarWebsite = urlBarWebsite,
                         uri = totpUri,
                     ),
@@ -399,6 +413,10 @@ internal class AutofillParserImpl(
                         effectiveFocusedView.let { AutofillPartition.Totp(view = it) }
                     }
 
+                    is AutofillView.CustomField -> {
+                        effectiveFocusedView.let { AutofillPartition.CustomField(view = it) }
+                    }
+
                     is AutofillView.Unused -> {
                         // This will never happen: the heuristic path filters out Unused views, and
                         // the fill-assist path never constructs one (toAutofillViewForFieldKey has
@@ -417,8 +435,8 @@ internal class AutofillParserImpl(
             .map { it.ignoreAutofillIds }
             .flatten()
             .let { ids ->
-                if (partition is AutofillPartition.Totp) {
-                    ids.filterNot { it == partition.view.data.autofillId }
+                if (partition is AutofillPartition.Totp || partition is AutofillPartition.CustomField) {
+                    ids.filterNot { it == partition.views.first().data.autofillId }
                 } else {
                     ids
                 }
@@ -472,6 +490,7 @@ internal class AutofillParserImpl(
                 is AutofillView.Login -> rule.category in fillAssistCategories
                 is AutofillView.Identity -> rule.category in IDENTITY_FILL_ASSIST_CATEGORIES
                 is AutofillView.Totp -> false
+                is AutofillView.CustomField -> false
                 is AutofillView.Unused -> {
                     val identityCoversRule = isIdentityAutofillEnabled &&
                         rule.category in IDENTITY_FILL_ASSIST_CATEGORIES
@@ -798,6 +817,7 @@ private fun AutofillView.updateWebsiteIfNecessary(website: String?): AutofillVie
         is AutofillView.Identity.PostalCode -> this.copy(data = this.data.copy(website = site))
         is AutofillView.Identity.Ssn -> this.copy(data = this.data.copy(website = site))
         is AutofillView.Totp -> this.copy(data = this.data.copy(website = site))
+        is AutofillView.CustomField -> this.copy(data = this.data.copy(website = site))
         is AutofillView.Unused -> this.copy(data = this.data.copy(website = site))
     }
 }

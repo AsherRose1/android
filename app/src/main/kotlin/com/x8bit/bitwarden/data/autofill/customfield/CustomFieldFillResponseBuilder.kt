@@ -1,0 +1,164 @@
+package com.x8bit.bitwarden.data.autofill.customfield
+
+import android.service.autofill.FillResponse
+import com.bitwarden.ui.platform.resource.BitwardenDrawable
+import com.x8bit.bitwarden.data.autofill.model.AutofillAppInfo
+import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
+import com.x8bit.bitwarden.data.autofill.model.AutofillRequest
+import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
+import com.bitwarden.ui.platform.theme.color.darkBitwardenColorScheme
+import com.bitwarden.ui.platform.theme.color.lightBitwardenColorScheme
+import com.x8bit.bitwarden.R
+import com.x8bit.bitwarden.ui.autofill.util.isSystemDarkMode
+import javax.inject.Inject
+
+/**
+ * Builds the [FillResponse] for [AutofillPartition.CustomField], bypassing upstream's
+ * `FillResponseBuilderImpl` so no unconditional vault/unlock dataset or `SaveInfo` is added.
+ *
+ * Rules:
+ * - Locked vault + passive focus (`!isManualRequest`): returns `null` (zero nagging).
+ * - Locked vault + manual request (`isManualRequest`): returns single `"Unlock Bitwarden"` dataset.
+ * - Unlocked vault + passive focus: returns auto-matched custom/identity datasets (or `null` if 0).
+ * - Unlocked vault + manual request: returns auto-matched datasets (if any) PLUS a manual picker
+ *   entry (`"Choose another field…"` or `"Fill custom or identity field"`).
+ */
+class CustomFieldFillResponseBuilder @Inject constructor(
+    private val vaultGateway: CustomFieldVaultGateway,
+    private val identityFieldMatcher: IdentityFieldMatcher,
+    private val fieldMatchCoordinator: FieldMatchCoordinator,
+    private val datasetFactory: CustomFieldDatasetFactory,
+    private val liveStructureUriExtractor: LiveStructureUriExtractor,
+) {
+
+    suspend fun build(
+        autofillAppInfo: AutofillAppInfo,
+        autofillRequest: AutofillRequest.Fillable,
+        customFieldPartition: AutofillPartition.CustomField,
+    ): FillResponse? {
+        val uri = autofillRequest.uri ?: return null
+        if (liveStructureUriExtractor.isBlockListedUri(uri)) return null
+
+        val view = customFieldPartition.view
+        val autofillId = view.data.autofillId
+        val isManualRequest = view.isManualRequest
+        val context = autofillAppInfo.context
+        val inlineSpecs = autofillRequest.inlinePresentationSpecs.orEmpty()
+        val maxInline = autofillRequest.maxInlineSuggestionsCount
+        val iconRes = BitwardenDrawable.logo_bitwarden_icon
+
+        val buildMenuPresentation: (String, String, Int) -> RemoteViews =
+            { title, subtitle, icon ->
+                val colorScheme = if (context.isSystemDarkMode) {
+                    darkBitwardenColorScheme
+                } else {
+                    lightBitwardenColorScheme
+                }
+                RemoteViews(autofillAppInfo.packageName, R.layout.autofill_remote_view).apply {
+                    setTextViewText(R.id.title, title)
+                    setTextViewText(R.id.subtitle, subtitle)
+                    setImageViewResource(R.id.icon, icon)
+                    setInt(R.id.container, "setBackgroundColor", colorScheme.background.primary.toArgb())
+                    setInt(R.id.title, "setTextColor", colorScheme.text.primary.toArgb())
+                    setInt(R.id.subtitle, "setTextColor", colorScheme.text.secondary.toArgb())
+                }
+            }
+
+        if (vaultGateway.isVaultLocked()) {
+            if (!isManualRequest) return null
+            val spec = if (maxInline > 0) inlineSpecs.firstOrNull() else null
+            val unlockDataset = datasetFactory.buildManualPickerDataset(
+                context = context,
+                autofillId = autofillId,
+                expectedUri = uri,
+                isVaultLocked = true,
+                hasAutoOffersAlongside = false,
+                iconRes = iconRes,
+                inlinePresentationSpec = spec,
+                buildMenuPresentation = buildMenuPresentation,
+            )
+            return FillResponse.Builder().addDataset(unlockDataset).build()
+        }
+
+        val isBrowserFallback = liveStructureUriExtractor.isBrowserPackageFallbackUri(uri)
+        val uriMatchedCustomFields = if (isBrowserFallback) {
+            emptyList()
+        } else {
+            vaultGateway
+                .loadUriMatchedLoginCustomFields(liveUri = uri)
+                .flatMap { it.fields }
+        }
+
+        // Fast-path: only decrypt Identity items on passive focus if the focused node actually
+        // matches an explicit, non-sensitive IdentityFieldKind.
+        val matchedIdentityKind = identityFieldMatcher.match(view.scannedNode)
+        val orderedIdentityFields = if (matchedIdentityKind != null) {
+            vaultGateway
+                .loadOrderedIdentityFields()
+                .flatMap { it.fields }
+        } else {
+            emptyList()
+        }
+
+        val autoOffers = fieldMatchCoordinator.matchForSingleNode(
+            focusedNode = view.scannedNode,
+            uriMatchedCustomFields = uriMatchedCustomFields,
+            orderedIdentityFields = orderedIdentityFields,
+        )
+
+        if (autoOffers.isEmpty() && !isManualRequest) {
+            return null
+        }
+
+        val responseBuilder = FillResponse.Builder()
+        var specIndex = 0
+
+        for (offer in autoOffers) {
+            val spec = if (specIndex < maxInline) {
+                inlineSpecs.getOrNull(specIndex) ?: inlineSpecs.lastOrNull()
+            } else {
+                null
+            }
+            specIndex++
+            val offerIcon = if (offer.key is FillFieldKey.IdentityField) {
+                BitwardenDrawable.ic_id_card
+            } else {
+                iconRes
+            }
+            responseBuilder.addDataset(
+                datasetFactory.buildAutoOfferDataset(
+                    context = context,
+                    descriptor = offer,
+                    autofillId = autofillId,
+                    expectedUri = uri,
+                    iconRes = offerIcon,
+                    inlinePresentationSpec = spec,
+                    buildMenuPresentation = buildMenuPresentation,
+                ),
+            )
+        }
+
+        if (isManualRequest) {
+            val spec = if (specIndex < maxInline) {
+                inlineSpecs.getOrNull(specIndex) ?: inlineSpecs.lastOrNull()
+            } else {
+                null
+            }
+            responseBuilder.addDataset(
+                datasetFactory.buildManualPickerDataset(
+                    context = context,
+                    autofillId = autofillId,
+                    expectedUri = uri,
+                    isVaultLocked = false,
+                    hasAutoOffersAlongside = autoOffers.isNotEmpty(),
+                    iconRes = iconRes,
+                    inlinePresentationSpec = spec,
+                    buildMenuPresentation = buildMenuPresentation,
+                ),
+            )
+        }
+
+        return responseBuilder.build()
+    }
+}
