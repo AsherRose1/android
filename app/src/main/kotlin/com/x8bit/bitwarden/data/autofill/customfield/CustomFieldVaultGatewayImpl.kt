@@ -26,6 +26,7 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
     private val cipherMatchingManager: CipherMatchingManager,
     private val customFieldResolver: CustomFieldResolver,
     private val identityFieldResolver: IdentityFieldResolver,
+    private val cardExpiryFieldResolver: CardExpiryFieldResolver,
 ) : CustomFieldVaultGateway {
 
     override suspend fun isVaultLocked(): Boolean = autofillCipherProvider.isVaultLocked()
@@ -122,6 +123,49 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
         }.orEmpty()
     }
 
+    override suspend fun loadOrderedCardExpiryFields(
+        format: CardExpiryFormat,
+        maxItems: Int,
+        timeoutMs: Long,
+    ): List<VaultFillItemGroup> {
+        if (autofillCipherProvider.isVaultLocked()) return emptyList()
+        val allListViews = currentActiveCipherListViews() ?: return emptyList()
+        val eligibleCardIds = allListViews
+            .filter { listView ->
+                listView.type is CipherListViewType.Card &&
+                    listView.deletedDate == null && listView.archivedDate == null &&
+                    listView.reprompt == CipherRepromptType.NONE &&
+                    listView.id != null
+            }
+            .sortedWith(
+                compareByDescending<CipherListView> { it.favorite }
+                    .thenByDescending { it.revisionDate }
+                    .thenBy { it.name.lowercase() },
+            )
+            .take(maxItems)
+            .mapNotNull { it.id }
+
+        if (eligibleCardIds.isEmpty()) return emptyList()
+
+        return withTimeoutOrNull(timeoutMs) {
+            val decrypted = eligibleCardIds.mapNotNull { id -> fetchCipherView(id) }
+            cardExpiryFieldResolver
+                .sortCardCiphers(decrypted)
+                .mapNotNull { cipherView ->
+                    val id = cipherView.id ?: return@mapNotNull null
+                    val field = cardExpiryFieldResolver.resolveCardExpiry(cipherView, format)
+                        ?: return@mapNotNull null
+                    VaultFillItemGroup(
+                        cipherId = id,
+                        itemName = cipherView.name,
+                        itemSubtitle = "",
+                        isIdentity = false,
+                        fields = listOf(field),
+                    )
+                }
+        }.orEmpty()
+    }
+
     override suspend fun resolveFieldAtFillTime(
         key: FillFieldKey,
         liveUri: String,
@@ -153,6 +197,11 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
             is FillFieldKey.IdentityField -> {
                 val cipherView = fetchCipherView(key.cipherId) ?: return null
                 identityFieldResolver.resolveIdentityField(cipherView, key.kind)
+            }
+
+            is FillFieldKey.CardExpiry -> {
+                val cipherView = fetchCipherView(key.cipherId) ?: return null
+                cardExpiryFieldResolver.resolveCardExpiry(cipherView, key.format)
             }
         }
     }

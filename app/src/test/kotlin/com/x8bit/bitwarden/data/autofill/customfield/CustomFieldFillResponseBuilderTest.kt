@@ -26,6 +26,7 @@ class CustomFieldFillResponseBuilderTest {
     private val builder = CustomFieldFillResponseBuilder(
         vaultGateway = vaultGateway,
         identityFieldMatcher = IdentityFieldMatcher(),
+        cardExpiryMatcher = CardExpiryMatcher(),
         fieldMatchCoordinator = FieldMatchCoordinator(CustomFieldMatcher(), IdentityFieldMatcher()),
         datasetFactory = datasetFactory,
         liveStructureUriExtractor = uriExtractor,

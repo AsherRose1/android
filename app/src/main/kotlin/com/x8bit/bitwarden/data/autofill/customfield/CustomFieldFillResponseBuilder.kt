@@ -28,6 +28,7 @@ import javax.inject.Inject
 class CustomFieldFillResponseBuilder @Inject constructor(
     private val vaultGateway: CustomFieldVaultGateway,
     private val identityFieldMatcher: IdentityFieldMatcher,
+    private val cardExpiryMatcher: CardExpiryMatcher,
     private val fieldMatchCoordinator: FieldMatchCoordinator,
     private val datasetFactory: CustomFieldDatasetFactory,
     private val liveStructureUriExtractor: LiveStructureUriExtractor,
@@ -106,22 +107,36 @@ class CustomFieldFillResponseBuilder @Inject constructor(
             emptyList()
         }
 
+        // Card expiry: only decrypt Card items when the focused field is an expiry field.
+        val matchedCardExpiryFormat = cardExpiryMatcher.match(view.scannedNode)
+        val orderedCardExpiryFields = if (matchedCardExpiryFormat != null) {
+            vaultGateway
+                .loadOrderedCardExpiryFields(format = matchedCardExpiryFormat)
+                .flatMap { it.fields }
+        } else {
+            emptyList()
+        }
+
         val autoOffers = fieldMatchCoordinator.matchForSingleNode(
             focusedNode = view.scannedNode,
             uriMatchedCustomFields = uriMatchedCustomFields,
             orderedIdentityFields = orderedIdentityFields,
+            orderedCardExpiryFields = orderedCardExpiryFields,
         )
 
         TotpDebugLog.log(
             "custom builder locked=false manual=$isManualRequest " +
                 "identityKind=$matchedIdentityKind " +
+                "cardExpiryFormat=$matchedCardExpiryFormat " +
                 "uriMatchedCustomFields=${uriMatchedCustomFields.size} " +
                 "identityFields=${orderedIdentityFields.size} " +
+                "cardExpiryFields=${orderedCardExpiryFields.size} " +
                 "autoOffers=${autoOffers.size} " +
                 "offerKinds=${autoOffers.map { offer ->
                     when (val key = offer.key) {
                         is FillFieldKey.IdentityField -> "identity:${key.kind}"
                         is FillFieldKey.LoginCustomField -> "loginCustomField"
+                        is FillFieldKey.CardExpiry -> "cardExpiry:${key.format}"
                     }
                 }}",
         )
@@ -140,10 +155,10 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                 null
             }
             specIndex++
-            val offerIcon = if (offer.key is FillFieldKey.IdentityField) {
-                BitwardenDrawable.ic_id_card
-            } else {
-                iconRes
+            val offerIcon = when (offer.key) {
+                is FillFieldKey.IdentityField -> BitwardenDrawable.ic_id_card
+                is FillFieldKey.CardExpiry -> BitwardenDrawable.ic_payment_card
+                is FillFieldKey.LoginCustomField -> iconRes
             }
             responseBuilder.addDataset(
                 datasetFactory.buildAutoOfferDataset(

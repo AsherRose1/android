@@ -240,4 +240,41 @@ class AutofillNodeScannerTest {
 
         assertEquals(listOf(firstNameId, cityId), results.map { it.autofillId })
     }
+
+    @Test
+    fun `claimed directly focused node returned only when allowClaimedFocused`() {
+        val emailId: AutofillId = mockk()
+        val root = node(
+            autofillId = mockk(),
+            isFocused = false,
+            isEditable = false,
+            children = listOf(
+                node(autofillId = emailId, isFocused = true, isEditable = true, idEntry = "email"),
+            ),
+        )
+        assertNull(
+            scanner.findFocusedEditableInTrees(listOf(root), setOf(emailId), allowClaimedFocused = false),
+        )
+        assertEquals(
+            emailId,
+            scanner.findFocusedEditableInTrees(listOf(root), setOf(emailId), allowClaimedFocused = true)
+                ?.autofillId,
+        )
+    }
+
+    @Test
+    fun `container fallback stays unclaimed-only even when allowClaimedFocused`() {
+        val emailId: AutofillId = mockk()
+        val webView = node(
+            autofillId = mockk(),
+            isFocused = true,
+            isEditable = false,
+            children = listOf(
+                node(autofillId = emailId, isFocused = false, isEditable = true, idEntry = "email"),
+            ),
+        )
+        assertNull(
+            scanner.findFocusedEditableInTrees(listOf(webView), setOf(emailId), allowClaimedFocused = true),
+        )
+    }
 }

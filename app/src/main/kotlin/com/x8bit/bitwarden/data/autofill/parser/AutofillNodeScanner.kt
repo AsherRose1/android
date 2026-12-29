@@ -61,6 +61,8 @@ data class AutofillScannedNode(
 data class FocusedEditableMatch(
     val scannedNode: AutofillScannedNode,
     val viewNode: AssistStructure.ViewNode,
+    /** True when upstream Login/Card/Identity/Fill Assist already claimed this focused node. */
+    val isClaimedByUpstream: Boolean = false,
 )
 
 /**
@@ -84,6 +86,24 @@ class AutofillNodeScanner @Inject constructor() {
     fun findFocusedUnclaimedEditableNode(
         structure: AssistStructure,
         claimedAutofillIds: Set<AutofillId>,
+    ): FocusedEditableMatch? = findFocusedEditableNode(
+        structure = structure,
+        claimedAutofillIds = claimedAutofillIds,
+        allowClaimedFocused = false,
+    )
+
+    /**
+     * Like [findFocusedUnclaimedEditableNode], but when [allowClaimedFocused] is true a
+     * DIRECTLY focused editable node is returned even if upstream claimed it, flagged via
+     * [FocusedEditableMatch.isClaimedByUpstream]. The caller must gate claimed nodes narrowly
+     * (Phase 2.2: identity email/phone and card expiry only -- never username/password).
+     * The WebView container descendant fallback stays unclaimed-only: with no directly focused
+     * editable node there is no evidence which claimed descendant the user is actually in.
+     */
+    fun findFocusedEditableNode(
+        structure: AssistStructure,
+        claimedAutofillIds: Set<AutofillId>,
+        allowClaimedFocused: Boolean,
     ): FocusedEditableMatch? {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
         val roots = buildList {
@@ -99,15 +119,17 @@ class AutofillNodeScanner @Inject constructor() {
                 )
             }
         }
-        val matched = findFocusedUnclaimedEditableInTrees(
+        val matched = findFocusedEditableInTrees(
             roots = roots,
             claimedAutofillIds = claimedAutofillIds,
+            allowClaimedFocused = allowClaimedFocused,
         ) ?: return null
         val id = matched.autofillId ?: return null
         val viewNode = nodeLookup[id] ?: return null
         return FocusedEditableMatch(
             scannedNode = matched,
             viewNode = viewNode,
+            isClaimedByUpstream = id in claimedAutofillIds,
         )
     }
 
@@ -117,6 +139,16 @@ class AutofillNodeScanner @Inject constructor() {
     internal fun findFocusedUnclaimedEditableInTrees(
         roots: List<AutofillScannedNode>,
         claimedAutofillIds: Set<AutofillId>,
+    ): AutofillScannedNode? = findFocusedEditableInTrees(
+        roots = roots,
+        claimedAutofillIds = claimedAutofillIds,
+        allowClaimedFocused = false,
+    )
+
+    internal fun findFocusedEditableInTrees(
+        roots: List<AutofillScannedNode>,
+        claimedAutofillIds: Set<AutofillId>,
+        allowClaimedFocused: Boolean,
     ): AutofillScannedNode? {
         val focusedNodes = mutableListOf<AutofillScannedNode>()
         roots.forEach { root -> collectFocusedNodes(root, focusedNodes) }
@@ -127,7 +159,11 @@ class AutofillNodeScanner @Inject constructor() {
         val focusedDirectEditable = focusedNodes.lastOrNull { it.isCandidateEditable() }
         if (focusedDirectEditable != null) {
             val id = focusedDirectEditable.autofillId ?: return null
-            return if (id in claimedAutofillIds) null else focusedDirectEditable
+            return if (id in claimedAutofillIds && !allowClaimedFocused) {
+                null
+            } else {
+                focusedDirectEditable
+            }
         }
 
         // 2. WebView descendant-scan fallback: a non-editable container (e.g., WebView or wrapper

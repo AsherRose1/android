@@ -19,6 +19,7 @@ import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
 class FieldMatchCoordinator @Inject constructor(
     private val customFieldMatcher: CustomFieldMatcher,
     private val identityFieldMatcher: IdentityFieldMatcher,
+    private val cardExpiryMatcher: CardExpiryMatcher = CardExpiryMatcher(),
 ) {
 
     /**
@@ -33,9 +34,29 @@ class FieldMatchCoordinator @Inject constructor(
         focusedNode: AutofillScannedNode,
         uriMatchedCustomFields: List<ResolvedFillField>,
         orderedIdentityFields: List<ResolvedFillField>,
+        orderedCardExpiryFields: List<ResolvedFillField> = emptyList(),
         maxAutoOffers: Int = DEFAULT_MAX_AUTO_OFFERS,
     ): List<AutoOfferFieldDescriptor> {
         val offers = mutableListOf<AutoOfferFieldDescriptor>()
+
+        // 0. Card expiry (only when the focused field is an expiry field; fields were
+        //    pre-rendered in that field's format by the gateway).
+        if (orderedCardExpiryFields.isNotEmpty() &&
+            cardExpiryMatcher.match(focusedNode) != null
+        ) {
+            for (field in orderedCardExpiryFields.take(MAX_CARD_AUTO_OFFERS)) {
+                if (offers.size >= maxAutoOffers) break
+                offers.add(
+                    AutoOfferFieldDescriptor(
+                        key = field.key,
+                        title = field.label,
+                        subtitle = field.itemName,
+                        sensitivity = field.sensitivity,
+                        requiresUriMatch = false,
+                    ),
+                )
+            }
+        }
 
         // 1. URI-matched Login custom fields (most specific to this site/app).
         val customMatches = customFieldMatcher.match(
@@ -85,5 +106,6 @@ class FieldMatchCoordinator @Inject constructor(
     companion object {
         const val DEFAULT_MAX_AUTO_OFFERS = 5
         const val MAX_IDENTITY_AUTO_OFFERS = 3
+        const val MAX_CARD_AUTO_OFFERS = 3
     }
 }

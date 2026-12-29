@@ -135,4 +135,82 @@ class CustomFieldParserHelperTest {
             ),
         )
     }
+
+    @Test
+    fun `claimed email and phone preempt as identity - Chrome test form regression`() {
+        // Upstream claims email/phone as Login/Identity fields; Phase 2.2 allows these two.
+        assertEquals(
+            "identity:EMAIL",
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "email", "type" to "email", "id" to "email"),
+                    autofillHints = listOf("email"),
+                ),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+            ),
+        )
+        assertEquals(
+            "identity:PHONE",
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "phone", "type" to "tel", "id" to "phone"),
+                    autofillHints = listOf("tel"),
+                ),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `claimed username and password never preempt, manual included`() {
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "username", "type" to "text"),
+                    autofillHints = listOf("username"),
+                ),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+            ),
+        )
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "password", "type" to "password"),
+                    autofillHints = listOf("current-password"),
+                ),
+                isManualRequest = true,
+                isClaimedByUpstream = true,
+            ),
+        )
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "cc_number", "type" to "text"),
+                    autofillHints = listOf("cc-number"),
+                ),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `cc_exp is a card expiry match claimed or unclaimed`() {
+        val ccExp = node(
+            htmlAttributes = mapOf("name" to "cc_exp", "type" to "text", "id" to "cc_exp"),
+            autofillHints = listOf("cc-exp"),
+            hint = "MM/YY",
+        )
+        assertEquals(
+            "cardExpiry:COMBINED_MM_YY",
+            helper.classifyMatchKind(ccExp, isManualRequest = false),
+        )
+        assertEquals(
+            "cardExpiry:COMBINED_MM_YY",
+            helper.classifyMatchKind(ccExp, isManualRequest = false, isClaimedByUpstream = true),
+        )
+    }
 }

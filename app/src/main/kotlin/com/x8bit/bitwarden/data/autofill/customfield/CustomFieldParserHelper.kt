@@ -18,14 +18,20 @@ import javax.inject.Inject
  * previous wiring only tried custom fields when upstream found no focused view at all, so a
  * claimed sibling silently suppressed identity/custom auto-offers for the focused field.
  *
- * Preemption gate ([classifyMatchKind]): manual request, an identity-kind match, or a plausible
- * custom-field target (named, non-noisy, non-sensitive). Bare message/search/entry fields do
- * not preempt upstream, so login/card popups and save info on those forms stay intact.
- * Claimed focused fields never reach here: the scanner returns null for them.
+ * Preemption gate ([classifyMatchKind]): manual request, an identity-kind match, a card-expiry
+ * match, or a plausible custom-field target (named, non-noisy, non-sensitive). Bare
+ * message/search/entry fields do not preempt upstream, so login/card popups and save info on
+ * those forms stay intact.
+ *
+ * Phase 2.2 claimed-field exception: upstream claims email/phone as Login/Identity fields, so
+ * identity EMAIL/PHONE auto-offers never fired on real forms (Chrome test form, 2026-12-28).
+ * A directly focused claimed node may therefore preempt ONLY for identity EMAIL/PHONE or card
+ * expiry -- never username/password/card-number, which stay upstream's.
  */
 class CustomFieldParserHelper @Inject constructor(
     private val nodeScanner: AutofillNodeScanner = AutofillNodeScanner(),
     private val identityFieldMatcher: IdentityFieldMatcher = IdentityFieldMatcher(),
+    private val cardExpiryMatcher: CardExpiryMatcher = CardExpiryMatcher(),
 ) {
 
     fun parseFocusedCustomFieldPartition(
@@ -34,23 +40,29 @@ class CustomFieldParserHelper @Inject constructor(
         isManualRequest: Boolean,
         toAutofillViewData: (AssistStructure.ViewNode, String?) -> AutofillView.Data?,
     ): AutofillPartition.CustomField? {
-        val focusedMatch = nodeScanner.findFocusedUnclaimedEditableNode(
+        val focusedMatch = nodeScanner.findFocusedEditableNode(
             structure = structure,
             claimedAutofillIds = claimedAutofillIds,
+            allowClaimedFocused = true,
         )
         if (focusedMatch == null) {
             TotpDebugLog.log(
-                "custom parser partition=false reason=noFocusedUnclaimedEditable " +
+                "custom parser partition=false reason=noFocusedEditable " +
                     "claimedCount=${claimedAutofillIds.size} manual=$isManualRequest",
             )
             return null
         }
         val node = focusedMatch.scannedNode
-        val matchKind = classifyMatchKind(node = node, isManualRequest = isManualRequest)
+        val matchKind = classifyMatchKind(
+            node = node,
+            isManualRequest = isManualRequest,
+            isClaimedByUpstream = focusedMatch.isClaimedByUpstream,
+        )
         if (matchKind == null) {
             TotpDebugLog.log(
                 "custom parser partition=false reason=ineligibleFocusedField " +
                     "htmlTag=${node.htmlTag} type=${node.htmlAttribute("type")} " +
+                    "claimed=${focusedMatch.isClaimedByUpstream} " +
                     "claimedCount=${claimedAutofillIds.size} manual=$isManualRequest",
             )
             return null
@@ -62,6 +74,7 @@ class CustomFieldParserHelper @Inject constructor(
         val viewData = toAutofillViewData(focusedMatch.viewNode, parentWebsite)
         TotpDebugLog.log(
             "custom parser partition=${viewData != null} matchKind=$matchKind " +
+                "claimed=${focusedMatch.isClaimedByUpstream} " +
                 "claimedCount=${claimedAutofillIds.size} manual=$isManualRequest " +
                 "parentWebsite=$parentWebsite",
         )
@@ -83,9 +96,23 @@ class CustomFieldParserHelper @Inject constructor(
     internal fun classifyMatchKind(
         node: AutofillScannedNode,
         isManualRequest: Boolean,
+        isClaimedByUpstream: Boolean = false,
     ): String? {
+        if (isClaimedByUpstream) {
+            // Narrow claimed exception: identity email/phone + card expiry only.
+            // Username/password/card-number focus stays upstream's, manual included.
+            val identityKind = identityFieldMatcher.match(node)
+            if (identityKind == IdentityFieldKind.EMAIL ||
+                identityKind == IdentityFieldKind.PHONE
+            ) {
+                return "identity:$identityKind"
+            }
+            cardExpiryMatcher.match(node)?.let { return "cardExpiry:$it" }
+            return null
+        }
         if (isManualRequest) return "manual"
         identityFieldMatcher.match(node)?.let { return "identity:$it" }
+        cardExpiryMatcher.match(node)?.let { return "cardExpiry:$it" }
         return if (isPlausibleCustomTarget(node)) "customCandidate" else null
     }
 

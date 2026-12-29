@@ -35,6 +35,17 @@ interface CustomFieldVaultGateway {
     ): List<VaultFillItemGroup>
 
     /**
+     * Returns deterministically ordered active Card items (favorite desc -> revisionDate desc ->
+     * name asc, reprompt == NONE) with ONLY their expiry rendered in [format], bounded by
+     * [maxItems] and [timeoutMs]. Card number/code are never loaded into fill fields.
+     */
+    suspend fun loadOrderedCardExpiryFields(
+        format: CardExpiryFormat,
+        maxItems: Int = DEFAULT_MAX_CARD_ITEMS,
+        timeoutMs: Long = DEFAULT_CARD_DECRYPT_TIMEOUT_MS,
+    ): List<VaultFillItemGroup>
+
+    /**
      * Resolves one specific [key] at fill time. When [key] is a [FillFieldKey.LoginCustomField],
      * re-verifies that the cipher STILL matches [liveUri] before returning the resolved value.
      */
@@ -46,6 +57,8 @@ interface CustomFieldVaultGateway {
     companion object {
         const val DEFAULT_MAX_LOGIN_ITEMS = 8
         const val DEFAULT_MAX_IDENTITY_ITEMS = 5
+        const val DEFAULT_MAX_CARD_ITEMS = 5
+        const val DEFAULT_CARD_DECRYPT_TIMEOUT_MS = 300L
         const val DEFAULT_LOGIN_DECRYPT_TIMEOUT_MS = 400L
         const val DEFAULT_IDENTITY_DECRYPT_TIMEOUT_MS = 300L
     }

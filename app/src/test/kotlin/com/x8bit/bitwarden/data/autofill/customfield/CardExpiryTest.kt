@@ -1,0 +1,178 @@
+package com.x8bit.bitwarden.data.autofill.customfield
+
+import android.text.InputType
+import android.view.View
+import android.view.autofill.AutofillId
+import com.bitwarden.vault.CardView
+import com.bitwarden.vault.CipherRepromptType
+import com.bitwarden.vault.CipherType
+import com.bitwarden.vault.CipherView
+import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+
+class CardExpiryTest {
+
+    private val matcher = CardExpiryMatcher()
+    private val resolver = CardExpiryFieldResolver()
+
+    private fun node(
+        htmlAttributes: Map<String, String> = emptyMap(),
+        autofillHints: List<String> = emptyList(),
+        hint: String? = null,
+        maxTextLength: Int = -1,
+    ) = AutofillScannedNode(
+        autofillId = mockk<AutofillId>(),
+        isFocused = true,
+        isEditable = true,
+        isVisible = true,
+        isEnabled = true,
+        autofillType = View.AUTOFILL_TYPE_TEXT,
+        inputType = InputType.TYPE_CLASS_TEXT,
+        maxTextLength = maxTextLength,
+        className = null,
+        autofillHints = autofillHints,
+        idEntry = null,
+        hint = hint,
+        contentDescription = null,
+        htmlTag = "input",
+        htmlAttributes = htmlAttributes,
+        inheritedWebDomain = "formfillerapp.com",
+        inheritedWebScheme = "https",
+    )
+
+    @Test
+    fun `Chrome test form cc_exp with MM YY hint is combined MM YY`() {
+        assertEquals(
+            CardExpiryFormat.COMBINED_MM_YY,
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf("name" to "cc_exp", "type" to "text", "id" to "cc_exp"),
+                    autofillHints = listOf("cc-exp"),
+                    hint = "MM/YY",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `autocomplete month and year tokens map to split formats`() {
+        assertEquals(
+            CardExpiryFormat.MONTH_MM,
+            matcher.match(node(htmlAttributes = mapOf("autocomplete" to "cc-exp-month"))),
+        )
+        assertEquals(
+            CardExpiryFormat.YEAR_YYYY,
+            matcher.match(node(htmlAttributes = mapOf("autocomplete" to "cc-exp-year"))),
+        )
+        assertEquals(
+            CardExpiryFormat.YEAR_YY,
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf("autocomplete" to "cc-exp-year"),
+                    maxTextLength = 2,
+                ),
+            ),
+        )
+        assertEquals(
+            CardExpiryFormat.COMBINED_MM_YYYY,
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf("autocomplete" to "cc-exp"),
+                    hint = "MM/YYYY",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `named exp month and expiry date fields match, card number and csc do not`() {
+        assertEquals(
+            CardExpiryFormat.MONTH_MM,
+            matcher.match(node(htmlAttributes = mapOf("name" to "exp_month", "type" to "text"))),
+        )
+        assertEquals(
+            CardExpiryFormat.COMBINED_MM_YY,
+            matcher.match(node(htmlAttributes = mapOf("name" to "card_expiry", "type" to "text"))),
+        )
+        assertNull(
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf("name" to "cc_number", "type" to "text"),
+                    autofillHints = listOf("cc-number"),
+                ),
+            ),
+        )
+        assertNull(
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf("name" to "cc_csc", "type" to "text"),
+                    autofillHints = listOf("cc-csc"),
+                ),
+            ),
+        )
+        assertNull(
+            matcher.match(node(htmlAttributes = mapOf("name" to "email", "type" to "email"))),
+        )
+    }
+
+    @Test
+    fun `renderExpiry formats and rejects garbage`() {
+        assertEquals(
+            "03/27",
+            CardExpiryFieldResolver.renderExpiry("3", "2027", CardExpiryFormat.COMBINED_MM_YY),
+        )
+        assertEquals(
+            "03/2027",
+            CardExpiryFieldResolver.renderExpiry("03", "27", CardExpiryFormat.COMBINED_MM_YYYY),
+        )
+        assertEquals(
+            "03",
+            CardExpiryFieldResolver.renderExpiry("3", null, CardExpiryFormat.MONTH_MM),
+        )
+        assertEquals(
+            "2027",
+            CardExpiryFieldResolver.renderExpiry(null, "27", CardExpiryFormat.YEAR_YYYY),
+        )
+        assertEquals(
+            "27",
+            CardExpiryFieldResolver.renderExpiry(null, "2027", CardExpiryFormat.YEAR_YY),
+        )
+        assertNull(CardExpiryFieldResolver.renderExpiry("13", "2027", CardExpiryFormat.COMBINED_MM_YY))
+        assertNull(CardExpiryFieldResolver.renderExpiry("", "", CardExpiryFormat.COMBINED_MM_YY))
+        assertNull(CardExpiryFieldResolver.renderExpiry("3", "abc", CardExpiryFormat.COMBINED_MM_YY))
+    }
+
+    @Test
+    fun `resolver returns expiry only and excludes reprompt cards`() {
+        fun cardCipher(reprompt: CipherRepromptType): CipherView {
+            val card = mockk<CardView>(relaxed = true) {
+                every { this@mockk.expMonth } returns "3"
+                every { this@mockk.expYear } returns "2027"
+            }
+            return mockk(relaxed = true) {
+                every { this@mockk.id } returns "card-1"
+                every { this@mockk.name } returns "Visa"
+                every { this@mockk.type } returns CipherType.CARD
+                every { this@mockk.deletedDate } returns null
+                every { this@mockk.reprompt } returns reprompt
+                every { this@mockk.card } returns card
+            }
+        }
+        val field = resolver.resolveCardExpiry(
+            cardCipher(CipherRepromptType.NONE),
+            CardExpiryFormat.COMBINED_MM_YY,
+        )
+        assertEquals("03/27", field?.value)
+        assertEquals("Card expiry", field?.label)
+        assertNull(
+            resolver.resolveCardExpiry(
+                cardCipher(CipherRepromptType.PASSWORD),
+                CardExpiryFormat.COMBINED_MM_YY,
+            ),
+        )
+    }
+}

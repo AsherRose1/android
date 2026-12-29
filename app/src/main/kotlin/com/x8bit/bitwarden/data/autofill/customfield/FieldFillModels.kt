@@ -28,6 +28,19 @@ enum class IdentityFieldKind(val defaultDisplayLabel: String) {
 }
 
 /**
+ * Rendering format for a card expiry value, chosen from the focused field's semantics
+ * (`cc-exp` + MM/YY hint, `cc-exp-month`, `cc-exp-year`, ...). Stored in the fill key so
+ * fill-time resolution renders exactly the format the field asked for.
+ */
+enum class CardExpiryFormat(val defaultDisplayLabel: String) {
+    COMBINED_MM_YY("Card expiry"),
+    COMBINED_MM_YYYY("Card expiry"),
+    MONTH_MM("Card expiry month"),
+    YEAR_YYYY("Card expiry year"),
+    YEAR_YY("Card expiry year"),
+}
+
+/**
  * Sensitivity classification controlling presentation masking and matching strictness.
  */
 enum class FillFieldSensitivity {
@@ -60,6 +73,15 @@ sealed class FillFieldKey {
     data class IdentityField(
         val cipherId: String,
         val kind: IdentityFieldKind,
+    ) : FillFieldKey()
+
+    /**
+     * Points to the expiry date on a vault Card item. Only month/year are ever resolved --
+     * never the card number or security code.
+     */
+    data class CardExpiry(
+        val cipherId: String,
+        val format: CardExpiryFormat,
     ) : FillFieldKey()
 }
 
