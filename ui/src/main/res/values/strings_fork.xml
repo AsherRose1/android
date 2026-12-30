@@ -4,4 +4,17 @@
     <string name="fork_totp_autofill_unlock_title">Unlock Bitwarden</string>
     <string name="fork_totp_autofill_unlock_subtitle">Fill verification code</string>
     <string name="fork_totp_picker_title">Choose verification code</string>
+
+    <string name="fork_custom_field_autofill_manual_title">Fill custom or identity field</string>
+    <string name="fork_custom_field_autofill_manual_subtitle">Bitwarden</string>
+    <string name="fork_custom_field_autofill_more_title">Choose another field…</string>
+    <string name="fork_custom_field_autofill_unlock_subtitle">Unlock to pick a field</string>
+    <string name="fork_custom_field_picker_title">Fill field</string>
+    <string name="fork_custom_field_picker_cancel">Cancel</string>
+    <string name="fork_custom_field_picker_search_hint">Filter fields or items…</string>
+    <string name="fork_custom_field_picker_empty">No matching custom or identity fields available.</string>
+    <string name="fork_custom_field_picker_no_site">Website not detected (identities only)</string>
+    <string name="fork_custom_field_section_logins">Matching logins</string>
+    <string name="fork_custom_field_section_identities">Identities</string>
+    <string name="fork_autofill_request_rejected">Autofill request expired or could not be verified.</string>
 </resources>

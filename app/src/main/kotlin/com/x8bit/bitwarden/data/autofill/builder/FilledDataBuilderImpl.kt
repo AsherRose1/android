@@ -148,6 +148,7 @@ class FilledDataBuilderImpl(
         }
 
         is AutofillPartition.Totp -> emptyList()
+        is AutofillPartition.CustomField -> emptyList()
     }
 
     /**

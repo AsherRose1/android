@@ -8,6 +8,7 @@ import com.bitwarden.annotation.OmitFromCoverage
 import com.bitwarden.data.manager.flightrecorder.FlightRecorderManager
 import com.x8bit.bitwarden.data.auth.manager.AuthRequestNotificationManager
 import com.x8bit.bitwarden.data.autofill.manager.FillAssistManager
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.platform.datasource.disk.legacy.DiskSourceMigrationLogger
 import com.x8bit.bitwarden.data.platform.manager.LogsManager
 import com.x8bit.bitwarden.data.platform.manager.event.OrganizationEventManager
@@ -63,6 +64,7 @@ class BitwardenApplication : Application(), SingletonImageLoader.Factory {
         // override the environmentRepository values.
         restrictionManager.initialize()
         environmentRepository.initialize()
+        TotpDebugLog.init(applicationContext)
     }
 
     override fun onLowMemory() {

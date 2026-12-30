@@ -122,6 +122,7 @@ private fun AutofillView.buildListAutofillValueOrNull(
         }
 
         is AutofillView.Totp -> null
+        is AutofillView.CustomField -> null
     }
 
 /**

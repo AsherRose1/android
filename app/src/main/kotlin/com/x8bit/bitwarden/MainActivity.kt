@@ -37,6 +37,7 @@ import com.x8bit.bitwarden.data.auth.repository.AuthRepository
 import com.x8bit.bitwarden.data.autofill.accessibility.manager.AccessibilityCompletionManager
 import com.x8bit.bitwarden.data.autofill.manager.AutofillActivityManager
 import com.x8bit.bitwarden.data.autofill.manager.AutofillCompletionManager
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldPickerActivity
 import com.x8bit.bitwarden.data.autofill.totp.TotpAutofillTrampolineActivity
 import com.x8bit.bitwarden.data.platform.manager.util.ObserveScreenDataEffect
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
@@ -166,8 +167,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleTotpUnlockReturnIfNeeded(intent: Intent?) {
         if (isAwaitingTotpUnlockReturn) return
+        // S8: MainActivity is exported; only internal autofill trampolines may observe unlock.
+        if (callingActivity?.packageName != packageName) return
         val shouldReturn = intent
-            ?.getBooleanExtra(TotpAutofillTrampolineActivity.EXTRA_TOTP_UNLOCK_RETURN, false) == true
+            ?.getBooleanExtra(TotpAutofillTrampolineActivity.EXTRA_TOTP_UNLOCK_RETURN, false) == true ||
+            intent
+                ?.getBooleanExtra(CustomFieldPickerActivity.EXTRA_CUSTOM_FIELD_UNLOCK_RETURN, false) == true
         if (!shouldReturn) return
         isAwaitingTotpUnlockReturn = true
         lifecycleScope.launch {

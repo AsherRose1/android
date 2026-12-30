@@ -29,6 +29,14 @@ private const val AUTOFILL_HINT_ADDRESS_LINE_2: String = "address-line2"
  * The supported autofill Android View hints that predate identity autofill.
  */
 private val SUPPORTED_VIEW_HINTS: List<String> = listOf(
+    // Raw W3C autocomplete tokens Chrome surfaces verbatim in autofillHints.
+    "cc-exp-month",
+    "cc-exp-year",
+    "cc-exp",
+    "cc-number",
+    "cc-csc",
+    "cc-name",
+    "cc-type",
     View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH,
     View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR,
     View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE,
@@ -277,11 +285,28 @@ private fun AssistStructure.ViewNode.firstSupportedAutofillHintOrNull(
 
 private fun String.toBitwardenAutofillHintOrNull(): AutofillHint? =
     when (this) {
-        View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH -> AutofillHint.Card.EXPIRATION_MONTH
-        View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR -> AutofillHint.Card.EXPIRATION_YEAR
-        View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE -> AutofillHint.Card.EXPIRATION_DATE
-        View.AUTOFILL_HINT_CREDIT_CARD_NUMBER -> AutofillHint.Card.NUMBER
-        View.AUTOFILL_HINT_CREDIT_CARD_SECURITY_CODE -> AutofillHint.Card.SECURITY_CODE
+        "cc-exp-month",
+        View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH,
+            -> AutofillHint.Card.EXPIRATION_MONTH
+
+        "cc-exp-year",
+        View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR,
+            -> AutofillHint.Card.EXPIRATION_YEAR
+
+        "cc-exp",
+        View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE,
+            -> AutofillHint.Card.EXPIRATION_DATE
+
+        "cc-number",
+        View.AUTOFILL_HINT_CREDIT_CARD_NUMBER,
+            -> AutofillHint.Card.NUMBER
+
+        "cc-csc",
+        View.AUTOFILL_HINT_CREDIT_CARD_SECURITY_CODE,
+            -> AutofillHint.Card.SECURITY_CODE
+
+        "cc-name" -> AutofillHint.Card.CARDHOLDER
+        "cc-type" -> AutofillHint.Card.BRAND
         View.AUTOFILL_HINT_PASSWORD -> AutofillHint.Login.PASSWORD
         View.AUTOFILL_HINT_EMAIL_ADDRESS,
         View.AUTOFILL_HINT_USERNAME,

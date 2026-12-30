@@ -11,7 +11,6 @@ import android.service.autofill.Field
 import android.service.autofill.InlinePresentation
 import android.service.autofill.Presentations
 import android.view.autofill.AutofillId
-import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
@@ -153,14 +152,16 @@ class TotpDatasetFactory @Inject constructor(
             presentationsBuilder.setInlinePresentation(inlinePresentation)
         }
         val presentations = presentationsBuilder.build()
-        return Dataset.Builder()
+        return Dataset.Builder(presentations)
             .setAuthentication(authIntentSender)
             .setField(
                 autofillId,
                 Field.Builder()
-                    // Placeholder only; replaced by the authentication trampoline on tap.
-                    .setValue(AutofillValue.forText(PLACEHOLDER_VALUE))
+                    // Explicit setFilter(null) disables AOSP FillUi filtering while typing or
+                    // backspacing on an active auth-gated response (no TOTP value is ever
+                    // attached here).
                     .setPresentations(presentations)
+                    .setFilter(null)
                     .build(),
             )
             .build()
@@ -173,17 +174,13 @@ class TotpDatasetFactory @Inject constructor(
         menuPresentation: RemoteViews,
         inlinePresentation: InlinePresentation?,
     ): Dataset {
-        val builder = Dataset.Builder()
+        val builder = Dataset.Builder(menuPresentation)
             .setAuthentication(authIntentSender)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlinePresentation != null) {
-            builder.setInlinePresentation(inlinePresentation)
+            builder.setValue(autofillId, null, null, menuPresentation, inlinePresentation)
+        } else {
+            builder.setValue(autofillId, null, null, menuPresentation)
         }
-        builder.setValue(
-            autofillId,
-            // Placeholder only; replaced by the authentication trampoline on tap.
-            AutofillValue.forText(PLACEHOLDER_VALUE),
-            menuPresentation,
-        )
         return builder.build()
     }
 
@@ -222,9 +219,5 @@ class TotpDatasetFactory @Inject constructor(
             .build()
             .slice
         return InlinePresentation(slice, spec, false)
-    }
-
-    private companion object {
-        private const val PLACEHOLDER_VALUE = "PLACEHOLDER"
     }
 }

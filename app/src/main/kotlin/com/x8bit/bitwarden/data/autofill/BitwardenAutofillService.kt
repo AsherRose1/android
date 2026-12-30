@@ -11,6 +11,7 @@ import androidx.annotation.Keep
 import com.bitwarden.annotation.OmitFromCoverage
 import com.x8bit.bitwarden.data.autofill.model.AutofillAppInfo
 import com.x8bit.bitwarden.data.autofill.processor.AutofillProcessor
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -39,6 +40,12 @@ class BitwardenAutofillService : AutofillService() {
             packageName = packageName,
             sdkInt = Build.VERSION.SDK_INT,
         )
+
+    override fun onCreate() {
+        super.onCreate()
+        // Fork debug logging: capture context before any fill request.
+        TotpDebugLog.init(applicationContext)
+    }
 
     override fun onFillRequest(
         request: FillRequest,

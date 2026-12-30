@@ -30,6 +30,9 @@ import com.x8bit.bitwarden.data.autofill.processor.AutofillProcessor
 import com.x8bit.bitwarden.data.autofill.processor.AutofillProcessorImpl
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProvider
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProviderImpl
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldVaultGateway
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldVaultGatewayImpl
 import com.x8bit.bitwarden.data.autofill.totp.TotpDatasetFactory
 import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.totp.TotpPendingFillStore
@@ -181,6 +184,7 @@ object AutofillModule {
         saveInfoBuilder: SaveInfoBuilder,
         settingsRepository: SettingsRepository,
         totpFillResponseBuilder: TotpFillResponseBuilder,
+        customFieldFillResponseBuilder: CustomFieldFillResponseBuilder,
     ): AutofillProcessor =
         AutofillProcessorImpl(
             dispatcherManager = dispatcherManager,
@@ -192,6 +196,7 @@ object AutofillModule {
             saveInfoBuilder = saveInfoBuilder,
             settingsRepository = settingsRepository,
             totpFillResponseBuilder = totpFillResponseBuilder,
+            customFieldFillResponseBuilder = customFieldFillResponseBuilder,
         )
 
     @Singleton
@@ -225,6 +230,12 @@ object AutofillModule {
         autofillCipherProvider = autofillCipherProvider,
         vaultRepository = vaultRepository,
     )
+
+    @Singleton
+    @Provides
+    fun providesCustomFieldVaultGateway(
+        impl: CustomFieldVaultGatewayImpl,
+    ): CustomFieldVaultGateway = impl
 
     @Singleton
     @Provides

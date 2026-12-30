@@ -2622,6 +2622,8 @@ private val SUPPORTED_RAW_CARD_SECURITY_CODE_HINTS: List<String> = listOf(
     "cvc",
     "cvv2",
     "cvc2",
+    "cc_csc",
+    "cc-csc",
 )
 private val SUPPORTED_RAW_CARD_EXP_DATE_HINTS: List<String> = listOf(
     "exp_date",
@@ -2629,6 +2631,9 @@ private val SUPPORTED_RAW_CARD_EXP_DATE_HINTS: List<String> = listOf(
     "expiry_date",
     "cc_exp_date",
     "card_exp_date",
+    "cc_exp",
+    "cc-exp",
+    "card_expiry",
 )
 private val SUPPORTED_RAW_CARDHOLDER_NAME_HINTS: List<String> = listOf(
     "cc_name",

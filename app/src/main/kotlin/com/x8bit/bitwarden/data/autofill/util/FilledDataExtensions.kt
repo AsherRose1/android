@@ -41,6 +41,9 @@ fun FilledData.buildVaultItemDataset(
             is AutofillPartition.Totp -> error(
                 "AutofillPartition.Totp is handled by TotpFillResponseBuilder.",
             )
+            is AutofillPartition.CustomField -> error(
+                "AutofillPartition.CustomField is handled by CustomFieldFillResponseBuilder.",
+            )
         },
         uri = this.uri,
     )

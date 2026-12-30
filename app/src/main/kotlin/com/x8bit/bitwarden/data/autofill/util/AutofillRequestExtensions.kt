@@ -46,4 +46,6 @@ fun AutofillRequest.Fillable.toAutofillSaveItem(): AutofillSaveItem? =
             // Capturing TOTP codes from a filled form is out of scope.
             null
         }
+
+        is AutofillPartition.CustomField -> null
     }
