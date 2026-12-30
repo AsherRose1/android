@@ -2959,7 +2959,7 @@ class AutofillParserTests {
             every { idPackage } returns ID_PACKAGE
             every { autofillHints } returns arrayOf(View.AUTOFILL_HINT_EMAIL_ADDRESS)
             every { htmlInfo } returns mockk(relaxed = true) {
-                every { tag } returns null
+                every { tag } returns ""
                 every { attributes } returns emptyList()
             }
             every { childCount } returns 0
@@ -3027,7 +3027,7 @@ class AutofillParserTests {
                 every { idPackage } returns ID_PACKAGE
                 every { autofillHints } returns hints
                 every { htmlInfo } returns mockk(relaxed = true) {
-                    every { tag } returns null
+                    every { tag } returns ""
                     every { attributes } returns emptyList()
                 }
                 every { childCount } returns 0
@@ -3058,27 +3058,35 @@ class AutofillParserTests {
             }
         }
 
-        val emailRes = runForField("email", arrayOf(View.AUTOFILL_HINT_EMAIL_ADDRESS)) {
-            AutofillView.Login.Username(it)
-        }
+        val emailRes = runForField(
+            idEntryValue = "email",
+            hints = arrayOf(View.AUTOFILL_HINT_EMAIL_ADDRESS),
+            upstreamView = { AutofillView.Login.Username(it) },
+        )
         org.junit.jupiter.api.Assertions.assertTrue(emailRes.partition is AutofillPartition.Login)
         org.junit.jupiter.api.Assertions.assertNotNull(emailRes.fallbackCustomFieldPartition)
 
-        val phoneRes = runForField("phone", arrayOf(View.AUTOFILL_HINT_PHONE)) {
-            AutofillView.Login.Username(it)
-        }
+        val phoneRes = runForField(
+            idEntryValue = "phone",
+            hints = arrayOf(View.AUTOFILL_HINT_PHONE),
+            upstreamView = { AutofillView.Login.Username(it) },
+        )
         org.junit.jupiter.api.Assertions.assertTrue(phoneRes.partition is AutofillPartition.Login)
         org.junit.jupiter.api.Assertions.assertNotNull(phoneRes.fallbackCustomFieldPartition)
 
-        val usernameRes = runForField("username", arrayOf(View.AUTOFILL_HINT_USERNAME)) {
-            AutofillView.Login.Username(it)
-        }
+        val usernameRes = runForField(
+            idEntryValue = "username",
+            hints = arrayOf(View.AUTOFILL_HINT_USERNAME),
+            upstreamView = { AutofillView.Login.Username(it) },
+        )
         org.junit.jupiter.api.Assertions.assertTrue(usernameRes.partition is AutofillPartition.Login)
         org.junit.jupiter.api.Assertions.assertNull(usernameRes.fallbackCustomFieldPartition)
 
-        val cardRes = runForField("cc_exp", arrayOf("cc-exp")) {
-            AutofillView.Card.ExpirationDate(it)
-        }
+        val cardRes = runForField(
+            idEntryValue = "cc_exp",
+            hints = arrayOf("cc-exp"),
+            upstreamView = { AutofillView.Card.ExpirationDate(it) },
+        )
         org.junit.jupiter.api.Assertions.assertTrue(cardRes.partition is AutofillPartition.Card)
         org.junit.jupiter.api.Assertions.assertNull(cardRes.fallbackCustomFieldPartition)
 
