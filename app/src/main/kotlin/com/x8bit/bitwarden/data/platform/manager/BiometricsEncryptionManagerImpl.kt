@@ -43,8 +43,11 @@ class BiometricsEncryptionManagerImpl(
     override fun createCipherOrNull(userId: String): Cipher? {
         val secretKey: SecretKey = generateKeyOrNull(userId = userId)
             ?: run {
-                // user removed all biometrics from the device
-                destroyBiometrics(userId = userId)
+                // Only clear stored unlock state if device-credential unlock is not active,
+                // so a failed biometric migration never wipes working system-PIN unlock.
+                if (!isUnlockWithDeviceCredentialEnabled(userId = userId)) {
+                    destroyBiometrics(userId = userId)
+                }
                 return null
             }
         val cipher = try {
@@ -56,11 +59,20 @@ class BiometricsEncryptionManagerImpl(
             Timber.w(nspe, "createCipherOrNull failed to get cipher instance")
             return null
         }
-        // Instantiate integrity values.
-        createIntegrityValues(userId = userId)
-        // This should never fail to initialize / return false because the cipher is newly generated
-        cipher.initializeCipher(userId = userId, secretKey = secretKey)
-        return cipher
+        return try {
+            // Always initialize in ENCRYPT_MODE during enrollment so any stale IV
+            // (for example, from active system-PIN unlock) is ignored.
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+            // Instantiate integrity values.
+            createIntegrityValues(userId = userId)
+            cipher
+        } catch (kpie: KeyPermanentlyInvalidatedException) {
+            Timber.w(kpie, "createCipherOrNull key invalidated during init")
+            null
+        } catch (ike: InvalidKeyException) {
+            Timber.w(ike, "createCipherOrNull failed to initialize cipher")
+            null
+        }
     }
 
     override fun clearBiometrics(userId: String) {
@@ -137,11 +149,11 @@ class BiometricsEncryptionManagerImpl(
             // Always initialize in ENCRYPT_MODE during enrollment so any stale IV is ignored.
             cipher.init(Cipher.ENCRYPT_MODE, secretKey)
             cipher
-        } catch (e: InvalidKeyException) {
-            Timber.w(e, "createDeviceCredentialCipherOrNull failed to initialize cipher")
-            null
         } catch (e: KeyPermanentlyInvalidatedException) {
             Timber.w(e, "createDeviceCredentialCipherOrNull key invalidated during init")
+            null
+        } catch (e: InvalidKeyException) {
+            Timber.w(e, "createDeviceCredentialCipherOrNull failed to initialize cipher")
             null
         }
     }

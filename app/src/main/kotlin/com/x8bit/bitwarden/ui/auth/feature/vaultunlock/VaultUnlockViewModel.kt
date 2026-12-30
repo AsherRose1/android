@@ -249,7 +249,7 @@ class VaultUnlockViewModel @AssistedInject constructor(
     }
 
     private fun handleBiometricsLockOut() {
-        if (state.isDeviceCredentialEnabled && state.hasMasterPassword) {
+        if (state.isDeviceCredentialEnabled && !state.requiresBiometricsLogin) {
             mutableStateFlow.update {
                 it.copy(
                     dialog = VaultUnlockState.VaultUnlockDialog.Error(

@@ -27,6 +27,10 @@ class UpdateBiometricsViewModel @Inject constructor(
 ) : BaseViewModel<UpdateBiometricsState, UpdateBiometricsEvent, UpdateBiometricsAction>(
     initialState = UpdateBiometricsState(
         dialogState = null,
+        isDeviceCredentialMode = authRepository
+            .activeUserId
+            ?.let { authRepository.isUnlockWithDeviceCredentialEnabled(userId = it) }
+            ?: false,
     ),
 ) {
     override fun handleAction(action: UpdateBiometricsAction) {
@@ -74,8 +78,6 @@ class UpdateBiometricsViewModel @Inject constructor(
         }
     }
 
-    private var isUpdatingDeviceCredential: Boolean = false
-
     private fun handleBiometricCipherReceived(
         action: UpdateBiometricsAction.BiometricCipherReceived,
     ) {
@@ -87,7 +89,7 @@ class UpdateBiometricsViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val result = if (isUpdatingDeviceCredential) {
+            val result = if (state.isDeviceCredentialMode) {
                 settingsRepository.setupDeviceCredentialKey(cipher = action.cipher)
             } else {
                 settingsRepository.setupBiometricsKey(cipher = action.cipher)
@@ -100,10 +102,8 @@ class UpdateBiometricsViewModel @Inject constructor(
         authRepository
             .activeUserId
             ?.let { userId ->
-                isUpdatingDeviceCredential =
-                    authRepository.isUnlockWithDeviceCredentialEnabled(userId = userId)
                 authRepository.clearBiometrics(userId = userId)
-                if (isUpdatingDeviceCredential) {
+                if (state.isDeviceCredentialMode) {
                     authRepository.createDeviceCredentialCipherOrNull(userId = userId)
                 } else {
                     authRepository.createCipherOrNull(userId = userId)
@@ -111,7 +111,7 @@ class UpdateBiometricsViewModel @Inject constructor(
             }
             ?.let { cipher ->
                 sendEvent(
-                    if (isUpdatingDeviceCredential) {
+                    if (state.isDeviceCredentialMode) {
                         UpdateBiometricsEvent.ShowDeviceCredentialPrompt(cipher = cipher)
                     } else {
                         UpdateBiometricsEvent.ShowBiometricsPrompt(cipher = cipher)
@@ -160,6 +160,7 @@ class UpdateBiometricsViewModel @Inject constructor(
  */
 data class UpdateBiometricsState(
     val dialogState: DialogState?,
+    val isDeviceCredentialMode: Boolean = false,
 ) {
     /**
      * Represents the dialogs available to this screen.

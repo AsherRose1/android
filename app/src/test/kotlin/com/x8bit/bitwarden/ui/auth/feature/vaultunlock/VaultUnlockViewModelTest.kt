@@ -126,6 +126,31 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
 
     @Suppress("MaxLineLength")
     @Test
+    fun `on BiometricsLockOut with device credential and Bitwarden PIN should fall back to dialog instead of logout`() =
+        runTest {
+            val initialState = DEFAULT_STATE.copy(
+                isBiometricEnabled = true,
+                isDeviceCredentialEnabled = true,
+                isBiometricsValid = true,
+                hasMasterPassword = false,
+                vaultUnlockType = VaultUnlockType.PIN,
+            )
+            val viewModel = createViewModel(state = initialState)
+
+            viewModel.trySendAction(VaultUnlockAction.BiometricsLockOut)
+
+            assertEquals(
+                VaultUnlockState.VaultUnlockDialog.Error(
+                    title = BitwardenString.an_error_has_occurred.asText(),
+                    message = BitwardenString.device_pin_unlock_lockout_fallback.asText(),
+                ),
+                viewModel.stateFlow.value.dialog,
+            )
+            verify(exactly = 0) { authRepository.logout(reason = any()) }
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
     fun `on BiometricsUnlockClick with invalidated device credential cipher should fall back to master password`() =
         runTest {
             every { authRepository.getDeviceCredentialCipherOrNull(USER_ID) } returns null

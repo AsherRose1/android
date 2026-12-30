@@ -234,6 +234,63 @@ class UpdateBiometricsViewModelTest : BaseViewModelTest() {
             }
         }
 
+    @Suppress("MaxLineLength")
+    @Test
+    fun `ConfirmBiometricsClick retry after cancel in device credential mode should keep using device credential`() =
+        runTest {
+            var isDeviceCredentialEnabled = true
+            every {
+                authRepository.isUnlockWithDeviceCredentialEnabled(userId = DEFAULT_USER_ID)
+            } answers { isDeviceCredentialEnabled }
+            every {
+                authRepository.clearBiometrics(userId = DEFAULT_USER_ID)
+            } answers { isDeviceCredentialEnabled = false }
+            every {
+                authRepository.createDeviceCredentialCipherOrNull(userId = DEFAULT_USER_ID)
+            } returns CIPHER
+            coEvery {
+                settingsRepository.setupDeviceCredentialKey(cipher = CIPHER)
+            } returns BiometricsKeyResult.Success
+
+            val viewModel = createViewModel()
+            assertEquals(
+                DEFAULT_STATE.copy(isDeviceCredentialMode = true),
+                viewModel.stateFlow.value,
+            )
+
+            viewModel.eventFlow.test {
+                // First attempt clears stored biometrics, then user cancels prompt.
+                viewModel.trySendAction(UpdateBiometricsAction.ConfirmBiometricsClick)
+                assertEquals(
+                    UpdateBiometricsEvent.ShowDeviceCredentialPrompt(cipher = CIPHER),
+                    awaitItem(),
+                )
+                // Second attempt after cancel must still use device-credential mode.
+                viewModel.trySendAction(UpdateBiometricsAction.ConfirmBiometricsClick)
+                assertEquals(
+                    UpdateBiometricsEvent.ShowDeviceCredentialPrompt(cipher = CIPHER),
+                    awaitItem(),
+                )
+                viewModel.trySendAction(
+                    UpdateBiometricsAction.BiometricCipherReceived(cipher = CIPHER),
+                )
+                assertEquals(UpdateBiometricsEvent.NavigateBack, awaitItem())
+            }
+            verify(exactly = 2) {
+                authRepository.clearBiometrics(userId = DEFAULT_USER_ID)
+                authRepository.createDeviceCredentialCipherOrNull(userId = DEFAULT_USER_ID)
+            }
+            verify(exactly = 0) {
+                authRepository.createCipherOrNull(userId = any())
+            }
+            coVerify(exactly = 1) {
+                settingsRepository.setupDeviceCredentialKey(cipher = CIPHER)
+            }
+            coVerify(exactly = 0) {
+                settingsRepository.setupBiometricsKey(cipher = any())
+            }
+        }
+
     private fun createViewModel(): UpdateBiometricsViewModel = UpdateBiometricsViewModel(
         authRepository = authRepository,
         settingsRepository = settingsRepository,
