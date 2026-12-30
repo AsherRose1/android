@@ -107,7 +107,7 @@ class AutofillNodeScannerTest {
             children = listOf(wrapperDiv),
         )
 
-        val matched = scanner.findFocusedUnclaimedEditableInTrees(
+        val matched = scanner.findFocusedEditableInTrees(
             roots = listOf(webViewRoot),
             claimedAutofillIds = emptySet(),
         )
@@ -116,7 +116,22 @@ class AutofillNodeScannerTest {
         assertEquals("accounts.google.com", matched?.inheritedWebDomain)
         assertEquals(
             OtpDetectionResult.Matched(OtpDetectionTier.EXPLICIT_HINT),
-            otpDetector.detect(matched!!.toOtpCandidateNode(isAlreadyClaimed = false)),
+            otpDetector.detect(
+                OtpCandidateNode(
+                    isAlreadyClaimed = false,
+                    isEditable = matched!!.isEditable,
+                    isVisible = matched.isVisible,
+                    isEnabled = matched.isEnabled,
+                    inputType = matched.inputType,
+                    maxTextLength = matched.maxTextLength,
+                    autofillHints = matched.autofillHints,
+                    idEntry = matched.idEntry,
+                    hint = matched.hint,
+                    contentDescription = matched.contentDescription,
+                    htmlTag = matched.htmlTag,
+                    htmlAttributes = matched.htmlAttributes,
+                ),
+            ),
         )
     }
 
@@ -135,7 +150,7 @@ class AutofillNodeScannerTest {
             ),
         )
 
-        val matched = scanner.findFocusedUnclaimedEditableInTrees(
+        val matched = scanner.findFocusedEditableInTrees(
             roots = listOf(root),
             claimedAutofillIds = setOf(usernameId),
         )
@@ -159,7 +174,7 @@ class AutofillNodeScannerTest {
             ),
         )
 
-        val matched = scanner.findFocusedUnclaimedEditableInTrees(
+        val matched = scanner.findFocusedEditableInTrees(
             roots = listOf(root),
             claimedAutofillIds = emptySet(),
         )
@@ -184,7 +199,7 @@ class AutofillNodeScannerTest {
             ),
         )
 
-        val matched = scanner.findFocusedUnclaimedEditableInTrees(
+        val matched = scanner.findFocusedEditableInTrees(
             roots = listOf(webView),
             claimedAutofillIds = emptySet(),
         )
@@ -207,7 +222,7 @@ class AutofillNodeScannerTest {
             ),
         )
 
-        val matched = scanner.findFocusedUnclaimedEditableInTrees(
+        val matched = scanner.findFocusedEditableInTrees(
             roots = listOf(webView),
             claimedAutofillIds = setOf(emailId, passwordId),
         )
@@ -216,33 +231,7 @@ class AutofillNodeScannerTest {
     }
 
     @Test
-    fun `scanAllUnclaimedEditableNodes returns only visible enabled unclaimed fields for future whole-form`() {
-        val claimedId: AutofillId = mockk()
-        val firstNameId: AutofillId = mockk()
-        val cityId: AutofillId = mockk()
-        val invisibleId: AutofillId = mockk()
-
-        val root = node(
-            autofillId = mockk(),
-            isEditable = false,
-            children = listOf(
-                node(autofillId = claimedId, isEditable = true, idEntry = "email"),
-                node(autofillId = firstNameId, isEditable = true, idEntry = "first_name"),
-                node(autofillId = invisibleId, isEditable = true, isVisible = false, idEntry = "hidden"),
-                node(autofillId = cityId, isEditable = true, idEntry = "city"),
-            ),
-        )
-
-        val results = scanner.scanAllUnclaimedEditableNodes(
-            roots = listOf(root),
-            claimedAutofillIds = setOf(claimedId),
-        )
-
-        assertEquals(listOf(firstNameId, cityId), results.map { it.autofillId })
-    }
-
-    @Test
-    fun `claimed directly focused node returned only when allowClaimedFocused`() {
+    fun `claimed directly focused node returned only when in allowedClaimedAutofillIds`() {
         val emailId: AutofillId = mockk()
         val root = node(
             autofillId = mockk(),
@@ -253,17 +242,20 @@ class AutofillNodeScannerTest {
             ),
         )
         assertNull(
-            scanner.findFocusedEditableInTrees(listOf(root), setOf(emailId), allowClaimedFocused = false),
+            scanner.findFocusedEditableInTrees(listOf(root), setOf(emailId)),
         )
         assertEquals(
             emailId,
-            scanner.findFocusedEditableInTrees(listOf(root), setOf(emailId), allowClaimedFocused = true)
-                ?.autofillId,
+            scanner.findFocusedEditableInTrees(
+                roots = listOf(root),
+                claimedAutofillIds = setOf(emailId),
+                allowedClaimedAutofillIds = setOf(emailId),
+            )?.autofillId,
         )
     }
 
     @Test
-    fun `container fallback stays unclaimed-only even when allowClaimedFocused`() {
+    fun `container fallback stays unclaimed-only even when allowedClaimedAutofillIds contains child`() {
         val emailId: AutofillId = mockk()
         val webView = node(
             autofillId = mockk(),
@@ -274,7 +266,11 @@ class AutofillNodeScannerTest {
             ),
         )
         assertNull(
-            scanner.findFocusedEditableInTrees(listOf(webView), setOf(emailId), allowClaimedFocused = true),
+            scanner.findFocusedEditableInTrees(
+                roots = listOf(webView),
+                claimedAutofillIds = setOf(emailId),
+                allowedClaimedAutofillIds = setOf(emailId),
+            ),
         )
     }
 

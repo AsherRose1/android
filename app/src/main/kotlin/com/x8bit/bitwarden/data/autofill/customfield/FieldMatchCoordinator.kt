@@ -13,8 +13,7 @@ import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
  * Security invariant: emits [AutoOfferFieldDescriptor]s containing ONLY labels and item names —
  * NEVER field values.
  *
- * Whole-form readiness: a future whole-form autofill increment can call [matchForSingleNode]
- * over `AutofillNodeScanner.scanAllUnclaimedEditableNodes(...)` to build multi-field bindings.
+ * Class-scoped multi-field identity planning is handled separately by [IdentityClassFillPlanner].
  */
 class FieldMatchCoordinator @Inject constructor(
     private val customFieldMatcher: CustomFieldMatcher,

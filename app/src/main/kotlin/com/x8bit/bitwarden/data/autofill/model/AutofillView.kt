@@ -283,7 +283,6 @@ sealed class AutofillView {
         val scannedNode: AutofillScannedNode,
         val isManualRequest: Boolean,
         val formNodes: List<AutofillScannedNode> = emptyList(),
-        val claimedAutofillIds: Set<AutofillId> = emptySet(),
         val blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
         val loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
     ) : AutofillView()

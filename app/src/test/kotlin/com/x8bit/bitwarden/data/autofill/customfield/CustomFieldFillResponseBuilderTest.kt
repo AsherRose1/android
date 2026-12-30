@@ -272,7 +272,6 @@ class CustomFieldFillResponseBuilderTest {
                 scannedNode = focused,
                 isManualRequest = false,
                 formNodes = listOf(focused, lastNode, crossDomainMiddle, hiddenAddress, claimedEmail),
-                claimedAutofillIds = setOf(claimedEmailId),
             ),
         )
         val request = mockk<AutofillRequest.Fillable>(relaxed = true) {
@@ -357,7 +356,6 @@ class CustomFieldFillResponseBuilderTest {
                     lastNode,
                     lastNode.copy(autofillId = duplicateLastId),
                 ),
-                claimedAutofillIds = emptySet(),
             ),
         )
         val hiddenLastPartition = AutofillPartition.CustomField(
@@ -366,7 +364,6 @@ class CustomFieldFillResponseBuilderTest {
                 scannedNode = focused,
                 isManualRequest = false,
                 formNodes = listOf(focused, lastNode.copy(isVisible = false)),
-                claimedAutofillIds = emptySet(),
             ),
         )
         val blockedLastPartition = AutofillPartition.CustomField(
@@ -375,7 +372,6 @@ class CustomFieldFillResponseBuilderTest {
                 scannedNode = focused,
                 isManualRequest = false,
                 formNodes = listOf(focused, lastNode),
-                claimedAutofillIds = setOf(lastId),
                 blockedSecondaryAutofillIds = setOf(lastId),
             ),
         )
@@ -385,7 +381,6 @@ class CustomFieldFillResponseBuilderTest {
                 scannedNode = focused,
                 isManualRequest = false,
                 formNodes = listOf(focused, lastNode),
-                claimedAutofillIds = setOf(lastId),
                 loginUsernameAutofillIds = setOf(lastId),
             ),
         )
@@ -424,7 +419,6 @@ class CustomFieldFillResponseBuilderTest {
                 scannedNode = focused,
                 isManualRequest = false,
                 formNodes = listOf(focused, lastNode),
-                claimedAutofillIds = setOf(lastId),
             ),
         )
         val claimedIdentityLastReq = mockk<AutofillRequest.Fillable>(relaxed = true) {
@@ -449,21 +443,6 @@ class CustomFieldFillResponseBuilderTest {
             )
         }
 
-        // Toggle off explicitly -> falls back to single-field fill.
-        builder.enableMultiFieldClassBindings = false
-        runCatching { builder.build(appInfo, request, partition) }
-        verify(exactly = 5) {
-            datasetFactory.buildAutoOfferDataset(
-                context = any(),
-                descriptor = match { it.title == "First name" && it.subtitle == "Personal" },
-                autofillId = firstId,
-                expectedUri = "https://portal.example.com",
-                iconRes = any(),
-                inlinePresentationSpec = any(),
-                buildMenuPresentation = any(),
-                bindings = emptyList(),
-            )
-        }
     }
 
     @Test
@@ -513,7 +492,6 @@ class CustomFieldFillResponseBuilderTest {
                 scannedNode = baseNode,
                 isManualRequest = false,
                 formNodes = formNodes,
-                claimedAutofillIds = setOf(cityId, stateId, zipId),
             ),
         )
         val request = mockk<AutofillRequest.Fillable>(relaxed = true) {
@@ -620,7 +598,6 @@ class CustomFieldFillResponseBuilderTest {
                 scannedNode = emailNode,
                 isManualRequest = false,
                 formNodes = listOf(emailNode, phoneNode),
-                claimedAutofillIds = setOf(emailId, phoneId),
                 loginUsernameAutofillIds = setOf(emailId, phoneId),
             ),
         )
@@ -710,6 +687,87 @@ class CustomFieldFillResponseBuilderTest {
                 expectedUri = "https://portal.example.com",
                 iconRes = any(),
                 inlinePresentationSpec = any(),
+                buildMenuPresentation = any(),
+                bindings = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    fun `maxInlineSuggestionsCount of 1 with trailingDataset still allocates inline spec to matched auto-offer`() = runTest {
+        val emailId = autofillId
+        val inlineSpec: android.widget.inline.InlinePresentationSpec = mockk(relaxed = true)
+        val trailingDataset: Dataset = mockk(relaxed = true)
+        val emailNode = AutofillScannedNode(
+            autofillId = emailId,
+            isFocused = true,
+            isEditable = true,
+            isVisible = true,
+            isEnabled = true,
+            autofillType = View.AUTOFILL_TYPE_TEXT,
+            inputType = InputType.TYPE_CLASS_TEXT,
+            maxTextLength = -1,
+            className = "android.widget.EditText",
+            autofillHints = listOf("email"),
+            idEntry = "f_e",
+            hint = null,
+            contentDescription = null,
+            htmlTag = "input",
+            htmlAttributes = mapOf("type" to "email", "name" to "f_e"),
+            inheritedWebDomain = "formfillerapp.com",
+            inheritedWebScheme = "https",
+            width = 200,
+            height = 48,
+            alpha = 1f,
+            windowIndex = 0,
+            appPackage = "com.android.chrome",
+        )
+        val viewData = mockk<AutofillView.Data>(relaxed = true) {
+            every { this@mockk.autofillId } returns emailId
+        }
+        val partition = AutofillPartition.CustomField(
+            view = AutofillView.CustomField(
+                data = viewData,
+                scannedNode = emailNode,
+                isManualRequest = false,
+                formNodes = listOf(emailNode),
+            ),
+        )
+        val request = mockk<AutofillRequest.Fillable>(relaxed = true) {
+            every { uri } returns "https://formfillerapp.com/tools/test-form/"
+            every { this@mockk.partition } returns partition
+            every { inlinePresentationSpecs } returns listOf(inlineSpec)
+            every { maxInlineSuggestionsCount } returns 1
+        }
+        val emailField = ResolvedFillField(
+            key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.EMAIL),
+            cipherId = "id-1",
+            itemName = "Personal",
+            label = "Email",
+            typeLabel = "Identity",
+            value = "asher@example.com",
+            sensitivity = FillFieldSensitivity.PLAIN_TEXT,
+            requiresUriMatch = false,
+        )
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.loadUriMatchedLoginCustomFields(any(), any(), any()) } returns emptyList()
+        coEvery { vaultGateway.loadOrderedIdentityFields(any(), any()) } returns listOf(
+            VaultFillItemGroup("id-1", "Personal", "Asher Rose", true, listOf(emailField)),
+        )
+        val mockDataset: Dataset = mockk(relaxed = true)
+        every {
+            datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any(), any())
+        } returns mockDataset
+
+        runCatching { builder.build(appInfo, request, partition, trailingDataset = trailingDataset) }
+        verify(exactly = 1) {
+            datasetFactory.buildAutoOfferDataset(
+                context = any(),
+                descriptor = match { it.title == "Email" && it.subtitle == "Personal" },
+                autofillId = emailId,
+                expectedUri = "https://formfillerapp.com/tools/test-form/",
+                iconRes = any(),
+                inlinePresentationSpec = inlineSpec,
                 buildMenuPresentation = any(),
                 bindings = emptyList(),
             )

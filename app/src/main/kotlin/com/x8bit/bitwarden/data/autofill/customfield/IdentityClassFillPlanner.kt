@@ -53,7 +53,6 @@ class IdentityClassFillPlanner @Inject constructor(
         offer: AutoOfferFieldDescriptor,
         focusedNode: AutofillScannedNode,
         formNodes: List<AutofillScannedNode>,
-        claimedAutofillIds: Set<AutofillId>,
         orderedIdentityFields: List<ResolvedFillField>,
         blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
         loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
@@ -154,7 +153,7 @@ class IdentityClassFillPlanner @Inject constructor(
             TotpDebugLog.log(
                 "custom classPlan class=$fillClass focusedHasValue=$focusedHasValue " +
                     "bindings=${bindings.size} kinds=$boundKinds " +
-                    "totalNodes=${formNodes.size} claimedCount=${claimedAutofillIds.size} " +
+                    "totalNodes=${formNodes.size} " +
                     "blockedCount=${blockedSecondaryAutofillIds.size} skips=$skipCounts",
             )
         }
@@ -179,20 +178,6 @@ class IdentityClassFillPlanner @Inject constructor(
             focusedHasValue = focusedHasValue,
         )
     }
-
-    internal fun isSafeSecondaryNode(
-        node: AutofillScannedNode,
-        focusedNode: AutofillScannedNode,
-        fillClass: IdentityFillClass,
-        blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
-        loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
-    ): Boolean = secondarySkipReason(
-        node = node,
-        focusedNode = focusedNode,
-        fillClass = fillClass,
-        blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
-        loginUsernameAutofillIds = loginUsernameAutofillIds,
-    ) == null
 
     private fun secondarySkipReason(
         node: AutofillScannedNode,

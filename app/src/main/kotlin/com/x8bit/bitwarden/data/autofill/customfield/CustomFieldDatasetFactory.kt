@@ -200,9 +200,9 @@ class CustomFieldDatasetFactory @Inject constructor(
             .setAuthentication(authIntentSender)
         (listOf(autofillId) + extraAutofillIds).distinct().forEach { id ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlinePresentation != null) {
-                builder.setValue(id, null, menuPresentation, inlinePresentation)
+                builder.setValue(id, null, null, menuPresentation, inlinePresentation)
             } else {
-                builder.setValue(id, null, menuPresentation)
+                builder.setValue(id, null, null, menuPresentation)
             }
         }
         return builder.build()

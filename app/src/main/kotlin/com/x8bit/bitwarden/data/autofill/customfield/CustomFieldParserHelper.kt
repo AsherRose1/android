@@ -52,7 +52,6 @@ class CustomFieldParserHelper @Inject constructor(
         val focusedMatch = nodeScanner.findFocusedEditableNode(
             structure = structure,
             claimedAutofillIds = claimedAutofillIds,
-            allowClaimedFocused = false,
             allowedClaimedAutofillIds = identityOnlyClaimedAutofillIds,
         )
         if (focusedMatch == null) {
@@ -101,7 +100,6 @@ class CustomFieldParserHelper @Inject constructor(
                 scannedNode = node,
                 isManualRequest = isManualRequest,
                 formNodes = nodeScanner.scanAllEditableNodes(structure),
-                claimedAutofillIds = claimedAutofillIds,
                 blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
                 loginUsernameAutofillIds = loginUsernameAutofillIds,
             ),
@@ -127,7 +125,6 @@ class CustomFieldParserHelper @Inject constructor(
         val focusedMatch = nodeScanner.findFocusedEditableNode(
             structure = structure,
             claimedAutofillIds = claimedAutofillIds,
-            allowClaimedFocused = false,
             allowedClaimedAutofillIds = allowedUsernameAutofillIds,
         ) ?: return null
         val node = focusedMatch.scannedNode
@@ -154,7 +151,6 @@ class CustomFieldParserHelper @Inject constructor(
                 scannedNode = node,
                 isManualRequest = isManualRequest,
                 formNodes = nodeScanner.scanAllEditableNodes(structure),
-                claimedAutofillIds = claimedAutofillIds,
                 blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
                 loginUsernameAutofillIds = loginUsernameAutofillIds,
             ),

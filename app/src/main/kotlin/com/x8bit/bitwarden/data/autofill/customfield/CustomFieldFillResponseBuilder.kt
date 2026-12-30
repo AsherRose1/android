@@ -41,19 +41,6 @@ class CustomFieldFillResponseBuilder @Inject constructor(
     private val identityClassFillPlanner: IdentityClassFillPlanner =
         IdentityClassFillPlanner(identityFieldMatcher)
 
-    /**
-     * Enabled by owner decision (Dec 29) for this personal fork: class scoping ensures tapping
-     * Name cannot leak Address, Contact, or Card fields (Card stays strictly upstream-only and the
-     * fork never extracts card number/CSC). Android's `setAuthentication()` callback supplies only
-     * the saved `AssistStructure` snapshot from `onFillRequest()`, never a live post-tap
-     * structure; snapshot-only verification (with inherent within-class CSS-hidden/off-screen
-     * residual risk) is explicitly accepted while [IdentityClassFillPlanner] enforces same-origin,
-     * duplicate-kind, hierarchy visibility, size >= 16, alpha > 0, identity-only (allowing
-     * upstream Identity claims while blocking card/password/login-email/OTP/non-contact username),
-     * no split+full mixing checks, and honest class chip labels.
-     */
-    internal var enableMultiFieldClassBindings: Boolean = true
-
     suspend fun build(
         autofillAppInfo: AutofillAppInfo,
         autofillRequest: AutofillRequest.Fillable,
@@ -69,8 +56,10 @@ class CustomFieldFillResponseBuilder @Inject constructor(
         val isManualRequest = view.isManualRequest
         val context = autofillAppInfo.context
         val inlineSpecs = autofillRequest.inlinePresentationSpecs.orEmpty()
-        val maxInline = if (trailingDataset != null) {
-            (autofillRequest.maxInlineSuggestionsCount - 1).coerceAtLeast(0)
+        // Reserve one inline slot for the trailing dataset when the IME offers 2+ slots, but
+        // do not starve matched auto-offers to 0 slots on small screens with a 1-slot inline bar.
+        val maxInline = if (trailingDataset != null && autofillRequest.maxInlineSuggestionsCount > 1) {
+            autofillRequest.maxInlineSuggestionsCount - 1
         } else {
             autofillRequest.maxInlineSuggestionsCount
         }
@@ -154,23 +143,17 @@ class CustomFieldFillResponseBuilder @Inject constructor(
         val offerPlans: List<Pair<AutoOfferFieldDescriptor, ClassScopedIdentityPlan?>> =
             if (autoOffers.isNotEmpty()) {
                 autoOffers.map { offer ->
-                    val plan = if (enableMultiFieldClassBindings) {
-                        identityClassFillPlanner.plan(
-                            offer = offer,
-                            focusedNode = view.scannedNode,
-                            formNodes = view.formNodes,
-                            claimedAutofillIds = view.claimedAutofillIds,
-                            orderedIdentityFields = orderedIdentityFields,
-                            blockedSecondaryAutofillIds = view.blockedSecondaryAutofillIds,
-                            loginUsernameAutofillIds = view.loginUsernameAutofillIds,
-                        )
-                    } else {
-                        null
-                    }
+                    val plan = identityClassFillPlanner.plan(
+                        offer = offer,
+                        focusedNode = view.scannedNode,
+                        formNodes = view.formNodes,
+                        orderedIdentityFields = orderedIdentityFields,
+                        blockedSecondaryAutofillIds = view.blockedSecondaryAutofillIds,
+                        loginUsernameAutofillIds = view.loginUsernameAutofillIds,
+                    )
                     offer to plan
                 }
             } else if (
-                enableMultiFieldClassBindings &&
                 matchedIdentityKind != null &&
                 IdentityFillClass.forKind(matchedIdentityKind) != null &&
                 orderedIdentityFields.isNotEmpty()
@@ -194,7 +177,6 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                             offer = syntheticOffer,
                             focusedNode = view.scannedNode,
                             formNodes = view.formNodes,
-                            claimedAutofillIds = view.claimedAutofillIds,
                             orderedIdentityFields = orderedIdentityFields,
                             blockedSecondaryAutofillIds = view.blockedSecondaryAutofillIds,
                             loginUsernameAutofillIds = view.loginUsernameAutofillIds,

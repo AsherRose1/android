@@ -43,23 +43,6 @@ data class AutofillScannedNode(
     fun htmlAttribute(key: String): String? =
         htmlAttributes.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
 
-    /**
-     * Converts this scanned node into [OtpCandidateNode] for Phase 1's [OtpFieldDetector].
-     */
-    fun toOtpCandidateNode(isAlreadyClaimed: Boolean): OtpCandidateNode = OtpCandidateNode(
-        isEditable = isEditable,
-        isVisible = isVisible,
-        isEnabled = isEnabled,
-        isAlreadyClaimed = isAlreadyClaimed,
-        inputType = inputType,
-        maxTextLength = maxTextLength,
-        autofillHints = autofillHints,
-        idEntry = idEntry,
-        hint = hint,
-        contentDescription = contentDescription,
-        htmlTag = htmlTag,
-        htmlAttributes = htmlAttributes,
-    )
 }
 
 /**
@@ -80,38 +63,22 @@ data class FocusedEditableMatch(
  * and WebView/Chromium virtual trees (where `isFocused == true` often sits on the WebView or a
  * wrapper container while the active `<input>` is an editable descendant).
  *
- * Also exposes [scanAllUnclaimedEditableNodes] as the future entry point for whole-form autofill.
+ * Also exposes [scanAllEditableNodes] for class-scoped identity fill planning.
  */
 class AutofillNodeScanner @Inject constructor() {
 
     /**
-     * Locates the single focused, visible, enabled, editable node in [structure] that is NOT
-     * already in [claimedAutofillIds].
+     * Locates the single focused, visible, enabled, editable node in [structure].
      *
-     * Priority rule: if the directly focused editable node IS in [claimedAutofillIds], returns
-     * `null` immediately so Fill Assist, Login, Card, or upstream Identity are never overridden.
-     */
-    fun findFocusedUnclaimedEditableNode(
-        structure: AssistStructure,
-        claimedAutofillIds: Set<AutofillId>,
-    ): FocusedEditableMatch? = findFocusedEditableNode(
-        structure = structure,
-        claimedAutofillIds = claimedAutofillIds,
-        allowClaimedFocused = false,
-    )
-
-    /**
-     * Like [findFocusedUnclaimedEditableNode], but when [allowClaimedFocused] is true a
-     * DIRECTLY focused editable node is returned even if upstream claimed it, flagged via
-     * [FocusedEditableMatch.isClaimedByUpstream]. The caller must gate claimed nodes narrowly
-     * (Phase 2.2: identity email/phone and card expiry only -- never username/password).
-     * The WebView container descendant fallback stays unclaimed-only: with no directly focused
-     * editable node there is no evidence which claimed descendant the user is actually in.
+     * Priority rule: if the directly focused editable node is in [claimedAutofillIds] and NOT in
+     * [allowedClaimedAutofillIds], returns `null` immediately so upstream Login, Card, or Fill
+     * Assist are never overridden. Claimed nodes in [allowedClaimedAutofillIds] are returned
+     * flagged via [FocusedEditableMatch.isClaimedByUpstream] so the caller can gate them narrowly.
+     * The WebView container descendant fallback stays strictly unclaimed-only.
      */
     fun findFocusedEditableNode(
         structure: AssistStructure,
         claimedAutofillIds: Set<AutofillId>,
-        allowClaimedFocused: Boolean,
         allowedClaimedAutofillIds: Set<AutofillId> = emptySet(),
     ): FocusedEditableMatch? {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
@@ -135,7 +102,6 @@ class AutofillNodeScanner @Inject constructor() {
         val matched = findFocusedEditableInTrees(
             roots = roots,
             claimedAutofillIds = claimedAutofillIds,
-            allowClaimedFocused = allowClaimedFocused,
             allowedClaimedAutofillIds = allowedClaimedAutofillIds,
         ) ?: return null
         val id = matched.autofillId ?: return null
@@ -150,19 +116,9 @@ class AutofillNodeScanner @Inject constructor() {
     /**
      * Pure tree search entry point (unit-tested directly without Android [AssistStructure]).
      */
-    internal fun findFocusedUnclaimedEditableInTrees(
-        roots: List<AutofillScannedNode>,
-        claimedAutofillIds: Set<AutofillId>,
-    ): AutofillScannedNode? = findFocusedEditableInTrees(
-        roots = roots,
-        claimedAutofillIds = claimedAutofillIds,
-        allowClaimedFocused = false,
-    )
-
     internal fun findFocusedEditableInTrees(
         roots: List<AutofillScannedNode>,
         claimedAutofillIds: Set<AutofillId>,
-        allowClaimedFocused: Boolean,
         allowedClaimedAutofillIds: Set<AutofillId> = emptySet(),
     ): AutofillScannedNode? {
         val focusedNodes = mutableListOf<AutofillScannedNode>()
@@ -175,7 +131,6 @@ class AutofillNodeScanner @Inject constructor() {
         if (focusedDirectEditable != null) {
             val id = focusedDirectEditable.autofillId ?: return null
             val isBlockedByClaim = id in claimedAutofillIds &&
-                !allowClaimedFocused &&
                 id !in allowedClaimedAutofillIds
             return if (isBlockedByClaim) {
                 null
@@ -209,12 +164,6 @@ class AutofillNodeScanner @Inject constructor() {
         return null
     }
 
-    /**
-     * Scans all visible, enabled, unclaimed editable nodes across [roots].
-     *
-     * Reserved for the future whole-form fill increment so whole-form autofill reuses the exact
-     * same visibility, editability, claimed-ID, and WebView-domain rules.
-     */
     /** All hierarchy-visible, enabled editable nodes in [structure]. */
     fun scanAllEditableNodes(structure: AssistStructure): List<AutofillScannedNode> {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
@@ -238,20 +187,6 @@ class AutofillNodeScanner @Inject constructor() {
         val results = mutableListOf<AutofillScannedNode>()
         roots.forEach { collectEditableDescendants(it, results, depth = 0) }
         return results.distinctBy { it.autofillId }
-    }
-
-    internal fun scanAllUnclaimedEditableNodes(
-        roots: List<AutofillScannedNode>,
-        claimedAutofillIds: Set<AutofillId>,
-    ): List<AutofillScannedNode> {
-        val results = mutableListOf<AutofillScannedNode>()
-        roots.forEach { root ->
-            collectEditableDescendants(root, results, depth = 0)
-        }
-        return results.filter { node ->
-            val id = node.autofillId
-            id != null && id !in claimedAutofillIds
-        }
     }
 
     private fun collectFocusedNodes(

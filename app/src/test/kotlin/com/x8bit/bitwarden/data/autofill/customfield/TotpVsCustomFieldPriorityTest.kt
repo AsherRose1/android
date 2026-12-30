@@ -3,6 +3,7 @@ package com.x8bit.bitwarden.data.autofill.customfield
 import android.text.InputType
 import android.view.View
 import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
+import com.x8bit.bitwarden.data.autofill.parser.OtpCandidateNode
 import com.x8bit.bitwarden.data.autofill.parser.OtpDetectionResult
 import com.x8bit.bitwarden.data.autofill.parser.OtpFieldDetector
 import io.mockk.mockk
@@ -42,7 +43,22 @@ class TotpVsCustomFieldPriorityTest {
         )
 
         // Step 1 in parser order: Phase 1 TOTP claims it.
-        val otpResult = otpFieldDetector.detect(otpNode.toOtpCandidateNode(isAlreadyClaimed = false))
+        val otpResult = otpFieldDetector.detect(
+            OtpCandidateNode(
+                isAlreadyClaimed = false,
+                isEditable = otpNode.isEditable,
+                isVisible = otpNode.isVisible,
+                isEnabled = otpNode.isEnabled,
+                inputType = otpNode.inputType,
+                maxTextLength = otpNode.maxTextLength,
+                autofillHints = otpNode.autofillHints,
+                idEntry = otpNode.idEntry,
+                hint = otpNode.hint,
+                contentDescription = otpNode.contentDescription,
+                htmlTag = otpNode.htmlTag,
+                htmlAttributes = otpNode.htmlAttributes,
+            ),
+        )
         assertTrue(otpResult is OtpDetectionResult.Matched)
 
         // Identity matcher must also independently reject OTP fields even if invoked directly.

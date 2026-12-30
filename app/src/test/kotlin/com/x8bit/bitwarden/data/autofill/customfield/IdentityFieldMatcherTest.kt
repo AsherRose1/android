@@ -165,4 +165,66 @@ class IdentityFieldMatcherTest {
         )
         traps.forEach { assertNull(matcher.match(it)) }
     }
+
+    @ParameterizedTest
+    @CsvSource(
+        "address-line1, ADDRESS_1",
+        "address-line2, ADDRESS_2",
+        "address-level2, CITY",
+        "address-level1, STATE",
+        "postal-code, POSTAL_CODE",
+        "country-name, COUNTRY",
+        "tel, PHONE",
+        "email, EMAIL",
+        "shipping address-line1, ADDRESS_1",
+        "billing postal-code, POSTAL_CODE",
+    )
+    fun `matches Chrome FormData W3C autocomplete tokens placed in autofillHints`(
+        hintToken: String,
+        expectedKind: IdentityFieldKind,
+    ) {
+        val result = matcher.match(
+            node(
+                autofillHints = listOf(hintToken),
+                htmlAttributes = mapOf("name" to "field_opaque_1", "type" to "text"),
+            ),
+        )
+        assertEquals(expectedKind, result)
+    }
+
+    @Test
+    fun `matches Chrome htmlInfo label attribute and still enforces rejection blocklist on label`() {
+        assertEquals(
+            IdentityFieldKind.ADDRESS_1,
+            matcher.match(node(htmlAttributes = mapOf("name" to "f_1", "label" to "Street Address"))),
+        )
+        assertEquals(
+            IdentityFieldKind.CITY,
+            matcher.match(node(htmlAttributes = mapOf("name" to "f_2", "label" to "City"))),
+        )
+        assertEquals(
+            IdentityFieldKind.POSTAL_CODE,
+            matcher.match(node(htmlAttributes = mapOf("name" to "f_3", "label" to "Postal Code"))),
+        )
+        assertEquals(
+            IdentityFieldKind.PHONE,
+            matcher.match(node(htmlAttributes = mapOf("name" to "f_4", "label" to "Phone Number"))),
+        )
+        assertNull(
+            matcher.match(
+                node(
+                    autofillHints = listOf("postal-code"),
+                    htmlAttributes = mapOf("name" to "f_5", "label" to "Social Security Number"),
+                ),
+            ),
+        )
+        assertNull(
+            matcher.match(
+                node(
+                    autofillHints = listOf("tel"),
+                    htmlAttributes = mapOf("name" to "f_6", "label" to "Credit Card Number"),
+                ),
+            ),
+        )
+    }
 }

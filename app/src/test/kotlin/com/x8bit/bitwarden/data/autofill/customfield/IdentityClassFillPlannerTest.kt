@@ -115,7 +115,7 @@ class IdentityClassFillPlannerTest {
             identityField(kind = IdentityFieldKind.USERNAME, value = "asher_r"),
         )
 
-        val plan = planner.plan(offerFor(IdentityFieldKind.FIRST_NAME), focused, formNodes, emptySet(), fields)
+        val plan = planner.plan(offerFor(IdentityFieldKind.FIRST_NAME), focused, formNodes, fields)
         assertNotNull(plan)
         assertEquals(IdentityFillClass.NAME, plan!!.fillClass)
         assertEquals(listOf(IdentityFieldKind.FIRST_NAME, IdentityFieldKind.LAST_NAME), plan.boundKinds)
@@ -142,7 +142,7 @@ class IdentityClassFillPlannerTest {
             identityField(kind = IdentityFieldKind.FIRST_NAME),
         )
 
-        val plan = planner.plan(offerFor(IdentityFieldKind.EMAIL), focused, formNodes, emptySet(), fields)!!
+        val plan = planner.plan(offerFor(IdentityFieldKind.EMAIL), focused, formNodes, fields)!!
         assertEquals(IdentityFillClass.CONTACT, plan.fillClass)
         assertEquals(listOf(IdentityFieldKind.EMAIL, IdentityFieldKind.PHONE), plan.boundKinds)
         assertEquals("Contact", plan.chipTitle)
@@ -182,7 +182,7 @@ class IdentityClassFillPlannerTest {
             identityField(kind = IdentityFieldKind.PHONE),
         )
 
-        val plan = planner.plan(offerFor(IdentityFieldKind.ADDRESS_1), focused, formNodes, emptySet(), fields)!!
+        val plan = planner.plan(offerFor(IdentityFieldKind.ADDRESS_1), focused, formNodes, fields)!!
         assertEquals(IdentityFillClass.ADDRESS, plan.fillClass)
         assertEquals(
             listOf(
@@ -230,7 +230,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.EMAIL),
             focusedNode = focused,
             formNodes = formNodes,
-            claimedAutofillIds = emptySet(),
             orderedIdentityFields = fields,
         )!!
         assertEquals(listOf(IdentityFieldKind.EMAIL), plan.boundKinds)
@@ -265,7 +264,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.ADDRESS_1),
             focusedNode = focused,
             formNodes = formNodes,
-            claimedAutofillIds = setOf(cityId, stateId, zipId),
             orderedIdentityFields = fields,
             blockedSecondaryAutofillIds = emptySet(),
             loginUsernameAutofillIds = emptySet(),
@@ -321,7 +319,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.ADDRESS_1),
             focusedNode = focused,
             formNodes = formNodes,
-            claimedAutofillIds = setOf(cityBlockedId, stateLoginUserId, validZipId),
             orderedIdentityFields = fields,
             blockedSecondaryAutofillIds = setOf(cityBlockedId),
             loginUsernameAutofillIds = setOf(stateLoginUserId),
@@ -357,7 +354,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.ADDRESS_2),
             focusedNode = focused,
             formNodes = formNodes,
-            claimedAutofillIds = setOf(cityId, stateId, zipId),
             orderedIdentityFields = fields,
         )!!
         assertEquals(false, plan.focusedHasValue)
@@ -379,7 +375,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.ADDRESS_2),
             focusedNode = focused,
             formNodes = listOf(focused, node(id = cityId, autocomplete = "address-level2")),
-            claimedAutofillIds = emptySet(),
             orderedIdentityFields = listOf(identityField(kind = IdentityFieldKind.CITY)),
         )!!
         assertEquals(false, singleSiblingPlan.focusedHasValue)
@@ -393,7 +388,6 @@ class IdentityClassFillPlannerTest {
                 offer = offerFor(IdentityFieldKind.ADDRESS_2),
                 focusedNode = focused,
                 formNodes = listOf(focused),
-                claimedAutofillIds = emptySet(),
                 orderedIdentityFields = fields,
             ),
         )
@@ -413,7 +407,6 @@ class IdentityClassFillPlannerTest {
                 node(id = addr1Id, autocomplete = "address-line1"),
                 node(id = cityId, autocomplete = "address-level2"),
             ),
-            claimedAutofillIds = emptySet(),
             orderedIdentityFields = listOf(
                 identityField(kind = IdentityFieldKind.ADDRESS_1),
                 identityField(kind = IdentityFieldKind.CITY),
@@ -448,7 +441,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.EMAIL),
             focusedNode = emailFocused,
             formNodes = listOf(emailFocused, phoneSibling, usernameNode, passwordNode),
-            claimedAutofillIds = claimed,
             orderedIdentityFields = fields,
             blockedSecondaryAutofillIds = blocked,
             loginUsernameAutofillIds = loginUsers,
@@ -465,7 +457,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.PHONE),
             focusedNode = phoneFocused,
             formNodes = listOf(emailSibling, phoneFocused, usernameNode, passwordNode),
-            claimedAutofillIds = claimed,
             orderedIdentityFields = fields,
             blockedSecondaryAutofillIds = blocked,
             loginUsernameAutofillIds = loginUsers,
@@ -482,7 +473,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.EMAIL),
             focusedNode = emailFocused,
             formNodes = listOf(emailFocused, phoneSibling, node(id = dupPhoneId, autocomplete = "tel")),
-            claimedAutofillIds = setOf(emailId, phoneId, dupPhoneId),
             orderedIdentityFields = fields,
             loginUsernameAutofillIds = setOf(emailId, phoneId, dupPhoneId),
         )!!
@@ -492,7 +482,6 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.EMAIL),
             focusedNode = emailFocused,
             formNodes = listOf(emailFocused, phoneSibling.copy(inheritedWebDomain = "other.example.com")),
-            claimedAutofillIds = setOf(emailId, phoneId),
             orderedIdentityFields = fields,
             loginUsernameAutofillIds = setOf(emailId, phoneId),
         )!!
@@ -516,7 +505,7 @@ class IdentityClassFillPlannerTest {
             identityField(kind = IdentityFieldKind.PHONE),
         )
 
-        val plan = planner.plan(offerFor(IdentityFieldKind.EMAIL), focused, formNodes, emptySet(), fields)!!
+        val plan = planner.plan(offerFor(IdentityFieldKind.EMAIL), focused, formNodes, fields)!!
         assertEquals(listOf(IdentityFieldKind.EMAIL), plan.boundKinds)
     }
 
@@ -539,7 +528,7 @@ class IdentityClassFillPlannerTest {
         )
 
         // Two phone nodes? No, otherApp is filtered out BEFORE duplicate check so only sameApp remains.
-        val plan = planner.plan(offerFor(IdentityFieldKind.EMAIL), focused, formNodes, emptySet(), fields)!!
+        val plan = planner.plan(offerFor(IdentityFieldKind.EMAIL), focused, formNodes, fields)!!
         assertEquals(listOf(emailId, sameAppPhoneId), plan.bindings.map { it.autofillId })
     }
 
@@ -551,7 +540,6 @@ class IdentityClassFillPlannerTest {
                 offerFor(IdentityFieldKind.USERNAME),
                 focused,
                 listOf(focused),
-                emptySet(),
                 listOf(identityField(kind = IdentityFieldKind.USERNAME)),
             ),
         )
@@ -562,6 +550,104 @@ class IdentityClassFillPlannerTest {
             sensitivity = FillFieldSensitivity.PLAIN_TEXT,
             requiresUriMatch = false,
         )
-        assertNull(planner.plan(cardOffer, focused, listOf(focused), emptySet(), emptyList()))
+        assertNull(planner.plan(cardOffer, focused, listOf(focused), emptyList()))
+    }
+
+    @Test
+    fun `Chrome FormData W3C autofillHints and htmlInfo label bind Address class with opaque names`() {
+        val addr1Id: AutofillId = mockk()
+        val addr2Id: AutofillId = mockk()
+        val cityId: AutofillId = mockk()
+        val stateId: AutofillId = mockk()
+        val zipId: AutofillId = mockk()
+
+        val addr1 = node(id = addr1Id, name = "f_a1").copy(
+            isFocused = true,
+            autofillHints = listOf("shipping", "address-line1"),
+            htmlAttributes = mapOf("name" to "f_a1", "label" to "Address Line 1"),
+        )
+        val addr2 = node(id = addr2Id, name = "f_a2").copy(
+            autofillHints = listOf("address-line2"),
+            htmlAttributes = mapOf("name" to "f_a2", "label" to "Address Line 2"),
+        )
+        val city = node(id = cityId, name = "f_c").copy(
+            autofillHints = listOf("address-level2"),
+            htmlAttributes = mapOf("name" to "f_c", "label" to "City"),
+        )
+        val state = node(id = stateId, name = "f_s").copy(
+            autofillHints = listOf("address-level1"),
+            htmlAttributes = mapOf("name" to "f_s", "label" to "State"),
+        )
+        val zip = node(id = zipId, name = "f_z").copy(
+            autofillHints = listOf("postal-code"),
+            htmlAttributes = mapOf("name" to "f_z", "label" to "Zip Code"),
+        )
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.ADDRESS_1),
+            identityField(kind = IdentityFieldKind.CITY),
+            identityField(kind = IdentityFieldKind.STATE),
+            identityField(kind = IdentityFieldKind.POSTAL_CODE),
+        )
+
+        val plan = planner.plan(
+            offer = offerFor(IdentityFieldKind.ADDRESS_1),
+            focusedNode = addr1,
+            formNodes = listOf(addr1, addr2, city, state, zip),
+            orderedIdentityFields = fields,
+        )!!
+        assertEquals(IdentityFillClass.ADDRESS, plan.fillClass)
+        assertEquals(
+            listOf(
+                IdentityFieldKind.ADDRESS_1,
+                IdentityFieldKind.CITY,
+                IdentityFieldKind.STATE,
+                IdentityFieldKind.POSTAL_CODE,
+            ),
+            plan.boundKinds,
+        )
+        assertEquals(listOf(addr1Id, cityId, stateId, zipId), plan.bindings.map { it.autofillId })
+    }
+
+    @Test
+    fun `Chrome FormData W3C autofillHints bind Contact class email and tel while skipping username and password`() {
+        val emailId: AutofillId = mockk()
+        val phoneId: AutofillId = mockk()
+        val userId: AutofillId = mockk()
+        val passId: AutofillId = mockk()
+
+        val email = node(id = emailId, name = "f_e").copy(
+            isFocused = true,
+            autofillHints = listOf("email"),
+            htmlAttributes = mapOf("name" to "f_e", "type" to "email", "label" to "Email"),
+        )
+        val phone = node(id = phoneId, name = "f_p").copy(
+            autofillHints = listOf("tel"),
+            htmlAttributes = mapOf("name" to "f_p", "type" to "tel", "label" to "Phone"),
+        )
+        val username = node(id = userId, name = "f_u").copy(
+            autofillHints = listOf("username"),
+            htmlAttributes = mapOf("name" to "f_u", "type" to "text", "label" to "Username"),
+        )
+        val password = node(id = passId, name = "f_pw").copy(
+            autofillHints = listOf("current-password"),
+            htmlAttributes = mapOf("name" to "f_pw", "type" to "password", "label" to "Password"),
+        )
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.EMAIL),
+            identityField(kind = IdentityFieldKind.PHONE),
+            identityField(kind = IdentityFieldKind.USERNAME),
+        )
+
+        val plan = planner.plan(
+            offer = offerFor(IdentityFieldKind.EMAIL),
+            focusedNode = email,
+            formNodes = listOf(email, phone, username, password),
+            orderedIdentityFields = fields,
+            blockedSecondaryAutofillIds = setOf(passId),
+            loginUsernameAutofillIds = setOf(emailId, phoneId, userId),
+        )!!
+        assertEquals(IdentityFillClass.CONTACT, plan.fillClass)
+        assertEquals(listOf(IdentityFieldKind.EMAIL, IdentityFieldKind.PHONE), plan.boundKinds)
+        assertEquals(listOf(emailId, phoneId), plan.bindings.map { it.autofillId })
     }
 }

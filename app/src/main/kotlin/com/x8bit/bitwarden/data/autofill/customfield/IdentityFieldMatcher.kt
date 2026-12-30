@@ -107,6 +107,13 @@ class IdentityFieldMatcher @Inject constructor() {
         for (rawHint in hints) {
             val key = rawHint.trim().lowercase()
             ANDROID_HINT_MAP[key]?.let { return it }
+            // Chrome's FormData.fillViewStructure() surfaces W3C autocomplete tokens
+            // (e.g. "address-line1", "address-level2", "postal-code", "tel", "email",
+            // or multi-token "shipping address-line1") verbatim in autofillHints rather
+            // than htmlInfo["autocomplete"].
+            for (token in key.split(WHITESPACE_REGEX)) {
+                HTML_AUTOCOMPLETE_MAP[token]?.let { return it }
+            }
         }
         return null
     }
@@ -147,6 +154,7 @@ class IdentityFieldMatcher @Inject constructor() {
     private fun collectRawSignals(node: AutofillScannedNode): List<String> = listOfNotNull(
         node.htmlAttribute("id"),
         node.htmlAttribute("name"),
+        node.htmlAttribute("label"),
         node.htmlAttribute("aria-label"),
         node.htmlAttribute("placeholder"),
         node.idEntry?.substringAfterLast('/'),
