@@ -65,6 +65,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
     private val captureBiometricsError = slot<() -> Unit>()
     private val biometricsManager: BiometricsManager = mockk {
         every { biometricSupportStatus } returns BiometricSupportStatus.CLASS_3_SUPPORTED
+        every { isDeviceCredentialSupported } returns false
         every {
             promptBiometrics(
                 onSuccess = capture(captureBiometricsSuccess),

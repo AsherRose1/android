@@ -38,4 +38,28 @@ interface BiometricsEncryptionManager {
      * Returns a boolean indicating whether the system reflects biometric availability.
      */
     fun isAccountBiometricIntegrityValid(userId: String): Boolean
+
+    /**
+     * Generates a fresh Android Keystore AES key bound to `AUTH_DEVICE_CREDENTIAL` (API 30+,
+     * per-use timeout 0) and returns a [Cipher] initialized in [Cipher.ENCRYPT_MODE], or `null`
+     * if unsupported or key generation fails. Does not clobber any existing biometric key.
+     */
+    fun createDeviceCredentialCipherOrNull(
+        userId: String,
+    ): Cipher?
+
+    /**
+     * Retrieves the existing `AUTH_DEVICE_CREDENTIAL`-bound Keystore key and returns a [Cipher]
+     * initialized in [Cipher.DECRYPT_MODE] with the stored IV, or `null` (failing closed and
+     * clearing invalid unlock state) if the key or IV is missing or invalidated.
+     */
+    fun getDeviceCredentialCipherOrNull(
+        userId: String,
+    ): Cipher?
+
+    /**
+     * Returns `true` if the given [userId] has system device-credential (PIN/pattern/password)
+     * unlock enabled.
+     */
+    fun isUnlockWithDeviceCredentialEnabled(userId: String): Boolean
 }

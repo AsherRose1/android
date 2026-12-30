@@ -58,6 +58,8 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
         every { logout(userId = any(), reason = any()) } just runs
         every { switchAccount(any()) } returns SwitchAccountResult.AccountSwitched
         every { getOrCreateCipher(userId = any()) } returns CIPHER
+        every { getDeviceCredentialCipherOrNull(userId = any()) } returns CIPHER
+        every { isUnlockWithDeviceCredentialEnabled(userId = any()) } returns false
         every { isBiometricIntegrityValid(userId = any()) } returns true
     }
     private val vaultRepository: VaultRepository = mockk(relaxed = true) {
@@ -80,6 +82,67 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
     private val vaultLockManager: VaultLockManager = mockk(relaxed = true) {
         every { isFromLockFlow } returns false
     }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `on init with device credential enabled and valid should emit PromptForDeviceCredential`() =
+        runTest {
+            val initialState = DEFAULT_STATE.copy(
+                isBiometricEnabled = true,
+                isDeviceCredentialEnabled = true,
+                isBiometricsValid = true,
+            )
+            val viewModel = createViewModel(state = initialState)
+
+            viewModel.eventFlow.test {
+                assertEquals(VaultUnlockEvent.PromptForDeviceCredential(CIPHER), awaitItem())
+            }
+            verify(exactly = 1) { authRepository.getDeviceCredentialCipherOrNull(USER_ID) }
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `on BiometricsLockOut with device credential and master password should fall back to dialog instead of logout`() =
+        runTest {
+            val initialState = DEFAULT_STATE.copy(
+                isBiometricEnabled = true,
+                isDeviceCredentialEnabled = true,
+                isBiometricsValid = true,
+                hasMasterPassword = true,
+            )
+            val viewModel = createViewModel(state = initialState)
+
+            viewModel.trySendAction(VaultUnlockAction.BiometricsLockOut)
+
+            assertEquals(
+                VaultUnlockState.VaultUnlockDialog.Error(
+                    title = BitwardenString.an_error_has_occurred.asText(),
+                    message = BitwardenString.device_pin_unlock_lockout_fallback.asText(),
+                ),
+                viewModel.stateFlow.value.dialog,
+            )
+            verify(exactly = 0) { authRepository.logout(reason = any()) }
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `on BiometricsUnlockClick with invalidated device credential cipher should fall back to master password`() =
+        runTest {
+            every { authRepository.getDeviceCredentialCipherOrNull(USER_ID) } returns null
+            every { authRepository.isAccountBiometricIntegrityValid(USER_ID) } returns false
+            val initialState = DEFAULT_STATE.copy(
+                isBiometricEnabled = true,
+                isDeviceCredentialEnabled = true,
+                isBiometricsValid = true,
+                isFromLockFlow = true,
+            )
+            val viewModel = createViewModel(state = initialState)
+
+            viewModel.trySendAction(VaultUnlockAction.BiometricsUnlockClick)
+
+            assertFalse(viewModel.stateFlow.value.isBiometricsValid)
+            assertEquals(true, viewModel.stateFlow.value.showBiometricInvalidatedMessage)
+        }
 
     @Test
     fun `on init with biometrics enabled and valid should emit PromptForBiometrics`() = runTest {

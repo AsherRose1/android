@@ -65,6 +65,7 @@ private const val UPGRADED_TO_PREMIUM_CARD_PENDING = "upgradedToPremiumCardPendi
 private const val PREMIUM_UPGRADE_PENDING = "premiumUpgradePending"
 private const val SHOULD_SHOW_PLAN_BADGE = "shouldShowPlanBadge"
 private const val SHOULD_OFFER_BIOMETRICS_RESTORE = "shouldOfferBiometricsRestore"
+private const val UNLOCK_WITH_DEVICE_CREDENTIAL_ENABLED = "unlockWithDeviceCredentialEnabled"
 
 /**
  * Primary implementation of [SettingsDiskSource].
@@ -134,6 +135,9 @@ class SettingsDiskSourceImpl(
         mutableMapOf<String, MutableSharedFlow<Boolean?>>()
 
     private val mutableShouldOfferBiometricsRestoreFlowMap =
+        mutableMapOf<String, MutableSharedFlow<Boolean?>>()
+
+    private val mutableUnlockWithDeviceCredentialEnabledFlowMap =
         mutableMapOf<String, MutableSharedFlow<Boolean?>>()
 
     private val mutableIsIconLoadingDisabledFlow = bufferedMutableSharedFlow<Boolean?>()
@@ -546,6 +550,24 @@ class SettingsDiskSourceImpl(
     override fun getShouldOfferBiometricsRestoreFlow(userId: String): Flow<Boolean?> =
         getMutableShouldOfferBiometricsRestoreFlow(userId = userId)
             .onSubscription { emit(getShouldOfferBiometricsRestore(userId = userId)) }
+
+    override fun getUnlockWithDeviceCredentialEnabled(
+        userId: String,
+    ): Boolean? = getBoolean(
+        key = UNLOCK_WITH_DEVICE_CREDENTIAL_ENABLED.appendIdentifier(identifier = userId),
+    )
+
+    override fun storeUnlockWithDeviceCredentialEnabled(userId: String, isEnabled: Boolean?) {
+        putBoolean(
+            key = UNLOCK_WITH_DEVICE_CREDENTIAL_ENABLED.appendIdentifier(identifier = userId),
+            value = isEnabled,
+        )
+        getMutableUnlockWithDeviceCredentialEnabledFlow(userId = userId).tryEmit(isEnabled)
+    }
+
+    override fun getUnlockWithDeviceCredentialEnabledFlow(userId: String): Flow<Boolean?> =
+        getMutableUnlockWithDeviceCredentialEnabledFlow(userId = userId)
+            .onSubscription { emit(getUnlockWithDeviceCredentialEnabled(userId = userId)) }
 
     override fun getAccountBiometricIntegrityValidity(
         userId: String,
@@ -966,6 +988,13 @@ class SettingsDiskSourceImpl(
         userId: String,
     ): MutableSharedFlow<Boolean?> =
         mutableShouldOfferBiometricsRestoreFlowMap.getOrPut(userId) {
+            bufferedMutableSharedFlow(replay = 1)
+        }
+
+    private fun getMutableUnlockWithDeviceCredentialEnabledFlow(
+        userId: String,
+    ): MutableSharedFlow<Boolean?> =
+        mutableUnlockWithDeviceCredentialEnabledFlowMap.getOrPut(userId) {
             bufferedMutableSharedFlow(replay = 1)
         }
 

@@ -91,8 +91,12 @@ fun AccountSecurityScreen(
 ) {
     val state by viewModel.stateFlow.collectAsStateWithLifecycle()
     var showBiometricsPrompt by rememberSaveable { mutableStateOf(false) }
+    var showDeviceCredentialPrompt by rememberSaveable { mutableStateOf(false) }
     val unlockWithBiometricToggle: (cipher: Cipher) -> Unit = {
         viewModel.trySendAction(AccountSecurityAction.UnlockWithBiometricToggleEnabled(it))
+    }
+    val unlockWithDeviceCredentialToggle: (cipher: Cipher) -> Unit = {
+        viewModel.trySendAction(AccountSecurityAction.UnlockWithDeviceCredentialToggleEnabled(it))
     }
     EventsEffect(viewModel = viewModel) { event ->
         when (event) {
@@ -130,6 +134,20 @@ fun AccountSecurityScreen(
                     onCancel = { showBiometricsPrompt = false },
                     onLockOut = { showBiometricsPrompt = false },
                     onError = { showBiometricsPrompt = false },
+                    cipher = event.cipher,
+                )
+            }
+
+            is AccountSecurityEvent.ShowDeviceCredentialPrompt -> {
+                showDeviceCredentialPrompt = true
+                biometricsManager.promptDeviceCredential(
+                    onSuccess = {
+                        unlockWithDeviceCredentialToggle(it)
+                        showDeviceCredentialPrompt = false
+                    },
+                    onCancel = { showDeviceCredentialPrompt = false },
+                    onLockOut = { showDeviceCredentialPrompt = false },
+                    onError = { showDeviceCredentialPrompt = false },
                     cipher = event.cipher,
                 )
             }
@@ -219,7 +237,10 @@ fun AccountSecurityScreen(
             }
 
             val biometricSupportStatus = biometricsManager.biometricSupportStatus
+            val isDeviceCredentialSupported = biometricsManager.isDeviceCredentialSupported
             if (biometricSupportStatus != BiometricSupportStatus.NOT_SUPPORTED ||
+                isDeviceCredentialSupported ||
+                state.isUnlockWithDeviceCredentialEnabled ||
                 !state.removeUnlockWithPinPolicyEnabled ||
                 state.isUnlockWithPinEnabled
             ) {
@@ -250,6 +271,37 @@ fun AccountSecurityScreen(
                     .fillMaxWidth()
                     .standardHorizontalMargin(),
             )
+            if (isDeviceCredentialSupported || state.isUnlockWithDeviceCredentialEnabled) {
+                if (biometricSupportStatus != BiometricSupportStatus.NOT_SUPPORTED) {
+                    Spacer(modifier = Modifier.height(height = 8.dp))
+                }
+                BitwardenSwitch(
+                    label = stringResource(id = BitwardenString.unlock_with_device_pin),
+                    supportingText = stringResource(
+                        id = BitwardenString.unlock_with_device_pin_description,
+                    ),
+                    isChecked = state.isUnlockWithDeviceCredentialEnabled ||
+                        showDeviceCredentialPrompt,
+                    onCheckedChange = { toggled ->
+                        if (toggled) {
+                            viewModel.trySendAction(
+                                AccountSecurityAction.EnableDeviceCredentialClick,
+                            )
+                        } else {
+                            viewModel.trySendAction(
+                                AccountSecurityAction.UnlockWithDeviceCredentialToggleDisabled,
+                            )
+                        }
+                    },
+                    enabled = isDeviceCredentialSupported ||
+                        state.isUnlockWithDeviceCredentialEnabled,
+                    cardStyle = CardStyle.Full,
+                    modifier = Modifier
+                        .testTag("UnlockWithDeviceCredentialSwitch")
+                        .fillMaxWidth()
+                        .standardHorizontalMargin(),
+                )
+            }
             if (!state.removeUnlockWithPinPolicyEnabled || state.isUnlockWithPinEnabled) {
                 Spacer(modifier = Modifier.height(height = 8.dp))
                 BitwardenUnlockWithPinSwitch(

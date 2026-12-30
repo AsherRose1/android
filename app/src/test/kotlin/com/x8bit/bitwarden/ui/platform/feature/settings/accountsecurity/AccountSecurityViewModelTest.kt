@@ -66,15 +66,20 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
     }
     private val vaultRepository: VaultRepository = mockk(relaxed = true)
     private val mutableBiometricsUnlockEnabledFlow = bufferedMutableSharedFlow<Boolean>()
+    private val mutableDeviceCredentialUnlockEnabledFlow = bufferedMutableSharedFlow<Boolean>()
     private val mutablePinUnlockEnabledFlow = bufferedMutableSharedFlow<Boolean>()
     private val settingsRepository: SettingsRepository = mockk {
         every { isAuthenticatorSyncEnabled } returns false
         every { isUnlockWithBiometricsEnabled } returns false
+        every { isUnlockWithDeviceCredentialEnabled } returns false
         every { isUnlockWithPinEnabled } returns false
         every { vaultTimeout } returns VaultTimeout.ThirtyMinutes
         every { vaultTimeoutAction } returns VaultTimeoutAction.LOCK
         coEvery { getUserFingerprint() } returns UserFingerprintResult.Success(FINGERPRINT)
         every { isUnlockWithBiometricsEnabledFlow } returns mutableBiometricsUnlockEnabledFlow
+        every {
+            isUnlockWithDeviceCredentialEnabledFlow
+        } returns mutableDeviceCredentialUnlockEnabledFlow
         every { isUnlockWithPinEnabledFlow } returns mutablePinUnlockEnabledFlow
     }
 
@@ -518,6 +523,99 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
             ),
             viewModel.stateFlow.value,
         )
+    }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `on EnableDeviceCredentialClick should emit ShowDeviceCredentialPrompt when cipher created`() =
+        runTest {
+            every {
+                authRepository.createDeviceCredentialCipherOrNull(DEFAULT_USER_STATE.activeUserId)
+            } returns CIPHER
+            val viewModel = createViewModel()
+            viewModel.eventFlow.test {
+                viewModel.trySendAction(AccountSecurityAction.EnableDeviceCredentialClick)
+                assertEquals(
+                    AccountSecurityEvent.ShowDeviceCredentialPrompt(cipher = CIPHER),
+                    awaitItem(),
+                )
+            }
+        }
+
+    @Test
+    fun `on EnableDeviceCredentialClick with null cipher should show error dialog`() = runTest {
+        every {
+            authRepository.createDeviceCredentialCipherOrNull(DEFAULT_USER_STATE.activeUserId)
+        } returns null
+        val viewModel = createViewModel()
+        viewModel.trySendAction(AccountSecurityAction.EnableDeviceCredentialClick)
+        assertEquals(
+            DEFAULT_STATE.copy(
+                dialog = AccountSecurityDialog.Error(
+                    title = BitwardenString.an_error_has_occurred.asText(),
+                    message = BitwardenString.generic_error_message.asText(),
+                ),
+            ),
+            viewModel.stateFlow.value,
+        )
+    }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `on UnlockWithDeviceCredentialToggleEnabled success should enable device credential`() =
+        runTest {
+            coEvery {
+                settingsRepository.setupDeviceCredentialKey(cipher = CIPHER)
+            } returns BiometricsKeyResult.Success
+            val viewModel = createViewModel()
+            viewModel.trySendAction(
+                AccountSecurityAction.UnlockWithDeviceCredentialToggleEnabled(cipher = CIPHER),
+            )
+            assertEquals(
+                DEFAULT_STATE.copy(
+                    isUnlockWithBiometricsEnabled = false,
+                    isUnlockWithDeviceCredentialEnabled = true,
+                ),
+                viewModel.stateFlow.value,
+            )
+            coVerify(exactly = 1) {
+                settingsRepository.setupDeviceCredentialKey(cipher = CIPHER)
+            }
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `on UnlockWithDeviceCredentialToggleEnabled error should leave toggle disabled`() =
+        runTest {
+            coEvery {
+                settingsRepository.setupDeviceCredentialKey(cipher = CIPHER)
+            } returns BiometricsKeyResult.Error(error = IllegalStateException("fail"))
+            val viewModel = createViewModel()
+            viewModel.trySendAction(
+                AccountSecurityAction.UnlockWithDeviceCredentialToggleEnabled(cipher = CIPHER),
+            )
+            assertEquals(
+                DEFAULT_STATE.copy(
+                    isUnlockWithDeviceCredentialEnabled = false,
+                ),
+                viewModel.stateFlow.value,
+            )
+        }
+
+    @Test
+    fun `on UnlockWithDeviceCredentialToggleDisabled should call clearBiometrics`() = runTest {
+        val initialState = DEFAULT_STATE.copy(isUnlockWithDeviceCredentialEnabled = true)
+        every { settingsRepository.isUnlockWithDeviceCredentialEnabled } returns true
+        every { authRepository.clearBiometrics(userId = DEFAULT_USER_ID) } just runs
+        val viewModel = createViewModel(initialState)
+        viewModel.trySendAction(AccountSecurityAction.UnlockWithDeviceCredentialToggleDisabled)
+        assertEquals(
+            initialState.copy(isUnlockWithDeviceCredentialEnabled = false),
+            viewModel.stateFlow.value,
+        )
+        verify(exactly = 1) {
+            authRepository.clearBiometrics(userId = DEFAULT_USER_ID)
+        }
     }
 
     @Suppress("MaxLineLength")

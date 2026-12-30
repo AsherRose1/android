@@ -326,6 +326,23 @@ interface SettingsDiskSource : FlightRecorderDiskSource {
     fun getShouldOfferBiometricsRestoreFlow(userId: String): Flow<Boolean?>
 
     /**
+     * Retrieves whether system device credential (PIN, pattern, or password) unlock is enabled
+     * for the given [userId]. Defaults to `null` (off).
+     */
+    fun getUnlockWithDeviceCredentialEnabled(userId: String): Boolean?
+
+    /**
+     * Stores whether system device credential (PIN, pattern, or password) unlock is enabled
+     * for the given [userId].
+     */
+    fun storeUnlockWithDeviceCredentialEnabled(userId: String, isEnabled: Boolean?)
+
+    /**
+     * Emits updates that track [getUnlockWithDeviceCredentialEnabled] for the given [userId].
+     */
+    fun getUnlockWithDeviceCredentialEnabledFlow(userId: String): Flow<Boolean?>
+
+    /**
      * Retrieves the biometric integrity validity for the given [userId] and
      * [systemBioIntegrityState].
      */

@@ -162,6 +162,11 @@
     <string name="syncing_complete">Syncing complete</string>
     <string name="two_step_login">Two-step login</string>
     <string name="unlock_with_biometrics">Unlock with Biometrics</string>
+    <string name="unlock_with_device_pin">Unlock with system PIN</string>
+    <string name="unlock_with_device_pin_description">Use your device screen lock (PIN, pattern, or password) to unlock your vault.</string>
+    <string name="unlock_with_device_pin_direction">Verify your device screen lock to unlock your vault</string>
+    <string name="use_device_pin_to_unlock">Use system PIN to unlock</string>
+    <string name="device_pin_unlock_lockout_fallback">Too many unsuccessful attempts. Enter your master password to unlock your vault.</string>
     <string name="unlock_with_pin">Unlock with PIN code</string>
     <string name="verification_code">Verification code</string>
     <string name="view_login">View login</string>

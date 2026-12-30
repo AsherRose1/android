@@ -33,6 +33,7 @@ class UpdateBiometricsViewModelTest : BaseViewModelTest() {
         every { activeUserId } returns DEFAULT_USER_ID
         every { clearBiometrics(userId = DEFAULT_USER_ID) } just runs
         every { createCipherOrNull(userId = DEFAULT_USER_ID) } returns CIPHER
+        every { isUnlockWithDeviceCredentialEnabled(userId = DEFAULT_USER_ID) } returns false
     }
     private val settingsRepository: SettingsRepository = mockk {
         every { vaultTimeoutAction = any() } just runs

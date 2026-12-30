@@ -69,6 +69,20 @@ fun UpdateBiometricsScreen(
                     cipher = event.cipher,
                 )
             }
+
+            is UpdateBiometricsEvent.ShowDeviceCredentialPrompt -> {
+                biometricsManager.promptDeviceCredential(
+                    onSuccess = {
+                        viewModel.trySendAction(
+                            UpdateBiometricsAction.BiometricCipherReceived(cipher = it),
+                        )
+                    },
+                    onCancel = { },
+                    onLockOut = { },
+                    onError = { },
+                    cipher = event.cipher,
+                )
+            }
         }
     }
     BackHandler { viewModel.trySendAction(UpdateBiometricsAction.TurnOffBiometricsClick) }

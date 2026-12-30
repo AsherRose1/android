@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.security.GeneralSecurityException
 import java.time.Instant
+import java.util.UUID
 import javax.crypto.Cipher
 
 private val DEFAULT_IS_SCREEN_CAPTURE_ALLOWED = BuildConfig.DEBUG
@@ -274,15 +275,41 @@ class SettingsRepositoryImpl(
 
     override val isUnlockWithBiometricsEnabled: Boolean
         get() = activeUserId
-            ?.let { authDiskSource.getUserBiometricUnlockKey(userId = it) != null }
+            ?.let { userId ->
+                authDiskSource.getUserBiometricUnlockKey(userId = userId) != null &&
+                    settingsDiskSource.getUnlockWithDeviceCredentialEnabled(userId = userId) != true
+            }
             ?: false
 
     override val isUnlockWithBiometricsEnabledFlow: Flow<Boolean>
         get() = activeUserId
             ?.let { userId ->
-                authDiskSource
-                    .getUserBiometricUnlockKeyFlow(userId)
-                    .map { it != null }
+                combine(
+                    authDiskSource.getUserBiometricUnlockKeyFlow(userId),
+                    settingsDiskSource.getUnlockWithDeviceCredentialEnabledFlow(userId = userId),
+                ) { biometricKey, isDeviceCredentialEnabled ->
+                    biometricKey != null && isDeviceCredentialEnabled != true
+                }
+            }
+            ?: flowOf(false)
+
+    override val isUnlockWithDeviceCredentialEnabled: Boolean
+        get() = activeUserId
+            ?.let { userId ->
+                authDiskSource.getUserBiometricUnlockKey(userId = userId) != null &&
+                    settingsDiskSource.getUnlockWithDeviceCredentialEnabled(userId = userId) == true
+            }
+            ?: false
+
+    override val isUnlockWithDeviceCredentialEnabledFlow: Flow<Boolean>
+        get() = activeUserId
+            ?.let { userId ->
+                combine(
+                    authDiskSource.getUserBiometricUnlockKeyFlow(userId),
+                    settingsDiskSource.getUnlockWithDeviceCredentialEnabledFlow(userId = userId),
+                ) { biometricKey, isDeviceCredentialEnabled ->
+                    biometricKey != null && isDeviceCredentialEnabled == true
+                }
             }
             ?: flowOf(false)
 
@@ -631,24 +658,60 @@ class SettingsRepositoryImpl(
         }
     }
 
-    override suspend fun setupBiometricsKey(cipher: Cipher): BiometricsKeyResult {
+    override suspend fun setupBiometricsKey(cipher: Cipher): BiometricsKeyResult =
+        setupKeystoreUnlockKey(
+            cipher = cipher,
+            isDeviceCredential = false,
+        )
+
+    override suspend fun setupDeviceCredentialKey(cipher: Cipher): BiometricsKeyResult =
+        setupKeystoreUnlockKey(
+            cipher = cipher,
+            isDeviceCredential = true,
+        )
+
+    private suspend fun setupKeystoreUnlockKey(
+        cipher: Cipher,
+        isDeviceCredential: Boolean,
+    ): BiometricsKeyResult {
         val userId = activeUserId
             ?: return BiometricsKeyResult.Error(error = NoActiveUserException())
         return vaultSdkSource
             .getUserEncryptionKey(userId = userId)
             .onSuccess { biometricsKey ->
+                val encryptedKey = try {
+                    cipher
+                        .doFinal(biometricsKey.encodeToByteArray())
+                        .toString(Charsets.ISO_8859_1)
+                } catch (e: GeneralSecurityException) {
+                    Timber.w(e, "setupKeystoreUnlockKey failed to encrypt unlock key")
+                    return BiometricsKeyResult.Error(error = e)
+                }
                 authDiskSource.storeUserBiometricUnlockKey(
                     userId = userId,
-                    biometricsKey = try {
-                        cipher
-                            .doFinal(biometricsKey.encodeToByteArray())
-                            .toString(Charsets.ISO_8859_1)
-                    } catch (e: GeneralSecurityException) {
-                        Timber.w(e, "setupBiometricsKey failed encrypt the biometric key")
-                        return BiometricsKeyResult.Error(error = e)
-                    },
+                    biometricsKey = encryptedKey,
                 )
                 authDiskSource.storeUserBiometricInitVector(userId = userId, iv = cipher.iv)
+                if (isDeviceCredential) {
+                    val systemBioIntegrityState = settingsDiskSource
+                        .systemBiometricIntegritySource
+                        ?: UUID.randomUUID().toString()
+                    settingsDiskSource.systemBiometricIntegritySource = systemBioIntegrityState
+                    settingsDiskSource.storeAccountBiometricIntegrityValidity(
+                        userId = userId,
+                        systemBioIntegrityState = systemBioIntegrityState,
+                        value = true,
+                    )
+                    settingsDiskSource.storeUnlockWithDeviceCredentialEnabled(
+                        userId = userId,
+                        isEnabled = true,
+                    )
+                } else {
+                    settingsDiskSource.storeUnlockWithDeviceCredentialEnabled(
+                        userId = userId,
+                        isEnabled = false,
+                    )
+                }
             }
             .fold(
                 onSuccess = { BiometricsKeyResult.Success },

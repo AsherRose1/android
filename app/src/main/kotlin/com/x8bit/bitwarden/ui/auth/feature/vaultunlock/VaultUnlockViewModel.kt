@@ -104,6 +104,8 @@ class VaultUnlockViewModel @AssistedInject constructor(
             environmentUrl = activeAccount.environment.label,
             input = "",
             isBiometricEnabled = activeAccount.isBiometricsEnabled,
+            isDeviceCredentialEnabled = activeAccount.isBiometricsEnabled &&
+                authRepository.isUnlockWithDeviceCredentialEnabled(activeAccount.userId),
             isBiometricsValid = authRepository.isBiometricIntegrityValid(activeAccount.userId),
             showAccountMenu = showAccountMenu,
             showBiometricInvalidatedMessage = false,
@@ -247,16 +249,29 @@ class VaultUnlockViewModel @AssistedInject constructor(
     }
 
     private fun handleBiometricsLockOut() {
+        if (state.isDeviceCredentialEnabled && state.hasMasterPassword) {
+            mutableStateFlow.update {
+                it.copy(
+                    dialog = VaultUnlockState.VaultUnlockDialog.Error(
+                        title = BitwardenString.an_error_has_occurred.asText(),
+                        message = BitwardenString.device_pin_unlock_lockout_fallback.asText(),
+                    ),
+                )
+            }
+            return
+        }
         authRepository.logout(reason = LogoutReason.Biometrics.Lockout)
     }
 
     private fun handleBiometricsUnlockClick() {
-        val cipher = authRepository.getOrCreateCipher(state.userId)
+        val cipher = getActiveKeystoreUnlockCipher()
         if (cipher != null) {
             sendEvent(
-                event = VaultUnlockEvent.PromptForBiometrics(
-                    cipher = cipher,
-                ),
+                event = if (state.isDeviceCredentialEnabled) {
+                    VaultUnlockEvent.PromptForDeviceCredential(cipher = cipher)
+                } else {
+                    VaultUnlockEvent.PromptForBiometrics(cipher = cipher)
+                },
             )
         } else {
             mutableStateFlow.update {
@@ -483,6 +498,8 @@ class VaultUnlockViewModel @AssistedInject constructor(
                 accountSummaries = accountSummaries,
                 email = activeAccountSummary.email,
                 isBiometricEnabled = userState.activeAccount.isBiometricsEnabled,
+                isDeviceCredentialEnabled = userState.activeAccount.isBiometricsEnabled &&
+                    authRepository.isUnlockWithDeviceCredentialEnabled(userState.activeUserId),
                 vaultUnlockType = userState.activeAccount.vaultUnlockType,
                 input = "",
                 hasMasterPassword = userState.activeAccount.hasMasterPassword,
@@ -499,10 +516,22 @@ class VaultUnlockViewModel @AssistedInject constructor(
     }
 
     private fun promptForBiometricsIfAvailable() {
-        val cipher = authRepository.getOrCreateCipher(state.userId)
+        val cipher = getActiveKeystoreUnlockCipher()
         if (state.showBiometricLogin && cipher != null && !state.isFromLockFlow) {
-            sendEvent(VaultUnlockEvent.PromptForBiometrics(cipher = cipher))
+            sendEvent(
+                if (state.isDeviceCredentialEnabled) {
+                    VaultUnlockEvent.PromptForDeviceCredential(cipher = cipher)
+                } else {
+                    VaultUnlockEvent.PromptForBiometrics(cipher = cipher)
+                },
+            )
         }
+    }
+
+    private fun getActiveKeystoreUnlockCipher(): Cipher? = if (state.isDeviceCredentialEnabled) {
+        authRepository.getDeviceCredentialCipherOrNull(state.userId)
+    } else {
+        authRepository.getOrCreateCipher(state.userId)
     }
 }
 
@@ -522,6 +551,7 @@ data class VaultUnlockState(
     @IgnoredOnParcel val input: String = "",
     val isBiometricsValid: Boolean,
     val isBiometricEnabled: Boolean,
+    val isDeviceCredentialEnabled: Boolean = false,
     val showAccountMenu: Boolean,
     val showBiometricInvalidatedMessage: Boolean,
     val vaultUnlockType: VaultUnlockType,
@@ -529,7 +559,7 @@ data class VaultUnlockState(
     val getCredentialsRequest: GetCredentialsRequest? = null,
     val fido2CredentialAssertionRequest: Fido2CredentialAssertionRequest? = null,
     val createCredentialRequest: CreateCredentialRequest? = null,
-    private val hasMasterPassword: Boolean,
+    val hasMasterPassword: Boolean,
     val isFromLockFlow: Boolean,
     val keystoreAuthorizationFailureCount: Int = 0,
 ) : Parcelable {
@@ -609,6 +639,13 @@ sealed class VaultUnlockEvent {
      * Prompts the user for biometrics unlock.
      */
     data class PromptForBiometrics(val cipher: Cipher) : VaultUnlockEvent(), DeferredBackgroundEvent
+
+    /**
+     * Prompts the user for system device-credential (PIN/pattern/password) unlock.
+     */
+    data class PromptForDeviceCredential(
+        val cipher: Cipher,
+    ) : VaultUnlockEvent(), DeferredBackgroundEvent
 
     /**
      * Completes the get credentials request with an error response.
