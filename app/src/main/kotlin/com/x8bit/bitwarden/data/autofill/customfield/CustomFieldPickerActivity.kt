@@ -7,11 +7,13 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,8 +92,10 @@ class CustomFieldPickerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Prevent recents thumbnails or screenshots from capturing picker contents.
+        // Prevent recents thumbnails, screenshots, and obscured-touch tapjacking.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.decorView.filterTouchesWhenObscured = true
+        awaitingUnlock = savedInstanceState?.getBoolean(KEY_AWAITING_UNLOCK, false) ?: false
 
         pendingToken = intent?.getStringExtra(CustomFieldPendingIntentContract.EXTRA_PENDING_TOKEN)
         val assistStructure = extractAssistStructure(intent)
@@ -99,10 +103,26 @@ class CustomFieldPickerActivity : ComponentActivity() {
         isBrowserPackageFallback = liveUri?.let(liveStructureUriExtractor::isBrowserPackageFallbackUri) ?: false
 
         if (pendingToken.isNullOrBlank() || liveUri.isNullOrBlank()) {
-            finishCanceled()
+            finishRejected()
             return
         }
-        resolveAndPresent()
+        // B9: avoid relaunching MainActivity unlock flow on flip/rotate while waiting for result.
+        if (!awaitingUnlock) {
+            resolveAndPresent()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_AWAITING_UNLOCK, awaitingUnlock)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // S9: tear down visible item names if the user backgrounds/locks the device.
+        if (!awaitingUnlock && !isChangingConfigurations && !isFinishing) {
+            finishCanceled()
+        }
     }
 
     private fun resolveAndPresent() {
@@ -136,7 +156,7 @@ class CustomFieldPickerActivity : ComponentActivity() {
                     )
                 }
 
-                CustomFieldFillOutcome.Rejected -> finishCanceled()
+                CustomFieldFillOutcome.Rejected -> finishRejected()
             }
         }
     }
@@ -152,7 +172,7 @@ class CustomFieldPickerActivity : ComponentActivity() {
                 )
             ) {
                 is CustomFieldFillOutcome.FillReady -> finishWithDataset(outcome)
-                else -> finishCanceled()
+                else -> finishRejected()
             }
         }
     }
@@ -163,14 +183,17 @@ class CustomFieldPickerActivity : ComponentActivity() {
         loginGroups: List<VaultFillItemGroup>,
         identityGroups: List<VaultFillItemGroup>,
     ) {
+        // S9: strip plaintext field values before handing data to Compose state.
+        val uiLoginGroups = loginGroups.map { it.toPickerGroup() }
+        val uiIdentityGroups = identityGroups.map { it.toPickerGroup() }
         setContent {
             val colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
             MaterialTheme(colorScheme = colorScheme) {
                 CustomFieldPickerSheet(
                     hostLabel = hostLabel,
                     isBrowserFallback = isBrowserFallback,
-                    loginGroups = loginGroups,
-                    identityGroups = identityGroups,
+                    loginGroups = uiLoginGroups,
+                    identityGroups = uiIdentityGroups,
                     onSelectField = ::onFieldSelected,
                     onDismiss = ::finishCanceled,
                 )
@@ -185,6 +208,15 @@ class CustomFieldPickerActivity : ComponentActivity() {
             Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset),
         )
         finish()
+    }
+
+    private fun finishRejected() {
+        Toast.makeText(
+            applicationContext,
+            getString(BitwardenString.fork_autofill_request_rejected),
+            Toast.LENGTH_SHORT,
+        ).show()
+        finishCanceled()
     }
 
     private fun finishCanceled() {
@@ -211,15 +243,47 @@ class CustomFieldPickerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CUSTOM_FIELD_UNLOCK_RETURN =
             "com.x8bit.bitwarden.autofill.customfield.EXTRA_CUSTOM_FIELD_UNLOCK_RETURN"
+        private const val KEY_AWAITING_UNLOCK = "awaiting_unlock"
     }
 }
+
+/**
+ * Presentation-only picker models carrying NO plaintext field values into Compose state (S9).
+ */
+private data class PickerFieldItem(
+    val key: FillFieldKey,
+    val label: String,
+    val typeLabel: String,
+    val sensitivity: FillFieldSensitivity,
+)
+
+private data class PickerItemGroup(
+    val cipherId: String,
+    val itemName: String,
+    val itemSubtitle: String,
+    val fields: List<PickerFieldItem>,
+)
+
+private fun VaultFillItemGroup.toPickerGroup(): PickerItemGroup = PickerItemGroup(
+    cipherId = cipherId,
+    itemName = itemName,
+    itemSubtitle = itemSubtitle,
+    fields = fields.map { field ->
+        PickerFieldItem(
+            key = field.key,
+            label = field.label,
+            typeLabel = field.typeLabel,
+            sensitivity = field.sensitivity,
+        )
+    },
+)
 
 @Composable
 private fun CustomFieldPickerSheet(
     hostLabel: String,
     isBrowserFallback: Boolean,
-    loginGroups: List<VaultFillItemGroup>,
-    identityGroups: List<VaultFillItemGroup>,
+    loginGroups: List<PickerItemGroup>,
+    identityGroups: List<PickerItemGroup>,
     onSelectField: (FillFieldKey) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -253,12 +317,17 @@ private fun CustomFieldPickerSheet(
             .clickable(onClick = onDismiss),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val sheetInteractionSource = remember { MutableInteractionSource() }
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp)
                 .heightIn(max = 420.dp)
-                .clickable(enabled = false, onClick = {}),
+                .clickable(
+                    interactionSource = sheetInteractionSource,
+                    indication = null,
+                    onClick = {},
+                ),
             shape = RoundedCornerShape(16.dp),
             tonalElevation = 6.dp,
             color = MaterialTheme.colorScheme.surface,
@@ -410,7 +479,7 @@ private fun SectionHeader(text: String) {
 
 @Composable
 private fun ItemGroupHeader(
-    group: VaultFillItemGroup,
+    group: PickerItemGroup,
     expanded: Boolean,
     onToggle: () -> Unit,
 ) {
@@ -452,7 +521,7 @@ private fun ItemGroupHeader(
 
 @Composable
 private fun FieldEntryRow(
-    field: ResolvedFillField,
+    field: PickerFieldItem,
     onClick: () -> Unit,
 ) {
     // Names-only presentation invariant: NEVER display field.value in UI rows.
@@ -485,9 +554,9 @@ private fun FieldEntryRow(
 }
 
 private fun filterGroups(
-    groups: List<VaultFillItemGroup>,
+    groups: List<PickerItemGroup>,
     normalizedQuery: String,
-): List<VaultFillItemGroup> {
+): List<PickerItemGroup> {
     if (normalizedQuery.isEmpty()) return groups
     return groups.mapNotNull { group ->
         val itemMatches = group.itemName.lowercase().contains(normalizedQuery)

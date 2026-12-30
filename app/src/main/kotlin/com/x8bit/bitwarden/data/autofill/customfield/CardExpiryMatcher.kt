@@ -43,11 +43,16 @@ class CardExpiryMatcher @Inject constructor() {
         }
 
         // Tier 2: Android autofill hints (also what Chrome synthesizes from autocomplete).
+        // Compare case-insensitively because Android's constants are camelCase (B12).
         for (rawHint in node.autofillHints) {
-            when (rawHint.trim().lowercase()) {
-                View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE -> return combinedFormat(node)
-                View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH -> return CardExpiryFormat.MONTH_MM
-                View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR -> return yearFormat(node)
+            val hint = rawHint.trim()
+            when {
+                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE, ignoreCase = true) ->
+                    return combinedFormat(node)
+                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH, ignoreCase = true) ->
+                    return CardExpiryFormat.MONTH_MM
+                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR, ignoreCase = true) ->
+                    return yearFormat(node)
             }
         }
 
@@ -124,17 +129,19 @@ class CardExpiryMatcher @Inject constructor() {
         val NON_EXPIRY_BLOCKLIST = listOf(
             Regex("\\bcc\\s+(number|name|csc|cvc|cvv)\\b"),
             Regex("\\bcard\\s+(number|holder|name)\\b"),
-            Regex("\\b(security\\s+code|cvv|cvc|csc)\\b"),
+            Regex("\\b(security\\s+code|cvv2?|cvc2?|csc2?)\\b"),
             Regex("\\bpassword\\b"),
+            Regex("\\b(passport|licen[cs]e|driver|ssn|token|session|years|coupon|promo|offer|warranty|domain|cert|certificate|trial|subscription)\\b"),
         )
         val EXPIRY_MONTH_REGEX =
             Regex("\\b(cc|card)?\\s*(exp|expiry|expiration)\\s*(month|mm)\\b|\\bexp\\s*month\\b")
         val EXPIRY_YEAR_REGEX =
             Regex("\\b(cc|card)?\\s*(exp|expiry|expiration)\\s*(year|yy|yyyy)\\b|\\bexp\\s*year\\b")
-        // cc exp / cc_exp / card expiry / expiration date / bare "expiry" / "exp date".
+        // Require "date" unless prefixed by cc/card (B6), preventing bare "expiry"/"expiration"
+        // or "passport expiry" / "years exp" from matching as card expiry.
         val EXPIRY_COMBINED_REGEX = Regex(
-            "\\bcc\\s*exp\\b|\\bcard\\s+(exp|expiry|expiration)\\b|" +
-                "\\b(exp|expiry|expiration)\\s+date\\b|\\bexpiry\\b|\\bexpiration\\b",
+            "\\bcc\\s*exp(\\s+date)?\\b|\\bcard\\s+(exp|expiry|expiration)(\\s+date)?\\b|" +
+                "\\b(exp|expiry|expiration)\\s+date\\b",
         )
     }
 }

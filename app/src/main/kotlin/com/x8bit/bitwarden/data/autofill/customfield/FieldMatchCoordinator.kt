@@ -66,18 +66,47 @@ class FieldMatchCoordinator @Inject constructor(
         for (match in customMatches) {
             if (offers.size >= maxAutoOffers) break
             val field = match.field
+            val subtitle = if (field.sensitivity == FillFieldSensitivity.LINKED_PASSWORD) {
+                "${field.itemName} · password"
+            } else {
+                field.itemName
+            }
             offers.add(
                 AutoOfferFieldDescriptor(
                     key = field.key,
                     title = field.label,
-                    subtitle = field.itemName,
+                    subtitle = subtitle,
                     sensitivity = field.sensitivity,
                     requiresUriMatch = true,
                 ),
             )
         }
 
-        // 2. Identity fields by field semantics (only if room remains and node matches an
+        // 2. Identity custom Text fields (B7: exact/normalized name match, e.g. "father's name").
+        if (offers.size < maxAutoOffers && orderedIdentityFields.isNotEmpty()) {
+            val identityCustomFields = orderedIdentityFields.filter {
+                it.key is FillFieldKey.IdentityCustomField
+            }
+            val identityCustomMatches = customFieldMatcher.match(
+                node = focusedNode,
+                candidates = identityCustomFields,
+            )
+            for (match in identityCustomMatches) {
+                if (offers.size >= maxAutoOffers) break
+                val field = match.field
+                offers.add(
+                    AutoOfferFieldDescriptor(
+                        key = field.key,
+                        title = field.label,
+                        subtitle = field.itemName,
+                        sensitivity = field.sensitivity,
+                        requiresUriMatch = false,
+                    ),
+                )
+            }
+        }
+
+        // 3. Built-in Identity fields by field semantics (only if room remains and node matches an
         //    explicit, non-sensitive IdentityFieldKind).
         if (offers.size < maxAutoOffers && orderedIdentityFields.isNotEmpty()) {
             val matchedKind = identityFieldMatcher.match(focusedNode)

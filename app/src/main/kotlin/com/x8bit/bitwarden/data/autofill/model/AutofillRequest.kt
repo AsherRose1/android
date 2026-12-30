@@ -18,6 +18,8 @@ sealed class AutofillRequest {
         val packageName: String?,
         val partition: AutofillPartition,
         val uri: String?,
+        val fallbackPartition: AutofillPartition? = null,
+        val fallbackUri: String? = null,
     ) : AutofillRequest()
 
     /**

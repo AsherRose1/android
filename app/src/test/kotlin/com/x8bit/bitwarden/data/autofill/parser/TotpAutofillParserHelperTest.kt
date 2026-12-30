@@ -129,4 +129,66 @@ class TotpAutofillParserHelperTest {
         )
         assertNull(partition)
     }
+
+    @Test
+    fun `nested focused password input beats focused WebView ancestor so sibling OTP cannot hijack (B4)`() {
+        val passwordId: AutofillId = mockk()
+        val otpId: AutofillId = mockk()
+        val passwordNode = node(
+            autofillId = passwordId,
+            className = "android.widget.EditText",
+            focused = true,
+            autofillType = View.AUTOFILL_TYPE_TEXT,
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            idEntry = "password",
+            html = htmlInfo("input", mapOf("type" to "password", "name" to "password")),
+        )
+        val otpSibling = node(
+            autofillId = otpId,
+            className = "android.widget.EditText",
+            focused = false,
+            autofillType = View.AUTOFILL_TYPE_TEXT,
+            inputType = InputType.TYPE_CLASS_NUMBER,
+            idEntry = "totp",
+            html = htmlInfo("input", mapOf("name" to "totp", "autocomplete" to "one-time-code")),
+        )
+        val webView = node(
+            autofillId = mockk(),
+            className = "android.webkit.WebView",
+            focused = true,
+            html = htmlInfo("form", emptyMap()),
+            children = listOf(passwordNode, otpSibling),
+            webDomain = "example.com",
+        )
+        assertNull(
+            TotpAutofillParserHelper().parseFocusedTotpPartition(
+                structure = structure(webView),
+                claimedAutofillIds = setOf(passwordId),
+                hardClaimedAutofillIds = setOf(passwordId),
+                toAutofillViewData = viewData,
+            ),
+        )
+    }
+
+    @Test
+    fun `hard-claimed node such as Card CSC is never overridden by TOTP (S3)`() {
+        val cscId: AutofillId = mockk()
+        val cscNode = node(
+            autofillId = cscId,
+            className = "android.widget.EditText",
+            focused = true,
+            autofillType = View.AUTOFILL_TYPE_TEXT,
+            inputType = InputType.TYPE_CLASS_NUMBER,
+            idEntry = "totpPin",
+            html = htmlInfo("input", mapOf("name" to "totpPin", "autocomplete" to "one-time-code")),
+        )
+        assertNull(
+            TotpAutofillParserHelper().parseFocusedTotpPartition(
+                structure = structure(cscNode),
+                claimedAutofillIds = setOf(cscId),
+                hardClaimedAutofillIds = setOf(cscId),
+                toAutofillViewData = viewData,
+            ),
+        )
+    }
 }

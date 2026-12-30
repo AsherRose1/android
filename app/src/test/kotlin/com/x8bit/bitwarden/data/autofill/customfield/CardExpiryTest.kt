@@ -120,13 +120,13 @@ class CardExpiryTest {
     }
 
     @Test
-    fun `renderExpiry formats and rejects garbage`() {
+    fun `renderExpiry formats MMYY and MMYYYY without slash and rejects garbage`() {
         assertEquals(
-            "03/27",
+            "0327",
             CardExpiryFieldResolver.renderExpiry("3", "2027", CardExpiryFormat.COMBINED_MM_YY),
         )
         assertEquals(
-            "03/2027",
+            "032027",
             CardExpiryFieldResolver.renderExpiry("03", "27", CardExpiryFormat.COMBINED_MM_YYYY),
         )
         assertEquals(
@@ -166,7 +166,7 @@ class CardExpiryTest {
             cardCipher(CipherRepromptType.NONE),
             CardExpiryFormat.COMBINED_MM_YY,
         )
-        assertEquals("03/27", field?.value)
+        assertEquals("0327", field?.value)
         assertEquals("Card expiry", field?.label)
         assertNull(
             resolver.resolveCardExpiry(
@@ -174,5 +174,54 @@ class CardExpiryTest {
                 CardExpiryFormat.COMBINED_MM_YY,
             ),
         )
+    }
+
+    @Test
+    fun `rejects bare expiry and non-card document expiry fields (B6)`() {
+        listOf(
+            "passport_expiry",
+            "license_expiration",
+            "years_exp",
+            "token-expiry",
+            "expiry",
+            "expiration",
+            "passport_expiration_date",
+        ).forEach { name ->
+            assertNull(matcher.match(node(htmlAttributes = mapOf("name" to name))))
+        }
+    }
+
+    @Test
+    fun `matches camelCase Android credit card expiry hints (B12)`() {
+        assertEquals(
+            CardExpiryFormat.COMBINED_MM_YY,
+            matcher.match(node(autofillHints = listOf(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE))),
+        )
+        assertEquals(
+            CardExpiryFormat.MONTH_MM,
+            matcher.match(node(autofillHints = listOf(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH))),
+        )
+        assertEquals(
+            CardExpiryFormat.YEAR_YYYY,
+            matcher.match(node(autofillHints = listOf(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR))),
+        )
+    }
+
+    @Test
+    fun `excludes archived card ciphers (S10)`() {
+        val card = mockk<CardView>(relaxed = true) {
+            every { expMonth } returns "3"
+            every { expYear } returns "2027"
+        }
+        val archived = mockk<CipherView>(relaxed = true) {
+            every { id } returns "card-archived"
+            every { name } returns "Old Visa"
+            every { type } returns CipherType.CARD
+            every { deletedDate } returns null
+            every { archivedDate } returns java.time.Instant.now()
+            every { reprompt } returns CipherRepromptType.NONE
+            every { this@mockk.card } returns card
+        }
+        assertNull(resolver.resolveCardExpiry(archived, CardExpiryFormat.COMBINED_MM_YY))
     }
 }

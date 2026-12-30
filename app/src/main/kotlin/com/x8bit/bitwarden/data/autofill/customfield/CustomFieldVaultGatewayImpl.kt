@@ -1,10 +1,12 @@
 package com.x8bit.bitwarden.data.autofill.customfield
 
+import com.bitwarden.policies.PolicyType
 import com.bitwarden.vault.CipherListView
 import com.bitwarden.vault.CipherListViewType
 import com.bitwarden.vault.CipherRepromptType
 import com.bitwarden.vault.CipherView
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProvider
+import com.x8bit.bitwarden.data.platform.manager.PolicyManager
 import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
 import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import com.x8bit.bitwarden.data.vault.manager.model.GetCipherResult
@@ -24,6 +26,7 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
     private val autofillCipherProvider: AutofillCipherProvider,
     private val vaultRepository: VaultRepository,
     private val cipherMatchingManager: CipherMatchingManager,
+    private val policyManager: PolicyManager,
     private val customFieldResolver: CustomFieldResolver,
     private val identityFieldResolver: IdentityFieldResolver,
     private val cardExpiryFieldResolver: CardExpiryFieldResolver,
@@ -110,7 +113,8 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
                 .sortIdentityCiphers(decrypted)
                 .mapNotNull { cipherView ->
                     val id = cipherView.id ?: return@mapNotNull null
-                    val fields = identityFieldResolver.resolveAllIdentityFields(cipherView)
+                    val fields = identityFieldResolver.resolveAllIdentityFields(cipherView) +
+                        customFieldResolver.resolveIdentityCustomFields(cipherView)
                     if (fields.isEmpty()) return@mapNotNull null
                     VaultFillItemGroup(
                         cipherId = id,
@@ -130,12 +134,14 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
     ): List<VaultFillItemGroup> {
         if (autofillCipherProvider.isVaultLocked()) return emptyList()
         val allListViews = currentActiveCipherListViews() ?: return emptyList()
+        val restrictingOrgIds = restrictingCardOrgIds()
         val eligibleCardIds = allListViews
             .filter { listView ->
                 listView.type is CipherListViewType.Card &&
                     listView.deletedDate == null && listView.archivedDate == null &&
                     listView.reprompt == CipherRepromptType.NONE &&
-                    listView.id != null
+                    listView.id != null &&
+                    !listView.isExcludedByOrgCardRestrictions(restrictingOrgIds)
             }
             .sortedWith(
                 compareByDescending<CipherListView> { it.favorite }
@@ -199,11 +205,36 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
                 identityFieldResolver.resolveIdentityField(cipherView, key.kind)
             }
 
-            is FillFieldKey.CardExpiry -> {
+            is FillFieldKey.IdentityCustomField -> {
                 val cipherView = fetchCipherView(key.cipherId) ?: return null
+                customFieldResolver.resolveSpecificIdentityCustomField(cipherView, key)
+            }
+
+            is FillFieldKey.CardExpiry -> {
+                val restrictingOrgIds = restrictingCardOrgIds()
+                val cipherView = fetchCipherView(key.cipherId) ?: return null
+                if (isExcludedByOrgCardRestrictions(cipherView.organizationId, restrictingOrgIds)) {
+                    return null
+                }
                 cardExpiryFieldResolver.resolveCardExpiry(cipherView, key.format)
             }
         }
+    }
+
+    private fun restrictingCardOrgIds(): List<String> = policyManager
+        .getActivePolicies(PolicyType.RESTRICTED_ITEM_TYPES)
+        .map { it.organizationId }
+
+    private fun CipherListView.isExcludedByOrgCardRestrictions(
+        restrictingOrgIds: List<String>,
+    ): Boolean = isExcludedByOrgCardRestrictions(organizationId, restrictingOrgIds)
+
+    private fun isExcludedByOrgCardRestrictions(
+        organizationId: String?,
+        restrictingOrgIds: List<String>,
+    ): Boolean {
+        if (restrictingOrgIds.isEmpty()) return false
+        return organizationId == null || organizationId in restrictingOrgIds
     }
 
     private fun currentActiveCipherListViews(): List<CipherListView>? {

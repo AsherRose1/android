@@ -277,4 +277,68 @@ class AutofillNodeScannerTest {
             scanner.findFocusedEditableInTrees(listOf(webView), setOf(emailId), allowClaimedFocused = true),
         )
     }
+
+    @Test
+    fun `scanAllEditableNodes marks children of GONE parent invisible and captures geometry alpha window and package (S1)`() {
+        val hiddenChildId: AutofillId = mockk()
+        val visibleChildId: AutofillId = mockk()
+
+        fun viewNode(
+            id: AutofillId,
+            vis: Int,
+            children: List<android.app.assist.AssistStructure.ViewNode> = emptyList(),
+            editable: Boolean = false,
+            w: Int = 200,
+            h: Int = 48,
+            a: Float = 1f,
+            pkg: String? = "com.android.chrome",
+        ): android.app.assist.AssistStructure.ViewNode = mockk {
+            io.mockk.every { autofillId } returns id
+            io.mockk.every { isFocused } returns false
+            io.mockk.every { visibility } returns vis
+            io.mockk.every { isEnabled } returns true
+            io.mockk.every { autofillType } returns if (editable) View.AUTOFILL_TYPE_TEXT else View.AUTOFILL_TYPE_NONE
+            io.mockk.every { inputType } returns if (editable) InputType.TYPE_CLASS_TEXT else InputType.TYPE_NULL
+            io.mockk.every { maxTextLength } returns -1
+            io.mockk.every { className } returns if (editable) "android.widget.EditText" else "android.widget.LinearLayout"
+            io.mockk.every { autofillHints } returns null
+            io.mockk.every { idEntry } returns null
+            io.mockk.every { idPackage } returns pkg
+            io.mockk.every { hint } returns null
+            io.mockk.every { contentDescription } returns null
+            io.mockk.every { htmlInfo } returns null
+            io.mockk.every { webDomain } returns "shop.example.com"
+            io.mockk.every { webScheme } returns "https"
+            io.mockk.every { width } returns w
+            io.mockk.every { height } returns h
+            io.mockk.every { alpha } returns a
+            io.mockk.every { childCount } returns children.size
+            children.forEachIndexed { idx, child -> io.mockk.every { getChildAt(idx) } returns child }
+        }
+
+        val goneParent = viewNode(
+            id = mockk(),
+            vis = View.GONE,
+            children = listOf(viewNode(hiddenChildId, View.VISIBLE, editable = true)),
+        )
+        val visibleChild = viewNode(visibleChildId, View.VISIBLE, editable = true, w = 220, h = 50, a = 0.9f)
+        val root = viewNode(mockk(), View.VISIBLE, children = listOf(goneParent, visibleChild))
+        val structure: android.app.assist.AssistStructure = mockk {
+            io.mockk.every { activityComponent } returns mockk {
+                io.mockk.every { packageName } returns "com.android.chrome"
+            }
+            io.mockk.every { windowNodeCount } returns 1
+            io.mockk.every { getWindowNodeAt(0) } returns mockk {
+                io.mockk.every { rootViewNode } returns root
+            }
+        }
+
+        val scanned = scanner.scanAllEditableNodes(structure)
+        assertEquals(listOf(visibleChildId), scanned.map { it.autofillId })
+        assertEquals(220, scanned.single().width)
+        assertEquals(50, scanned.single().height)
+        assertEquals(0.9f, scanned.single().alpha)
+        assertEquals(0, scanned.single().windowIndex)
+        assertEquals("com.android.chrome", scanned.single().appPackage)
+    }
 }

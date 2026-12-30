@@ -147,4 +147,22 @@ class IdentityFieldMatcherTest {
         assertNull(matcher.match(passwordField))
         assertNull(matcher.match(textarea))
     }
+
+    @Test
+    fun `rejects tel and TYPE_CLASS_PHONE fallbacks on non-phone fields (S4)`() {
+        val traps = listOf(
+            node(htmlAttributes = mapOf("type" to "tel", "name" to "cardnumber")),
+            node(htmlAttributes = mapOf("type" to "tel", "name" to "ccnum")),
+            node(htmlAttributes = mapOf("type" to "tel", "name" to "exp-date", "autocomplete" to "cc-exp")),
+            node(htmlAttributes = mapOf("type" to "tel", "name" to "securityCode")),
+            node(htmlAttributes = mapOf("type" to "tel", "name" to "code", "maxlength" to "6")),
+            node(htmlAttributes = mapOf("type" to "tel", "name" to "accountNumber")),
+            node(htmlAttributes = mapOf("type" to "tel")),
+            node(inputType = InputType.TYPE_CLASS_PHONE, idEntry = "generic_input"),
+            node(idEntry = "phone_country_code"),
+            node(htmlAttributes = mapOf("aria-label" to "Email verification code")),
+            node(htmlAttributes = mapOf("autocomplete" to "cc-number", "name" to "phone")),
+        )
+        traps.forEach { assertNull(matcher.match(it)) }
+    }
 }

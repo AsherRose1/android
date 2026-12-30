@@ -122,4 +122,73 @@ class CustomFieldResolverTest {
         )
         assertEquals("ACME-42", shifted?.value)
     }
+
+    @Test
+    fun `excludes archived login ciphers (S10)`() {
+        val archived = mockLoginCipher(
+            fields = listOf(mockField("Company ID", "ACME-42", FieldType.TEXT)),
+        )
+        every { archived.archivedDate } returns Instant.now()
+        assertTrue(resolver.resolveLoginCustomFields(archived).isEmpty())
+    }
+
+    @Test
+    fun `resolves Identity custom Text fields and excludes Hidden Boolean Linked archived deleted reprompt (B7)`() {
+        fun identityCipher(
+            reprompt: CipherRepromptType = CipherRepromptType.NONE,
+            deletedDate: Instant? = null,
+            archivedDate: Instant? = null,
+            fields: List<FieldView>,
+        ): CipherView = mockk(relaxed = true) {
+            every { id } returns "id-1"
+            every { name } returns "Personal"
+            every { type } returns CipherType.IDENTITY
+            every { this@mockk.deletedDate } returns deletedDate
+            every { this@mockk.archivedDate } returns archivedDate
+            every { this@mockk.reprompt } returns reprompt
+            every { this@mockk.fields } returns fields
+        }
+
+        val cipher = identityCipher(
+            fields = listOf(
+                mockField("Father's name", "David", FieldType.TEXT),
+                mockField("Secret", "nope", FieldType.HIDDEN),
+                mockField("Flag", "true", FieldType.BOOLEAN),
+                mockField("LinkedSSN", null, FieldType.LINKED, 15u),
+                mockField("Blank", "   ", FieldType.TEXT),
+            ),
+        )
+        val resolved = resolver.resolveIdentityCustomFields(cipher)
+        assertEquals(1, resolved.size)
+        assertEquals("Father's name", resolved.first().label)
+        assertEquals("David", resolved.first().value)
+        assertFalse(resolved.first().requiresUriMatch)
+        assertEquals(
+            FillFieldKey.IdentityCustomField("id-1", 0, "Father's name"),
+            resolved.first().key,
+        )
+        assertEquals(
+            "David",
+            resolver.resolveSpecificIdentityCustomField(
+                cipher,
+                FillFieldKey.IdentityCustomField("id-1", 0, "Father's name"),
+            )?.value,
+        )
+
+        val reprompt = identityCipher(
+            reprompt = CipherRepromptType.PASSWORD,
+            fields = listOf(mockField("Father's name", "David", FieldType.TEXT)),
+        )
+        val deleted = identityCipher(
+            deletedDate = Instant.now(),
+            fields = listOf(mockField("Father's name", "David", FieldType.TEXT)),
+        )
+        val archived = identityCipher(
+            archivedDate = Instant.now(),
+            fields = listOf(mockField("Father's name", "David", FieldType.TEXT)),
+        )
+        assertTrue(resolver.resolveIdentityCustomFields(reprompt).isEmpty())
+        assertTrue(resolver.resolveIdentityCustomFields(deleted).isEmpty())
+        assertTrue(resolver.resolveIdentityCustomFields(archived).isEmpty())
+    }
 }

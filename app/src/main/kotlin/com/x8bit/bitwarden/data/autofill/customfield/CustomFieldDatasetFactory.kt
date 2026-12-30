@@ -13,6 +13,7 @@ import android.view.autofill.AutofillId
 import android.widget.RemoteViews
 import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
+import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import com.bitwarden.ui.platform.resource.BitwardenString
 import javax.inject.Inject
@@ -114,7 +115,7 @@ class CustomFieldDatasetFactory @Inject constructor(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             inlinePresentationSpec != null
         ) {
-            buildInlinePresentationApi30(
+            buildInlinePresentationApi30OrNull(
                 context = context,
                 token = token,
                 title = title,
@@ -189,14 +190,18 @@ class CustomFieldDatasetFactory @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.R)
     @SuppressLint("RestrictedApi")
-    private fun buildInlinePresentationApi30(
+    private fun buildInlinePresentationApi30OrNull(
         context: Context,
         token: String,
         title: String,
         subtitle: String,
         iconRes: Int,
         spec: InlinePresentationSpec,
-    ): InlinePresentation {
+    ): InlinePresentation? {
+        val isInlineCompatible = UiVersions
+            .getVersions(spec.style)
+            .contains(UiVersions.INLINE_UI_VERSION_1)
+        if (!isInlineCompatible) return null
         val attribution = CustomFieldPendingIntentContract.createInlineAttributionPendingIntent(
             context = context,
             token = token,

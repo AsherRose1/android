@@ -167,6 +167,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleTotpUnlockReturnIfNeeded(intent: Intent?) {
         if (isAwaitingTotpUnlockReturn) return
+        // S8: MainActivity is exported; only internal autofill trampolines may observe unlock.
+        if (callingActivity?.packageName != packageName) return
         val shouldReturn = intent
             ?.getBooleanExtra(TotpAutofillTrampolineActivity.EXTRA_TOTP_UNLOCK_RETURN, false) == true ||
             intent

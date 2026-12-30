@@ -58,8 +58,9 @@ interface CustomFieldVaultGateway {
         const val DEFAULT_MAX_LOGIN_ITEMS = 8
         const val DEFAULT_MAX_IDENTITY_ITEMS = 5
         const val DEFAULT_MAX_CARD_ITEMS = 5
-        const val DEFAULT_CARD_DECRYPT_TIMEOUT_MS = 300L
-        const val DEFAULT_LOGIN_DECRYPT_TIMEOUT_MS = 400L
-        const val DEFAULT_IDENTITY_DECRYPT_TIMEOUT_MS = 300L
+        // B11: match upstream AutofillCipherProviderImpl GET_CIPHERS_TIMEOUT_MS (2s).
+        const val DEFAULT_CARD_DECRYPT_TIMEOUT_MS = 2_000L
+        const val DEFAULT_LOGIN_DECRYPT_TIMEOUT_MS = 2_000L
+        const val DEFAULT_IDENTITY_DECRYPT_TIMEOUT_MS = 2_000L
     }
 }

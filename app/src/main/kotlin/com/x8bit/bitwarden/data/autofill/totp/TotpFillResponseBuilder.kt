@@ -34,7 +34,7 @@ class TotpFillResponseBuilder @Inject constructor(
     ): FillResponse? {
         val uri = autofillRequest.uri
         TotpDebugLog.log(
-            "builder tier=${totpPartition.view.detectionTier} uri=$uri " +
+            "builder tier=${totpPartition.view.detectionTier} hasUri=${uri != null} " +
                 "locked=${autofillCipherProvider.isVaultLocked()}",
         )
         if (uri == null) return null

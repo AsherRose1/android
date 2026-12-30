@@ -9,16 +9,22 @@ import com.x8bit.bitwarden.data.autofill.parser.AutofillParser
 import javax.inject.Inject
 
 /**
- * Extracts and validates the live URI from an [AssistStructure] inside trampoline/picker
- * Activities where [android.service.autofill.FillRequest] flags are unavailable.
+ * Extracts and validates the URI from an [AssistStructure] inside trampoline/picker Activities
+ * where [android.service.autofill.FillRequest] flags are unavailable.
+ *
+ * NOTE (S5): When invoked from an `AutofillService` `setAuthentication()` callback, Android passes
+ * the saved [AssistStructure] snapshot from the original `onFillRequest()`, NOT a freshly
+ * captured live post-tap structure.
  *
  * Strategy:
  * 1. Delegates to upstream's [AutofillParser.parse] first to preserve exact `URL_BARS` and
  *    upstream URI rules whenever the structure produces a fillable partition.
- * 2. If upstream returns `Unfillable` (expected for hintless fields invoked via manual request
- *    once re-parsed without `FLAG_MANUAL_REQUEST`), scans the [AssistStructure] directly for
- *    inherited `webDomain`/`webScheme`, known browser URL bar text, or `androidapp://<package>`.
- * 3. Rejects any blocklisted Bitwarden self-URI.
+ * 2. If upstream returns `Unfillable`, inspects the [AssistStructure] directly for the deepest
+ *    focused node's inherited `webDomain`/`webScheme` (failing closed if no node is focused and
+ *    multiple conflicting web domains exist), known browser URL bar text strictly for known
+ *    browser packages (preventing arbitrary native app URL-bar spoofing), or
+ *    `androidapp://<package>`.
+ * 3. Rejects blocklisted system and Bitwarden self-URIs.
  */
 class LiveStructureUriExtractor @Inject constructor(
     private val autofillParser: AutofillParser,
@@ -75,72 +81,122 @@ class LiveStructureUriExtractor @Inject constructor(
     }
 
     private fun extractFallbackUriFromStructure(structure: AssistStructure): String? {
-        var foundWebUri: String? = null
+        val pkg = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
+        val allowedUrlBarIds = pkg?.lowercase()?.let { BROWSER_URL_BAR_IDS[it] }.orEmpty()
+        var deepestFocusedWebUri: String? = null
+        val distinctWebUris = LinkedHashSet<String>()
         var foundUrlBarText: String? = null
 
         for (i in 0 until structure.windowNodeCount) {
             val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
             scanNodeForUri(
                 node = root,
-                onWebUri = { uri -> if (foundWebUri == null) foundWebUri = uri },
+                inheritedDomain = null,
+                inheritedScheme = null,
+                allowedUrlBarIds = allowedUrlBarIds,
+                onNodeWebUri = { isFocused, uri ->
+                    distinctWebUris.add(uri)
+                    if (isFocused) {
+                        deepestFocusedWebUri = uri
+                    }
+                },
                 onUrlBar = { text -> if (foundUrlBarText == null) foundUrlBarText = text },
             )
-            if (foundWebUri != null) break
         }
 
-        if (foundWebUri != null) return foundWebUri
+        // Prefer the deepest focused node's inherited domain so an unrelated iframe/banner
+        // appearing earlier in the DOM cannot spoof the target URI.
+        if (deepestFocusedWebUri != null) return deepestFocusedWebUri
+
+        // With no focused web node, accept a webDomain only when all web nodes agree on one origin;
+        // multiple conflicting domains fail closed to avoid iframe spoofing.
+        if (distinctWebUris.size == 1) return distinctWebUris.first()
+        if (distinctWebUris.size > 1) return null
 
         val normalizedUrlBar = foundUrlBarText?.let(::normalizeUrlBarText)
         if (normalizedUrlBar != null) return normalizedUrlBar
 
-        val pkg = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
-            ?: return null
-        return "$ANDROID_APP_SCHEME$pkg"
+        return pkg?.let { "$ANDROID_APP_SCHEME$it" }
     }
 
     private fun scanNodeForUri(
         node: AssistStructure.ViewNode,
-        onWebUri: (String) -> Unit,
+        inheritedDomain: String?,
+        inheritedScheme: String?,
+        allowedUrlBarIds: Set<String>,
+        onNodeWebUri: (isFocused: Boolean, uri: String) -> Unit,
         onUrlBar: (String) -> Unit,
     ) {
-        val domain = node.webDomain?.takeIf { it.isNotBlank() }
+        val domain = node.webDomain?.takeIf { it.isNotBlank() } ?: inheritedDomain
+        val scheme = node.webScheme?.takeIf { it.isNotBlank() } ?: inheritedScheme
         if (domain != null) {
-            val scheme = node.webScheme?.takeIf { it.isNotBlank() } ?: "https"
-            onWebUri("$scheme://$domain")
+            val effectiveScheme = (scheme ?: "https").lowercase()
+            if (effectiveScheme == "http" || effectiveScheme == "https") {
+                onNodeWebUri(node.isFocused, "$effectiveScheme://${domain.lowercase()}")
+            }
         }
 
-        val idEntry = node.idEntry?.substringAfterLast('/')
-        if (idEntry != null && idEntry in KNOWN_URL_BAR_IDS) {
-            val text = node.text?.toString()?.trim()
-            if (!text.isNullOrBlank()) {
-                onUrlBar(text)
+        if (allowedUrlBarIds.isNotEmpty()) {
+            val idEntry = node.idEntry?.substringAfterLast('/')
+            if (idEntry != null && idEntry in allowedUrlBarIds) {
+                val text = node.text?.toString()?.trim()
+                if (!text.isNullOrBlank()) {
+                    onUrlBar(text)
+                }
             }
         }
 
         for (i in 0 until node.childCount) {
-            scanNodeForUri(node.getChildAt(i), onWebUri, onUrlBar)
+            scanNodeForUri(
+                node = node.getChildAt(i),
+                inheritedDomain = domain,
+                inheritedScheme = scheme,
+                allowedUrlBarIds = allowedUrlBarIds,
+                onNodeWebUri = onNodeWebUri,
+                onUrlBar = onUrlBar,
+            )
         }
     }
 
     internal fun normalizeUrlBarText(raw: String): String? {
         val trimmed = raw.trim()
-        if (trimmed.isEmpty() || trimmed.contains(' ')) return null
-        val withScheme = if (trimmed.startsWith("http://", ignoreCase = true) ||
-            trimmed.startsWith("https://", ignoreCase = true)
-        ) {
-            trimmed
-        } else if (trimmed.contains('.')) {
-            "https://$trimmed"
-        } else {
-            return null
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() || it.isISOControl() }) return null
+        if (trimmed.contains('\\') || trimmed.contains('@')) return null
+        val withScheme = when {
+            trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+            "://" in trimmed -> return null
+            trimmed.contains('.') -> "https://$trimmed"
+            else -> return null
         }
+        val afterScheme = withScheme.substringAfter("://")
+        val authority = afterScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (authority.isEmpty() || authority.contains('@')) return null
+        val hostPart = if (authority.startsWith('[')) {
+            if (!authority.contains(']')) return null
+            authority.substringBefore(']') + "]"
+        } else {
+            val host = authority.substringBefore(':')
+            val portStr = authority.substringAfter(':', missingDelimiterValue = "")
+            if (portStr.isNotEmpty()) {
+                val port = portStr.toIntOrNull() ?: return null
+                if (port !in 1..65535) return null
+            }
+            host
+        }
+        if (hostPart.isEmpty() || !VALID_HOST_REGEX.matches(hostPart)) return null
         return withScheme
     }
 
     internal companion object {
         private const val ANDROID_APP_SCHEME = "androidapp://"
+        private val VALID_HOST_REGEX =
+            Regex("^(\\[[0-9a-fA-F:]+\\]|[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?)$")
 
         private val BLOCK_LISTED_SELF_URIS = setOf(
+            "androidapp://android",
+            "androidapp://com.android.settings",
+            "androidapp://com.oneplus.applocker",
             "androidapp://com.x8bit.bitwarden",
             "androidapp://com.x8bit.bitwarden.dev",
             "androidapp://com.x8bit.bitwarden.beta",
@@ -148,14 +204,33 @@ class LiveStructureUriExtractor @Inject constructor(
             "androidapp://com.x8bit.bitwarden.fork.dev",
         )
 
-        private val KNOWN_URL_BAR_IDS = setOf(
-            "url_bar",
-            "mozac_browser_toolbar_url_view",
-            "url_field",
-            "location_bar_edit_text",
-            "search_box_text",
-            "addressbarEdit",
-            "url",
+        /**
+         * Browser-package-scoped URL bar ID allowlist (mirrors upstream `URL_BARS` scoping so
+         * arbitrary native apps cannot spoof a website URI with a view named `url` or
+         * `search_box_text`).
+         */
+        private val BROWSER_URL_BAR_IDS: Map<String, Set<String>> = mapOf(
+            "com.android.chrome" to setOf("url_bar"),
+            "com.chrome.beta" to setOf("url_bar"),
+            "com.chrome.dev" to setOf("url_bar"),
+            "com.chrome.canary" to setOf("url_bar"),
+            "org.cromite.cromite" to setOf("url_bar"),
+            "com.brave.browser" to setOf("url_bar"),
+            "com.brave.browser_beta" to setOf("url_bar"),
+            "com.brave.browser_nightly" to setOf("url_bar"),
+            "com.microsoft.emmx" to setOf("url_bar"),
+            "com.sec.android.app.sbrowser" to setOf("location_bar_edit_text"),
+            "com.opera.browser" to setOf("url_bar"),
+            "com.vivaldi.browser" to setOf("url_bar"),
+            "org.mozilla.firefox" to setOf("mozac_browser_toolbar_url_view"),
+            "org.mozilla.firefox_beta" to setOf("mozac_browser_toolbar_url_view"),
+            "org.mozilla.fenix" to setOf("mozac_browser_toolbar_url_view"),
+            "io.github.forkmaintainers.iceraven" to setOf("mozac_browser_toolbar_url_view"),
+            "us.spotco.fennec_dos" to setOf("mozac_browser_toolbar_url_view"),
+            "com.duckduckgo.mobile.android" to setOf("omnibarTextInput"),
+            "app.vanadium.browser" to setOf("url_bar"),
+            "com.kiwibrowser.browser" to setOf("url_bar"),
+            "com.kiwibrowser.browser.dev" to setOf("url_bar"),
         )
 
         private val KNOWN_BROWSER_PACKAGES = setOf(

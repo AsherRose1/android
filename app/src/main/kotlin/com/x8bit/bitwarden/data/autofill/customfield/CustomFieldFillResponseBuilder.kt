@@ -33,6 +33,20 @@ class CustomFieldFillResponseBuilder @Inject constructor(
     private val datasetFactory: CustomFieldDatasetFactory,
     private val liveStructureUriExtractor: LiveStructureUriExtractor,
 ) {
+    /**
+     * Class-scoped multi-field identity planner (replaces whole-form harvesting).
+     */
+    private val identityClassFillPlanner: IdentityClassFillPlanner =
+        IdentityClassFillPlanner(identityFieldMatcher)
+
+    /**
+     * Disabled by default (S5 / Item 2): Android's `setAuthentication()` callback supplies only
+     * the saved `AssistStructure` snapshot from `onFillRequest()`, never a live post-tap
+     * structure, and `ViewNode` geometry/alpha cannot reliably detect CSS-hidden/off-screen
+     * elements. Falling back to single-field fill keeps every Identity class safe until live
+     * re-verification exists on the platform.
+     */
+    internal var enableMultiFieldClassBindings: Boolean = false
 
     suspend fun build(
         autofillAppInfo: AutofillAppInfo,
@@ -96,22 +110,23 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                 .flatMap { it.fields }
         }
 
-        // Fast-path: only decrypt Identity items on passive focus if the focused node actually
-        // matches an explicit, non-sensitive IdentityFieldKind.
-        val matchedIdentityKind = identityFieldMatcher.match(view.scannedNode)
-        val orderedIdentityFields = if (matchedIdentityKind != null) {
-            vaultGateway
-                .loadOrderedIdentityFields()
-                .flatMap { it.fields }
-        } else {
-            emptyList()
-        }
-
         // Card expiry: only decrypt Card items when the focused field is an expiry field.
         val matchedCardExpiryFormat = cardExpiryMatcher.match(view.scannedNode)
         val orderedCardExpiryFields = if (matchedCardExpiryFormat != null) {
             vaultGateway
                 .loadOrderedCardExpiryFields(format = matchedCardExpiryFormat)
+                .flatMap { it.fields }
+        } else {
+            emptyList()
+        }
+
+        // Load Identity items (built-in + custom Text fields, B7) when the focused field matches
+        // an Identity kind OR is a non-card-expiry custom candidate (so Identity custom fields like
+        // "father's name" can auto-offer on name match).
+        val matchedIdentityKind = identityFieldMatcher.match(view.scannedNode)
+        val orderedIdentityFields = if (matchedIdentityKind != null || matchedCardExpiryFormat == null) {
+            vaultGateway
+                .loadOrderedIdentityFields()
                 .flatMap { it.fields }
         } else {
             emptyList()
@@ -135,6 +150,7 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                 "offerKinds=${autoOffers.map { offer ->
                     when (val key = offer.key) {
                         is FillFieldKey.IdentityField -> "identity:${key.kind}"
+                        is FillFieldKey.IdentityCustomField -> "identityCustomField"
                         is FillFieldKey.LoginCustomField -> "loginCustomField"
                         is FillFieldKey.CardExpiry -> "cardExpiry:${key.format}"
                     }
@@ -156,21 +172,44 @@ class CustomFieldFillResponseBuilder @Inject constructor(
             }
             specIndex++
             val offerIcon = when (offer.key) {
-                is FillFieldKey.IdentityField -> BitwardenDrawable.ic_id_card
+                is FillFieldKey.IdentityField,
+                is FillFieldKey.IdentityCustomField,
+                -> BitwardenDrawable.ic_id_card
                 is FillFieldKey.CardExpiry -> BitwardenDrawable.ic_payment_card
                 is FillFieldKey.LoginCustomField -> iconRes
             }
-            val bindings = wholeFormIdentityBindings(offer, view.formNodes, orderedIdentityFields)
-            if (bindings.isNotEmpty()) {
-                TotpDebugLog.log(
-                    "custom wholeForm bindings=${bindings.size} kinds=" +
-                        bindings.map { (it.key as? FillFieldKey.IdentityField)?.kind },
+            val classPlan = if (enableMultiFieldClassBindings) {
+                identityClassFillPlanner.plan(
+                    offer = offer,
+                    focusedNode = view.scannedNode,
+                    formNodes = view.formNodes,
+                    claimedAutofillIds = view.claimedAutofillIds,
+                    orderedIdentityFields = orderedIdentityFields,
                 )
+            } else {
+                null
+            }
+            val bindings = if (classPlan != null && classPlan.bindings.size > 1) {
+                TotpDebugLog.log(
+                    "custom classFill class=${classPlan.fillClass} " +
+                        "bindings=${classPlan.bindings.size} kinds=${classPlan.boundKinds}",
+                )
+                classPlan.bindings
+            } else {
+                emptyList()
+            }
+            val honestDescriptor = if (classPlan != null && bindings.size > 1) {
+                offer.copy(
+                    title = classPlan.chipTitle,
+                    subtitle = classPlan.chipSubtitle,
+                )
+            } else {
+                offer
             }
             responseBuilder.addDataset(
                 datasetFactory.buildAutoOfferDataset(
                     context = context,
-                    descriptor = offer,
+                    descriptor = honestDescriptor,
                     autofillId = autofillId,
                     expectedUri = uri,
                     iconRes = offerIcon,
@@ -202,33 +241,5 @@ class CustomFieldFillResponseBuilder @Inject constructor(
         }
 
         return responseBuilder.build()
-    }
-
-    /**
-     * Whole-form identity: when the offer is an Identity field, bind every other form node
-     * that matches an Identity kind on the SAME identity item (name/email/phone/address/...).
-     * Excludes USERNAME (login piggyback); matcher hard-rejects password/card/OTP/search.
-     */
-    private fun wholeFormIdentityBindings(
-        offer: AutoOfferFieldDescriptor,
-        formNodes: List<com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode>,
-        orderedIdentityFields: List<ResolvedFillField>,
-    ): List<FieldFillBinding> {
-        val offerKey = offer.key as? FillFieldKey.IdentityField ?: return emptyList()
-        val seenKinds = mutableSetOf<IdentityFieldKind>()
-        val seenIds = mutableSetOf<android.view.autofill.AutofillId>()
-        return formNodes.mapNotNull { node ->
-            val id = node.autofillId ?: return@mapNotNull null
-            if (!seenIds.add(id)) return@mapNotNull null
-            val kind = identityFieldMatcher.match(node) ?: return@mapNotNull null
-            if (kind == IdentityFieldKind.USERNAME) return@mapNotNull null
-            if (!seenKinds.add(kind)) return@mapNotNull null
-            val field = orderedIdentityFields.firstOrNull {
-                it.cipherId == offerKey.cipherId &&
-                    (it.key as? FillFieldKey.IdentityField)?.kind == kind &&
-                    it.value.isNotBlank()
-            } ?: return@mapNotNull null
-            FieldFillBinding(autofillId = id, key = field.key, requiresUriMatch = false)
-        }
     }
 }

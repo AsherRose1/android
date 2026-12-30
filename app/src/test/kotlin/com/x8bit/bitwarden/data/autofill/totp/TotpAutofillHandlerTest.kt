@@ -140,6 +140,37 @@ class TotpAutofillHandlerTest {
     }
 
     @Test
+    fun `returns NeedsCipherSelection even for single match after unlock so user sees item name (S9)`() = runTest {
+        val clock = Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC)
+        val store = TotpPendingFillStore(clock)
+        val handler = TotpAutofillHandler(store, vaultGateway, clock)
+
+        val choices = listOf(TotpCipherChoice("c1", "GitHub Personal", "me@home"))
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.awaitDecryptedVaultReady() } returns true
+        coEvery { vaultGateway.findMatchingTotpCiphers("https://github.com") } returns choices
+        coEvery { vaultGateway.generateTotpCode("c1", any()) } returns "123456"
+
+        val token = store.put(cipherId = null, autofillId = autofillId, expectedUri = "https://github.com")
+        val first = handler.resolveAtFillTime(token, "https://github.com")
+        assertEquals(TotpFillOutcome.NeedsCipherSelection(token, choices), first)
+
+        val second = handler.resolveAtFillTime(token, "https://github.com", explicitCipherId = "c1")
+        assertEquals(TotpFillOutcome.FillReady(autofillId, "123456"), second)
+    }
+
+    @Test
+    fun `pending token expires after 2 minutes (S5)`() {
+        val (clock, setNow) = mutableClock(Instant.parse("2026-12-27T12:00:00Z"))
+        val store = TotpPendingFillStore(clock)
+        val token = store.put("cipher-1", autofillId, "https://example.com")
+        setNow(Instant.parse("2026-12-27T12:01:59Z"))
+        assertNotEquals(null, store.peek(token))
+        setNow(Instant.parse("2026-12-27T12:02:01Z"))
+        assertEquals(null, store.peek(token))
+    }
+
+    @Test
     fun `rejects if decrypted vault fails to become ready`() = runTest {
         val clock = Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC)
         val store = TotpPendingFillStore(clock)

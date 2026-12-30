@@ -11,11 +11,13 @@ import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
  * 1. Explicit HTML `autocomplete` tokens (WHATWG standard vocabulary)
  * 2. Explicit Android `autofillHints` (`androidx.autofill.HintConstants`)
  * 3. Normalized HTML `id`/`name`/`aria-label`/`placeholder` and native `idEntry`/`hint`/`contentDescription`
- * 4. HTML `<input type="email|tel">` / Android `TYPE_CLASS_PHONE` & email inputType hints
+ * 4. HTML `<input type="email">` / Android email inputType hints (never `type=tel` or
+ *    `TYPE_CLASS_PHONE`, which misclassify card number, expiry, CSC, SMS-code, and account fields).
  *
  * Security invariants:
- * - Hard-rejects SSN, passport, driver's license, tax ID, credit card, CVV, password, OTP, search,
- *   and captcha fields BEFORE positive matching so sensitive or unrelated inputs are never auto-offered.
+ * - Hard-rejects SSN, passport, driver's license, tax ID, credit card (`cc-*`), CVV, password,
+ *   OTP, search, and captcha fields BEFORE positive matching so sensitive or unrelated inputs are
+ *   never auto-offered.
  */
 class IdentityFieldMatcher @Inject constructor() {
 
@@ -26,6 +28,22 @@ class IdentityFieldMatcher @Inject constructor() {
         val normalizedSignals = rawSignals.map(::normalizeToken).filter { it.isNotEmpty() }
 
         // Hard-reject sensitive/non-identity concepts across hints, autocomplete, and labels.
+        val rawHintTokens = buildList {
+            node.autofillHints.forEach { add(it.trim().lowercase()) }
+            node.htmlAttribute("autocomplete")
+                ?.lowercase()
+                ?.split(WHITESPACE_REGEX)
+                ?.forEach { add(it.trim()) }
+        }
+        if (rawHintTokens.any { token ->
+                token.startsWith("cc-") ||
+                    token.contains("creditcard") ||
+                    token.contains("credit_card") ||
+                    token.contains("credit-card")
+            }
+        ) {
+            return null
+        }
         val allRejectionSources = buildList {
             addAll(normalizedSignals)
             node.autofillHints.forEach { add(normalizeToken(it)) }
@@ -110,11 +128,9 @@ class IdentityFieldMatcher @Inject constructor() {
     private fun matchInputTypeFallback(node: AutofillScannedNode): IdentityFieldKind? {
         val htmlType = node.htmlAttribute("type")?.lowercase()
         if (htmlType == "email") return IdentityFieldKind.EMAIL
-        if (htmlType == "tel") return IdentityFieldKind.PHONE
 
         if (node.inputType != InputType.TYPE_NULL) {
             val typeClass = node.inputType and InputType.TYPE_MASK_CLASS
-            if (typeClass == InputType.TYPE_CLASS_PHONE) return IdentityFieldKind.PHONE
             if (typeClass == InputType.TYPE_CLASS_TEXT) {
                 val variation = node.inputType and InputType.TYPE_MASK_VARIATION
                 if (
@@ -192,12 +208,26 @@ class IdentityFieldMatcher @Inject constructor() {
             Regex("\\bmfa\\b"),
             Regex("\\bcredit\\s+card\\b"),
             Regex("\\bcard\\s+number\\b"),
+            Regex("\\bcardnumber\\b"),
+            Regex("\\bccnum\\b"),
             Regex("\\bcardholder\\b"),
             Regex("\\bcc\\s+name\\b"),
             Regex("\\bcc\\s+number\\b"),
-            Regex("\\bcvv\\b"),
-            Regex("\\bcvc\\b"),
-            Regex("\\bcsc\\b"),
+            Regex("\\bcc\\s+exp\\b"),
+            Regex("\\bcc\\s+csc\\b"),
+            Regex("\\bcc\\s+cvc\\b"),
+            Regex("\\bcc\\s+cvv\\b"),
+            Regex("\\bexp\\s+date\\b"),
+            Regex("\\bsecurity\\s+code\\b"),
+            Regex("\\bverification\\s+code\\b"),
+            Regex("\\bsms\\s+code\\b"),
+            Regex("\\bauth\\s+code\\b"),
+            Regex("\\baccount\\s+number\\b"),
+            Regex("\\baccount\\s+no\\b"),
+            Regex("\\bcountry\\s+code\\b"),
+            Regex("\\bcvv2?\\b"),
+            Regex("\\bcvc2?\\b"),
+            Regex("\\bcsc2?\\b"),
             Regex("\\biban\\b"),
             Regex("\\brouting\\b"),
             Regex("\\bsearch\\b"),

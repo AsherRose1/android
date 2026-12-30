@@ -208,6 +208,16 @@ class AutofillParserTests {
             settingsRepository = settingsRepository,
             fillAssistManager = fillAssistManager,
             featureFlagManager = featureFlagManager,
+            totpAutofillParserHelper = mockk {
+                every {
+                    parseFocusedTotpPartition(any(), any(), any(), any())
+                } returns null
+            },
+            customFieldParserHelper = mockk {
+                every {
+                    parseFocusedCustomFieldPartition(any(), any(), any(), any())
+                } returns null
+            },
         )
 
         mockkStatic(Uri::parse)

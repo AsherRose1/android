@@ -28,7 +28,15 @@ data class AutofillScannedNode(
     val inheritedWebDomain: String?,
     val inheritedWebScheme: String?,
     val children: List<AutofillScannedNode> = emptyList(),
+    val width: Int = UNKNOWN_DIMENSION,
+    val height: Int = UNKNOWN_DIMENSION,
+    val alpha: Float = 1f,
+    val windowIndex: Int = 0,
+    val appPackage: String? = null,
 ) {
+    internal companion object {
+        const val UNKNOWN_DIMENSION = -1
+    }
     /**
      * Looks up an HTML attribute case-insensitively.
      */
@@ -106,6 +114,7 @@ class AutofillNodeScanner @Inject constructor() {
         allowClaimedFocused: Boolean,
     ): FocusedEditableMatch? {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
+        val structurePackage = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
         val roots = buildList {
             for (i in 0 until structure.windowNodeCount) {
                 val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
@@ -114,6 +123,9 @@ class AutofillNodeScanner @Inject constructor() {
                         node = root,
                         inheritedWebDomain = null,
                         inheritedWebScheme = null,
+                        ancestorVisible = true,
+                        windowIndex = i,
+                        structurePackage = structurePackage,
                         nodeLookup = nodeLookup,
                     ),
                 )
@@ -197,13 +209,24 @@ class AutofillNodeScanner @Inject constructor() {
      * Reserved for the future whole-form fill increment so whole-form autofill reuses the exact
      * same visibility, editability, claimed-ID, and WebView-domain rules.
      */
-    /** All visible editable nodes in [structure] (whole-form identity scan). */
+    /** All hierarchy-visible, enabled editable nodes in [structure]. */
     fun scanAllEditableNodes(structure: AssistStructure): List<AutofillScannedNode> {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
+        val structurePackage = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
         val roots = buildList {
             for (i in 0 until structure.windowNodeCount) {
                 val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
-                add(snapshotTree(root, null, null, nodeLookup))
+                add(
+                    snapshotTree(
+                        node = root,
+                        inheritedWebDomain = null,
+                        inheritedWebScheme = null,
+                        ancestorVisible = true,
+                        windowIndex = i,
+                        structurePackage = structurePackage,
+                        nodeLookup = nodeLookup,
+                    ),
+                )
             }
         }
         val results = mutableListOf<AutofillScannedNode>()
@@ -264,10 +287,16 @@ class AutofillNodeScanner @Inject constructor() {
         node: AssistStructure.ViewNode,
         inheritedWebDomain: String?,
         inheritedWebScheme: String?,
+        ancestorVisible: Boolean,
+        windowIndex: Int,
+        structurePackage: String?,
         nodeLookup: MutableMap<AutofillId, AssistStructure.ViewNode>,
     ): AutofillScannedNode {
         val currentDomain = node.webDomain?.takeIf { it.isNotBlank() } ?: inheritedWebDomain
         val currentScheme = node.webScheme?.takeIf { it.isNotBlank() } ?: inheritedWebScheme
+        val isVisibleInHierarchy = ancestorVisible && node.visibility == View.VISIBLE
+        val effectivePackage = structurePackage
+            ?: node.idPackage?.takeUnless { it.isBlank() || it == "android" }
         val autofillId = node.autofillId
         if (autofillId != null) {
             nodeLookup[autofillId] = node
@@ -290,6 +319,9 @@ class AutofillNodeScanner @Inject constructor() {
                         node = node.getChildAt(i),
                         inheritedWebDomain = currentDomain,
                         inheritedWebScheme = currentScheme,
+                        ancestorVisible = isVisibleInHierarchy,
+                        windowIndex = windowIndex,
+                        structurePackage = effectivePackage,
                         nodeLookup = nodeLookup,
                     ),
                 )
@@ -300,7 +332,7 @@ class AutofillNodeScanner @Inject constructor() {
             autofillId = autofillId,
             isFocused = node.isFocused,
             isEditable = isEditableNode(node, attrs),
-            isVisible = node.visibility == View.VISIBLE,
+            isVisible = isVisibleInHierarchy,
             isEnabled = node.isEnabled,
             autofillType = node.autofillType,
             inputType = node.inputType,
@@ -315,6 +347,11 @@ class AutofillNodeScanner @Inject constructor() {
             inheritedWebDomain = currentDomain,
             inheritedWebScheme = currentScheme,
             children = children,
+            width = node.width,
+            height = node.height,
+            alpha = node.alpha,
+            windowIndex = windowIndex,
+            appPackage = effectivePackage,
         )
     }
 

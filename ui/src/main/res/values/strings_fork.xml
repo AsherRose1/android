@@ -16,4 +16,5 @@
     <string name="fork_custom_field_picker_no_site">Website not detected (identities only)</string>
     <string name="fork_custom_field_section_logins">Matching logins</string>
     <string name="fork_custom_field_section_identities">Identities</string>
+    <string name="fork_autofill_request_rejected">Autofill request expired or could not be verified.</string>
 </resources>

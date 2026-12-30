@@ -133,7 +133,7 @@ class AutofillProcessorImpl(
             .lastOrNull()
             ?.structure
             ?.let { assistStructure ->
-                val autofillRequest = parser.parse(
+                val autofillRequest = parser.parseForSave(
                     assistStructure = assistStructure,
                     autofillAppInfo = autofillAppInfo,
                 )
@@ -234,7 +234,7 @@ class AutofillProcessorImpl(
      */
     private fun FillContext.toSaveItemOrNull(autofillAppInfo: AutofillAppInfo): AutofillSaveItem? {
         val assistStructure = structure ?: return null
-        val autofillRequest = parser.parse(
+        val autofillRequest = parser.parseForSave(
             assistStructure = assistStructure,
             autofillAppInfo = autofillAppInfo,
         )
@@ -269,52 +269,91 @@ class AutofillProcessorImpl(
         TotpDebugLog.log(
             "processor parsed=" + when (autofillRequest) {
                 is AutofillRequest.Fillable ->
-                    "Fillable partition=${autofillRequest.partition::class.simpleName} uri=${autofillRequest.uri}"
+                    "Fillable partition=${autofillRequest.partition::class.simpleName} " +
+                        "hasUri=${autofillRequest.uri != null} " +
+                        "hasFallback=${autofillRequest.fallbackPartition != null}"
                 AutofillRequest.Unfillable -> "Unfillable"
             },
         )
         when (autofillRequest) {
             is AutofillRequest.Fillable -> {
                 Timber.d("Autofill request is Fillable -- ${fillRequest.id}")
-                if (autofillRequest.partition is AutofillPartition.Totp) {
+                var activeRequest = autofillRequest
+                val totpPartition = activeRequest.partition
+                if (totpPartition is AutofillPartition.Totp) {
                     val totpResponse = totpFillResponseBuilder.build(
                         autofillAppInfo = autofillAppInfo,
-                        autofillRequest = autofillRequest,
-                        totpPartition = autofillRequest.partition,
+                        autofillRequest = activeRequest,
+                        totpPartition = totpPartition,
                     )
                     TotpDebugLog.log("processor totpResponseNull=${totpResponse == null}")
-                    @Suppress("TooGenericExceptionCaught")
-                    try {
-                        Timber.d("Autofill request success: Totp -- ${fillRequest.id}")
-                        fillCallback.onSuccess(totpResponse)
-                    } catch (e: RuntimeException) {
-                        Timber.e(e, "Autofill Error")
+                    if (totpResponse != null) {
+                        @Suppress("TooGenericExceptionCaught")
+                        try {
+                            Timber.d("Autofill request success: Totp -- ${fillRequest.id}")
+                            fillCallback.onSuccess(totpResponse)
+                        } catch (e: RuntimeException) {
+                            Timber.e(e, "Autofill Error")
+                        }
+                        return
                     }
-                    return
+                    // B2: fall through to upstream partition/SaveInfo instead of returning null.
+                    val fallback = activeRequest.fallbackPartition
+                    if (fallback == null) {
+                        fillCallback.onSuccess(null)
+                        return
+                    }
+                    TotpDebugLog.log(
+                        "processor totpFallback=${fallback::class.simpleName}",
+                    )
+                    activeRequest = activeRequest.copy(
+                        partition = fallback,
+                        uri = activeRequest.fallbackUri ?: activeRequest.uri,
+                        fallbackPartition = null,
+                        fallbackUri = null,
+                    )
                 }
-                if (autofillRequest.partition is AutofillPartition.CustomField) {
+                val customPartition = activeRequest.partition
+                if (customPartition is AutofillPartition.CustomField) {
                     val customResponse = customFieldFillResponseBuilder.build(
                         autofillAppInfo = autofillAppInfo,
-                        autofillRequest = autofillRequest,
-                        customFieldPartition = autofillRequest.partition,
+                        autofillRequest = activeRequest,
+                        customFieldPartition = customPartition,
                     )
                     TotpDebugLog.log("processor customFieldResponseNull=${customResponse == null}")
-                    @Suppress("TooGenericExceptionCaught")
-                    try {
-                        fillCallback.onSuccess(customResponse)
-                    } catch (e: RuntimeException) {
-                        Timber.e(e, "Autofill Error")
+                    if (customResponse != null) {
+                        @Suppress("TooGenericExceptionCaught")
+                        try {
+                            fillCallback.onSuccess(customResponse)
+                        } catch (e: RuntimeException) {
+                            Timber.e(e, "Autofill Error")
+                        }
+                        return
                     }
-                    return
+                    // B2: fall through to upstream partition/SaveInfo instead of returning null.
+                    val fallback = activeRequest.fallbackPartition
+                    if (fallback == null) {
+                        fillCallback.onSuccess(null)
+                        return
+                    }
+                    TotpDebugLog.log(
+                        "processor customFallback=${fallback::class.simpleName}",
+                    )
+                    activeRequest = activeRequest.copy(
+                        partition = fallback,
+                        uri = activeRequest.fallbackUri ?: activeRequest.uri,
+                        fallbackPartition = null,
+                        fallbackUri = null,
+                    )
                 }
-                // Fulfill the [autofillRequest].
+                // Fulfill the [activeRequest].
                 val filledData = filledDataBuilder.build(
-                    autofillRequest = autofillRequest,
+                    autofillRequest = activeRequest,
                 )
                 val saveInfo = saveInfoBuilder.build(
-                    autofillPartition = autofillRequest.partition,
+                    autofillPartition = activeRequest.partition,
                     fillRequest = fillRequest,
-                    packageName = autofillRequest.packageName,
+                    packageName = activeRequest.packageName,
                 )
 
                 // Load the filledData and saveInfo into a FillResponse.

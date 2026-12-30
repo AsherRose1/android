@@ -75,23 +75,62 @@ class CustomFieldMatcherTest {
     }
 
     @Test
-    fun `restricts Linked Password strictly to Tier A exact match`() {
+    fun `blocks Linked Password on plaintext inputs and non-structural labels while allowing exact password inputs`() {
         val linkedPass = listOf(
             field("admin_pass", value = "s3cr3t", sensitivity = FillFieldSensitivity.LINKED_PASSWORD),
         )
 
-        val exactMatch = matcher.match(
-            node(htmlAttributes = mapOf("name" to "ADMIN_PASS")),
+        // Plaintext text input MUST be rejected even on exact name match.
+        val plaintextMatch = matcher.match(
+            node(htmlAttributes = mapOf("name" to "ADMIN_PASS", "type" to "text")),
             linkedPass,
         )
-        assertEquals(1, exactMatch.size)
-        assertEquals(CustomFieldMatchTier.TIER_A_EXACT, exactMatch.first().tier)
+        assertTrue(plaintextMatch.isEmpty())
 
+        // Password input matched only via placeholder/aria-label MUST be rejected.
+        val labelOnlyMatch = matcher.match(
+            node(htmlAttributes = mapOf("type" to "password", "aria-label" to "admin_pass")),
+            linkedPass,
+        )
+        assertTrue(labelOnlyMatch.isEmpty())
+
+        // Password input with exact structural name match IS allowed (Tier A).
+        val exactPasswordMatch = matcher.match(
+            node(htmlAttributes = mapOf("name" to "ADMIN_PASS", "type" to "password")),
+            linkedPass,
+        )
+        assertEquals(1, exactPasswordMatch.size)
+        assertEquals(CustomFieldMatchTier.TIER_A_EXACT, exactPasswordMatch.first().tier)
+
+        // Fuzzy Tier B on password input MUST still be rejected.
         val fuzzyRejected = matcher.match(
-            node(htmlAttributes = mapOf("name" to "adminPass")),
+            node(htmlAttributes = mapOf("name" to "adminPass", "type" to "password")),
             linkedPass,
         )
         assertTrue(fuzzyRejected.isEmpty())
+    }
+
+    @Test
+    fun `matches identity custom field possessive name like father's name (B7)`() {
+        val identityCustom = listOf(
+            ResolvedFillField(
+                key = FillFieldKey.IdentityCustomField("id-1", 0, "Father's name"),
+                cipherId = "id-1",
+                itemName = "Personal",
+                label = "Father's name",
+                typeLabel = "Identity custom text",
+                value = "David",
+                sensitivity = FillFieldSensitivity.PLAIN_TEXT,
+                requiresUriMatch = false,
+            ),
+        )
+        val exact = matcher.match(node(htmlAttributes = mapOf("aria-label" to "father's name")), identityCustom)
+        assertEquals(1, exact.size)
+        assertEquals(CustomFieldMatchTier.TIER_A_EXACT, exact.first().tier)
+
+        val normalized = matcher.match(node(htmlAttributes = mapOf("name" to "father_name")), identityCustom)
+        assertEquals(1, normalized.size)
+        assertEquals(CustomFieldMatchTier.TIER_B_NORMALIZED, normalized.first().tier)
     }
 
     @ParameterizedTest

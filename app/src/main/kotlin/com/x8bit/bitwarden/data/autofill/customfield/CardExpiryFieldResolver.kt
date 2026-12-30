@@ -53,6 +53,7 @@ class CardExpiryFieldResolver @Inject constructor() {
         cipherView.id != null &&
             cipherView.type == CipherType.CARD &&
             cipherView.deletedDate == null &&
+            cipherView.archivedDate == null &&
             cipherView.reprompt == CipherRepromptType.NONE &&
             cipherView.card != null
 
@@ -74,11 +75,13 @@ class CardExpiryFieldResolver @Inject constructor() {
             val mm = month?.toString()?.padStart(2, '0')
             val yyyy = year4?.toString()?.padStart(4, '0')
             val yy = year4?.let { (it % 100).toString().padStart(2, '0') }
+            // Keep MMYY / MMYYYY (no slash) to match upstream FilledDataBuilderImpl;
+            // MM/YY appeared to cause Chrome to reject the card dataset on device.
             return when (format) {
                 CardExpiryFormat.COMBINED_MM_YY ->
-                    if (mm != null && yy != null) "$mm/$yy" else null
+                    if (mm != null && yy != null) "$mm$yy" else null
                 CardExpiryFormat.COMBINED_MM_YYYY ->
-                    if (mm != null && yyyy != null) "$mm/$yyyy" else null
+                    if (mm != null && yyyy != null) "$mm$yyyy" else null
                 CardExpiryFormat.MONTH_MM -> mm
                 CardExpiryFormat.YEAR_YYYY -> yyyy
                 CardExpiryFormat.YEAR_YY -> yy

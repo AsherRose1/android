@@ -1,9 +1,12 @@
 package com.x8bit.bitwarden.ui.platform.feature.settings.about
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +30,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,8 +86,16 @@ fun AboutScreen(
         mutableStateOf(TotpDebugLog.isEnabled(context))
     }
     var showTotpDebugLog by rememberSaveable { mutableStateOf(false) }
-    var totpDebugLogText by rememberSaveable { mutableStateOf("") }
+    // B8: use remember (not rememberSaveable) so large logs never crash TransactionTooLargeException.
+    var totpDebugLogText by remember { mutableStateOf("") }
     if (showTotpDebugLog) {
+        val displayLogText = remember(totpDebugLogText) {
+            if (totpDebugLogText.length > 20_000) {
+                "…(showing newest 20 KB)\n" + totpDebugLogText.takeLast(20_000)
+            } else {
+                totpDebugLogText
+            }
+        }
         AlertDialog(
             onDismissRequest = { showTotpDebugLog = false },
             title = { Text(text = "TOTP debug log") },
@@ -94,7 +106,7 @@ fun AboutScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Text(
-                        text = totpDebugLogText.ifEmpty {
+                        text = displayLogText.ifEmpty {
                             "(empty — turn logging on, focus a code field, reopen)"
                         },
                         fontFamily = FontFamily.Monospace,
@@ -109,9 +121,16 @@ fun AboutScreen(
                             val clipboard = context.getSystemService(
                                 Context.CLIPBOARD_SERVICE,
                             ) as ClipboardManager
-                            clipboard.setPrimaryClip(
-                                ClipData.newPlainText("TOTP debug log", totpDebugLogText),
-                            )
+                            val clip = ClipData.newPlainText("TOTP debug log", totpDebugLogText)
+                            val sensitiveKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                ClipDescription.EXTRA_IS_SENSITIVE
+                            } else {
+                                "android.content.extra.IS_SENSITIVE"
+                            }
+                            clip.description.extras = PersistableBundle().apply {
+                                putBoolean(sensitiveKey, true)
+                            }
+                            clipboard.setPrimaryClip(clip)
                         },
                     ) { Text(text = "Copy") }
                     TextButton(
@@ -216,6 +235,9 @@ fun AboutScreen(
             onTotpDebugLoggingCheckedChange = { enabled ->
                 isTotpDebugLoggingEnabled = enabled
                 TotpDebugLog.setEnabled(context, enabled)
+                if (!enabled) {
+                    totpDebugLogText = ""
+                }
             },
             onViewTotpDebugLogClick = {
                 totpDebugLogText = TotpDebugLog.readLog(context)
@@ -408,7 +430,7 @@ private fun ColumnScope.FlightRecorderCard(
     BitwardenSwitch(
         label = "TOTP autofill debug logging",
         contentDescription = "TOTP autofill debug logging",
-        subtext = "Fork debug: capture field metadata, view below (no Termux)",
+        subtext = "Fork debug: minimal flags/verdicts only (no URLs or values); clears on disable/logout",
         isChecked = isTotpDebugLoggingEnabled,
         onCheckedChange = onTotpDebugLoggingCheckedChange,
         cardStyle = CardStyle.Middle(),

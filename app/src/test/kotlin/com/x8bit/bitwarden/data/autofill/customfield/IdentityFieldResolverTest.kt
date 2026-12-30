@@ -136,11 +136,14 @@ class IdentityFieldResolverTest {
     }
 
     @Test
-    fun `returns empty for deleted or reprompt identity items`() {
+    fun `returns empty for deleted archived or reprompt identity items`() {
         val deleted = mockIdentityCipher(deletedDate = Instant.now())
+        val archived = mockIdentityCipher()
+        every { archived.archivedDate } returns Instant.now()
         val reprompted = mockIdentityCipher(reprompt = CipherRepromptType.PASSWORD)
 
         assertTrue(resolver.resolveAllIdentityFields(deleted).isEmpty())
+        assertTrue(resolver.resolveAllIdentityFields(archived).isEmpty())
         assertTrue(resolver.resolveAllIdentityFields(reprompted).isEmpty())
     }
 }

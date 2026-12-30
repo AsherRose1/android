@@ -29,8 +29,10 @@ sealed class TotpFillOutcome {
  *
  * Security invariants:
  * - Never logs TOTP codes, secrets, or item values.
- * - Re-verifies [liveUri] against BOTH stored [PendingTotpFillRequest.expectedUri] and the
- *   current URI-matched TOTP ciphers before generating a code.
+ * - Compares the `EXTRA_ASSIST_STRUCTURE` snapshot URI (from the original `onFillRequest()`,
+ *   NOT a freshly captured post-tap structure — S5) against
+ *   [PendingTotpFillRequest.expectedUri], and re-verifies the vault cipher still matches
+ *   [liveUri] before generating a code.
  * - Generates TOTP at [Clock.instant] at the exact moment of fill (or user choice).
  * - Never touches clipboard.
  */
@@ -50,7 +52,7 @@ class TotpAutofillHandler @Inject constructor(
         }
         val pending = pendingFillStore.peek(token) ?: return TotpFillOutcome.Rejected
 
-        // Re-verify live AssistStructure URI matches the URI that originated this nonce.
+        // Compare snapshot AssistStructure URI against the URI that originated this nonce (S5).
         if (!pending.expectedUri.equals(liveUri, ignoreCase = true)) {
             pendingFillStore.consume(token)
             return TotpFillOutcome.Rejected
@@ -81,14 +83,12 @@ class TotpAutofillHandler @Inject constructor(
             }
             requestedCipherId
         } else {
-            // Post-unlock from locked-vault Tier 1 prompt: auto-fill if 1 match, else pick.
-            if (matchedCiphers.size > 1) {
-                return TotpFillOutcome.NeedsCipherSelection(
-                    token = token,
-                    choices = matchedCiphers,
-                )
-            }
-            matchedCiphers.first().cipherId
+            // S9: post-unlock from locked-vault Tier 1 prompt always names the item before
+            // filling (even when there is only 1 match).
+            return TotpFillOutcome.NeedsCipherSelection(
+                token = token,
+                choices = matchedCiphers,
+            )
         }
 
         val freshCode = vaultGateway.generateTotpCode(

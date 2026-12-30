@@ -23,10 +23,9 @@ import javax.inject.Inject
  * message/search/entry fields do not preempt upstream, so login/card popups and save info on
  * those forms stay intact.
  *
- * Phase 2.2 claimed-field exception: upstream claims email/phone as Login/Identity fields, so
- * identity EMAIL/PHONE auto-offers never fired on real forms (Chrome test form, 2026-12-28).
- * A directly focused claimed node may therefore preempt ONLY for identity EMAIL/PHONE or card
- * expiry -- never username/password/card-number, which stay upstream's.
+ * B1 fix: a directly focused node already claimed by upstream Login/Card/Identity/Fill Assist
+ * MUST NOT preempt upstream -- returning null preserves normal login autofill, card datasets,
+ * and locked-vault Unlock offers on email/phone/cc-exp fields.
  */
 class CustomFieldParserHelper @Inject constructor(
     private val nodeScanner: AutofillNodeScanner = AutofillNodeScanner(),
@@ -43,7 +42,7 @@ class CustomFieldParserHelper @Inject constructor(
         val focusedMatch = nodeScanner.findFocusedEditableNode(
             structure = structure,
             claimedAutofillIds = claimedAutofillIds,
-            allowClaimedFocused = true,
+            allowClaimedFocused = false,
         )
         if (focusedMatch == null) {
             TotpDebugLog.log(
@@ -76,7 +75,7 @@ class CustomFieldParserHelper @Inject constructor(
             "custom parser partition=${viewData != null} matchKind=$matchKind " +
                 "claimed=${focusedMatch.isClaimedByUpstream} " +
                 "claimedCount=${claimedAutofillIds.size} manual=$isManualRequest " +
-                "parentWebsite=$parentWebsite",
+                "hasParentWebsite=${parentWebsite != null}",
         )
         if (viewData == null) return null
         return AutofillPartition.CustomField(
@@ -85,6 +84,7 @@ class CustomFieldParserHelper @Inject constructor(
                 scannedNode = node,
                 isManualRequest = isManualRequest,
                 formNodes = nodeScanner.scanAllEditableNodes(structure),
+                claimedAutofillIds = claimedAutofillIds,
             ),
         )
     }
@@ -100,15 +100,6 @@ class CustomFieldParserHelper @Inject constructor(
         isClaimedByUpstream: Boolean = false,
     ): String? {
         if (isClaimedByUpstream) {
-            // Narrow claimed exception: identity email/phone + card expiry only.
-            // Username/password/card-number focus stays upstream's, manual included.
-            val identityKind = identityFieldMatcher.match(node)
-            if (identityKind == IdentityFieldKind.EMAIL ||
-                identityKind == IdentityFieldKind.PHONE
-            ) {
-                return "identity:$identityKind"
-            }
-            cardExpiryMatcher.match(node)?.let { return "cardExpiry:$it" }
             return null
         }
         if (isManualRequest) return "manual"

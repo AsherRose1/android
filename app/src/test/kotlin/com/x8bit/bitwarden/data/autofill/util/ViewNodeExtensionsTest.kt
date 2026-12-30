@@ -2634,7 +2634,6 @@ private val SUPPORTED_RAW_CARD_EXP_DATE_HINTS: List<String> = listOf(
     "cc_exp",
     "cc-exp",
     "card_expiry",
-    "expiration",
 )
 private val SUPPORTED_RAW_CARDHOLDER_NAME_HINTS: List<String> = listOf(
     "cc_name",

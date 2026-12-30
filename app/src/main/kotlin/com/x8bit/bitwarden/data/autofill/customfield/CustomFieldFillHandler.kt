@@ -38,8 +38,10 @@ sealed class CustomFieldFillOutcome {
  * Fill-time coordinator for both auto-offered fields and the manual picker sheet.
  *
  * Security invariants:
- * - Re-verifies [liveUri] against [PendingCustomFieldFillRequest.expectedUri] on every entry and
- *   again on every manual selection tap.
+ * - Compares the `EXTRA_ASSIST_STRUCTURE` snapshot URI (from the original `onFillRequest()`,
+ *   NOT a freshly captured post-tap structure — S5) against
+ *   [PendingCustomFieldFillRequest.expectedUri] on every entry and again on every manual tap,
+ *   and re-verifies vault item eligibility/URI match before resolving values.
  * - Never logs resolved field values or secrets.
  * - Consumes single-use nonce on completion, rejection, or cancellation.
  * - Never touches clipboard.
@@ -87,13 +89,30 @@ class CustomFieldFillHandler @Inject constructor(
                     return CustomFieldFillOutcome.Rejected
                 }
                 val resolved = vaultGateway.resolveFieldAtFillTime(key = key, liveUri = liveUri)
-                val extras = pending.bindings
-                    .filter { it.autofillId != pending.autofillId }
-                    .mapNotNull { binding ->
-                        vaultGateway.resolveFieldAtFillTime(key = binding.key, liveUri = liveUri)
-                            ?.takeIf { it.value.isNotBlank() }
-                            ?.let { binding.autofillId to it.value }
-                    }
+                // Defense in depth: only resolve secondary bindings when they belong to the same
+                // Identity item and IdentityFillClass as the tapped primary offer (never USERNAME,
+                // Login, Card, or cross-item fields).
+                val primaryIdentityKey = key as? FillFieldKey.IdentityField
+                val primaryClass = primaryIdentityKey?.let { IdentityFillClass.forKind(it.kind) }
+                val extras = if (primaryIdentityKey != null && primaryClass != null) {
+                    val seenKinds = mutableSetOf(primaryIdentityKey.kind)
+                    pending.bindings
+                        .filter { it.autofillId != pending.autofillId }
+                        .mapNotNull { binding ->
+                            val bindingKey = binding.key as? FillFieldKey.IdentityField
+                                ?: return@mapNotNull null
+                            if (bindingKey.cipherId != primaryIdentityKey.cipherId) {
+                                return@mapNotNull null
+                            }
+                            if (bindingKey.kind !in primaryClass.kinds) return@mapNotNull null
+                            if (!seenKinds.add(bindingKey.kind)) return@mapNotNull null
+                            vaultGateway.resolveFieldAtFillTime(key = bindingKey, liveUri = liveUri)
+                                ?.takeIf { it.value.isNotBlank() }
+                                ?.let { binding.autofillId to it.value }
+                        }
+                } else {
+                    emptyList()
+                }
                 pendingFillStore.consume(token)
                 if (resolved == null || resolved.value.isBlank()) {
                     CustomFieldFillOutcome.Rejected
@@ -181,10 +200,8 @@ class CustomFieldFillHandler @Inject constructor(
     }
 
     /**
-     * Wraps a single resolved value into an Android [Dataset] targeting [outcome.autofillId].
-     *
-     * Whole-form readiness: when whole-form ships, add a companion `buildMultiFieldDataset(List<Pair<AutofillId, String>>)`
-     * using the exact same `Field.Builder().setValue(...)` API.
+     * Wraps resolved field values into an Android [Dataset] targeting [outcome.autofillId]
+     * (plus any validated class-scoped [outcome.extraValues]).
      */
     @Suppress("DEPRECATION")
     fun buildResultDataset(outcome: CustomFieldFillOutcome.FillReady): Dataset {

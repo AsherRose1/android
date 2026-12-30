@@ -173,4 +173,100 @@ class CustomFieldFillHandlerTest {
         )
         assertEquals(CustomFieldFillOutcome.Rejected, blockedLogin)
     }
+
+    @Test
+    fun `drops cross-class cross-cipher and username bindings during fill-time resolution`() = runTest {
+        val store = CustomFieldPendingFillStore(clock)
+        val handler = CustomFieldFillHandler(store, vaultGateway)
+        val primaryKey = FillFieldKey.IdentityField("id-1", IdentityFieldKind.FIRST_NAME)
+        val validLastKey = FillFieldKey.IdentityField("id-1", IdentityFieldKind.LAST_NAME)
+        val wrongClassEmailKey = FillFieldKey.IdentityField("id-1", IdentityFieldKind.EMAIL)
+        val wrongCipherLastKey = FillFieldKey.IdentityField("id-2", IdentityFieldKind.LAST_NAME)
+        val usernameKey = FillFieldKey.IdentityField("id-1", IdentityFieldKind.USERNAME)
+
+        val lastId: AutofillId = mockk()
+        val emailId: AutofillId = mockk()
+        val otherCipherId: AutofillId = mockk()
+        val userId: AutofillId = mockk()
+
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.awaitDecryptedVaultReady() } returns true
+        coEvery { vaultGateway.resolveFieldAtFillTime(primaryKey, "https://shop.example.com") } returns
+            resolvedField(primaryKey, "Asher")
+        coEvery { vaultGateway.resolveFieldAtFillTime(validLastKey, "https://shop.example.com") } returns
+            resolvedField(validLastKey, "Rose")
+
+        val token = store.put(
+            mode = PendingFieldFillMode.AUTO_MATCHED_FIELD,
+            preselectedKey = primaryKey,
+            autofillId = autofillId,
+            expectedUri = "https://shop.example.com",
+            bindings = listOf(
+                FieldFillBinding(lastId, validLastKey, false),
+                FieldFillBinding(emailId, wrongClassEmailKey, false),
+                FieldFillBinding(otherCipherId, wrongCipherLastKey, false),
+                FieldFillBinding(userId, usernameKey, false),
+            ),
+        )
+
+        val outcome = handler.resolveInitial(token, "https://shop.example.com")
+        assertEquals(
+            CustomFieldFillOutcome.FillReady(
+                autofillId = autofillId,
+                value = "Asher",
+                extraValues = listOf(lastId to "Rose"),
+            ),
+            outcome,
+        )
+        coVerify(exactly = 0) { vaultGateway.resolveFieldAtFillTime(wrongClassEmailKey, any()) }
+        coVerify(exactly = 0) { vaultGateway.resolveFieldAtFillTime(wrongCipherLastKey, any()) }
+        coVerify(exactly = 0) { vaultGateway.resolveFieldAtFillTime(usernameKey, any()) }
+    }
+
+    @Test
+    fun `identity custom field resolves under browser package fallback (B7)`() = runTest {
+        val store = CustomFieldPendingFillStore(clock)
+        val handler = CustomFieldFillHandler(store, vaultGateway)
+        val customKey = FillFieldKey.IdentityCustomField("id-1", 0, "Father's name")
+        val resolved = resolvedField(customKey, "David")
+
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.awaitDecryptedVaultReady() } returns true
+        coEvery { vaultGateway.resolveFieldAtFillTime(customKey, "androidapp://org.cromite.cromite") } returns resolved
+
+        val token = store.put(
+            mode = PendingFieldFillMode.MANUAL_PICKER,
+            preselectedKey = null,
+            autofillId = autofillId,
+            expectedUri = "androidapp://org.cromite.cromite",
+        )
+        val outcome = handler.resolveManualSelection(
+            token = token,
+            liveUri = "androidapp://org.cromite.cromite",
+            selectedKey = customKey,
+            isBrowserPackageFallback = true,
+        )
+        assertEquals(CustomFieldFillOutcome.FillReady(autofillId, "David"), outcome)
+    }
+
+    @Test
+    fun `pending custom field token expires after 2 minutes (S5)`() {
+        var now = Instant.parse("2026-12-28T12:00:00Z")
+        val mutableClock = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId?) = this
+            override fun instant(): Instant = now
+        }
+        val store = CustomFieldPendingFillStore(mutableClock)
+        val token = store.put(
+            mode = PendingFieldFillMode.MANUAL_PICKER,
+            preselectedKey = null,
+            autofillId = autofillId,
+            expectedUri = "https://portal.example.com",
+        )
+        now = Instant.parse("2026-12-28T12:01:59Z")
+        assertNotNull(store.peek(token))
+        now = Instant.parse("2026-12-28T12:02:01Z")
+        assertNull(store.peek(token))
+    }
 }

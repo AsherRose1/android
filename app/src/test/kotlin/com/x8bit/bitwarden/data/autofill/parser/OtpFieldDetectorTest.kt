@@ -121,7 +121,6 @@ class OtpFieldDetectorTest {
             "mfaToken",
             "authenticator_code",
             "verificationCode",
-            "security_code_field",
             "authCode",
             "passcode",
             "twoFactorCode",
@@ -130,6 +129,41 @@ class OtpFieldDetectorTest {
     fun `matches Tier 2 heuristic positive signals`(signal: String) {
         val result = detector.detect(baseNode(idEntry = signal))
         assertEquals(OtpDetectionResult.Matched(OtpDetectionTier.HEURISTIC), result)
+    }
+
+    @Test
+    fun `rejects card cc-star autocomplete, credit card hints, and bare security code (S3)`() {
+        val traps = listOf(
+            baseNode(htmlTag = "input", htmlAttributes = mapOf("name" to "securityCode", "autocomplete" to "cc-csc")),
+            baseNode(htmlTag = "input", htmlAttributes = mapOf("name" to "securityCode", "autocomplete" to "cc-csc one-time-code")),
+            baseNode(htmlTag = "input", htmlAttributes = mapOf("autocomplete" to "cc-number")),
+            baseNode(htmlTag = "input", htmlAttributes = mapOf("autocomplete" to "cc-exp")),
+            baseNode(htmlTag = "input", htmlAttributes = mapOf("autocomplete" to "cc-exp-month")),
+            baseNode(htmlTag = "input", htmlAttributes = mapOf("autocomplete" to "cc-exp-year")),
+            baseNode(autofillHints = listOf("creditCardSecurityCode", "one-time-code")),
+            baseNode(autofillHints = listOf("cc-csc")),
+            baseNode(idEntry = "security_code_field"),
+            baseNode(htmlTag = "input", htmlAttributes = mapOf("name" to "securityCode")),
+            baseNode(idEntry = "cvv2"),
+            baseNode(idEntry = "cvc2"),
+            baseNode(idEntry = "csc2"),
+        )
+        traps.forEach { trap ->
+            assertEquals(OtpDetectionResult.NotOtp, detector.detect(trap))
+        }
+    }
+
+    @Test
+    fun `rejects single-character HTML maxlength segmented OTP box (B14)`() {
+        val node = baseNode(
+            htmlTag = "input",
+            htmlAttributes = mapOf(
+                "autocomplete" to "one-time-code",
+                "maxlength" to "1",
+                "inputmode" to "numeric",
+            ),
+        )
+        assertEquals(OtpDetectionResult.NotOtp, detector.detect(node))
     }
 
     @Test

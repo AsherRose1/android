@@ -9,17 +9,16 @@ import com.bitwarden.vault.FieldType
 import com.bitwarden.vault.FieldView
 
 /**
- * Extracts fillable `Text` and `Linked` custom fields from active, non-reprompt Login ciphers.
+ * Extracts fillable custom fields from active, non-reprompt ciphers:
+ * - Login ciphers: `FieldType.TEXT` and `FieldType.LINKED` (`100u` Username, `101u` Password).
+ * - Identity ciphers (B7): `FieldType.TEXT` only (never `LINKED` on Identity, preventing
+ *   accidental exposure of SSN/passport/license via Identity linked IDs).
  *
  * Strictly excludes:
- * - `FieldType.HIDDEN` and `FieldType.BOOLEAN` (deferred to Phase 2.5+)
- * - Deleted items (`deletedDate != null`)
+ * - `FieldType.HIDDEN` and `FieldType.BOOLEAN`
+ * - Deleted items (`deletedDate != null`) and archived items (`archivedDate != null`, S10)
  * - Master-password reprompt items (`reprompt != CipherRepromptType.NONE`)
- * - Non-Login ciphers
  * - Fields with blank names or blank resolved values
- *
- * [ASSUMPTION-SDK-1]: In Bitwarden SDK 4.x (`bitwarden_vault`), `FieldView.linkedId` is `UInt?`
- * where `100u` = Login Username and `101u` = Login Password. See Section 0 `[V2]`.
  */
 class CustomFieldResolver @Inject constructor() {
 
@@ -30,7 +29,7 @@ class CustomFieldResolver @Inject constructor() {
     fun resolveLoginCustomFields(cipherView: CipherView): List<ResolvedFillField> {
         val cipherId = cipherView.id ?: return emptyList()
         if (cipherView.type != CipherType.LOGIN) return emptyList()
-        if (cipherView.deletedDate != null) return emptyList()
+        if (cipherView.deletedDate != null || cipherView.archivedDate != null) return emptyList()
         if (cipherView.reprompt != CipherRepromptType.NONE) return emptyList()
 
         val rawFields = cipherView.fields.orEmpty()
@@ -46,6 +45,66 @@ class CustomFieldResolver @Inject constructor() {
                 )?.let(::add)
             }
         }
+    }
+
+    /**
+     * Resolves all eligible `Text` custom fields on an Identity [cipherView] (B7).
+     * Excludes `HIDDEN`, `BOOLEAN`, `LINKED`, deleted, archived, reprompt, and blank fields.
+     */
+    fun resolveIdentityCustomFields(cipherView: CipherView): List<ResolvedFillField> {
+        val cipherId = cipherView.id ?: return emptyList()
+        if (cipherView.type != CipherType.IDENTITY) return emptyList()
+        if (cipherView.deletedDate != null || cipherView.archivedDate != null) return emptyList()
+        if (cipherView.reprompt != CipherRepromptType.NONE) return emptyList()
+
+        val rawFields = cipherView.fields.orEmpty()
+        if (rawFields.isEmpty()) return emptyList()
+
+        return buildList {
+            rawFields.forEachIndexed { index, fieldView ->
+                if (fieldView.type != FieldType.TEXT) return@forEachIndexed
+                val fieldName = fieldView.name?.trim().orEmpty()
+                if (fieldName.isEmpty()) return@forEachIndexed
+                val value = fieldView.value?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                add(
+                    ResolvedFillField(
+                        key = FillFieldKey.IdentityCustomField(
+                            cipherId = cipherId,
+                            fieldIndex = index,
+                            fieldName = fieldName,
+                        ),
+                        cipherId = cipherId,
+                        itemName = cipherView.name,
+                        label = fieldName,
+                        typeLabel = TYPE_LABEL_IDENTITY_CUSTOM_TEXT,
+                        value = value,
+                        sensitivity = FillFieldSensitivity.PLAIN_TEXT,
+                        requiresUriMatch = false,
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Resolves one specific [FillFieldKey.IdentityCustomField] at fill time, verifying the field
+     * name still matches to guard against mid-session item edits.
+     */
+    fun resolveSpecificIdentityCustomField(
+        cipherView: CipherView,
+        key: FillFieldKey.IdentityCustomField,
+    ): ResolvedFillField? {
+        val all = resolveIdentityCustomFields(cipherView)
+        val byIndex = all.firstOrNull { resolved ->
+            val resolvedKey = resolved.key as? FillFieldKey.IdentityCustomField
+                ?: return@firstOrNull false
+            resolvedKey.fieldIndex == key.fieldIndex &&
+                resolvedKey.fieldName.equals(key.fieldName, ignoreCase = true)
+        }
+        if (byIndex != null) return byIndex
+
+        val byName = all.filter { it.label.equals(key.fieldName, ignoreCase = true) }
+        return if (byName.size == 1) byName.first() else null
     }
 
     /**
@@ -167,6 +226,7 @@ class CustomFieldResolver @Inject constructor() {
         const val LINKED_ID_LOGIN_PASSWORD: UInt = 101u
 
         private const val TYPE_LABEL_TEXT = "Custom text"
+        private const val TYPE_LABEL_IDENTITY_CUSTOM_TEXT = "Identity custom text"
         private const val TYPE_LABEL_LINKED_USERNAME = "Linked • Username"
         private const val TYPE_LABEL_LINKED_PASSWORD = "Linked • Password"
     }

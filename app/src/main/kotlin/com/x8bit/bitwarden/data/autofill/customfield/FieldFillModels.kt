@@ -8,23 +8,75 @@ import android.view.autofill.AutofillId
  * Security invariant: SSN, passport number, and driver's license number are deliberately ABSENT
  * from this enum so they can never be resolved, auto-offered, or filled in Phase 2.
  */
-enum class IdentityFieldKind(val defaultDisplayLabel: String) {
-    FIRST_NAME("First name"),
-    MIDDLE_NAME("Middle name"),
-    LAST_NAME("Last name"),
-    FULL_NAME("Full name"),
-    COMPANY("Company"),
-    EMAIL("Email"),
-    PHONE("Phone"),
-    USERNAME("Username"),
-    ADDRESS_1("Address line 1"),
-    ADDRESS_2("Address line 2"),
-    ADDRESS_3("Address line 3"),
-    FULL_ADDRESS("Street address"),
-    CITY("City"),
-    STATE("State / Province"),
-    POSTAL_CODE("Postal code"),
-    COUNTRY("Country"),
+enum class IdentityFieldKind(val defaultDisplayLabel: String, val shortClassChipLabel: String) {
+    FIRST_NAME("First name", "first"),
+    MIDDLE_NAME("Middle name", "middle"),
+    LAST_NAME("Last name", "last"),
+    FULL_NAME("Full name", "full name"),
+    COMPANY("Company", "company"),
+    EMAIL("Email", "email"),
+    PHONE("Phone", "phone"),
+    USERNAME("Username", "username"),
+    ADDRESS_1("Address line 1", "street"),
+    ADDRESS_2("Address line 2", "line 2"),
+    ADDRESS_3("Address line 3", "line 3"),
+    FULL_ADDRESS("Street address", "address"),
+    CITY("City", "city"),
+    STATE("State / Province", "state"),
+    POSTAL_CODE("Postal code", "zip"),
+    COUNTRY("Country", "country"),
+}
+
+/**
+ * Class-scoped multi-field Identity fill groups (replaces whole-form harvesting).
+ *
+ * - [NAME]: first, middle, last, or full name (never mixes split + full name).
+ * - [CONTACT]: email, phone.
+ * - [ADDRESS]: street lines/full address, city, state, postal code, country, company
+ *   (never mixes split lines + full address).
+ * - `USERNAME` is excluded from all multi-field classes (single-field only).
+ * - Cards are NOT handled here; card fills stay exclusively on upstream's `AutofillPartition.Card`.
+ */
+enum class IdentityFillClass(
+    val displayLabel: String,
+    val kinds: Set<IdentityFieldKind>,
+) {
+    NAME(
+        displayLabel = "Name",
+        kinds = setOf(
+            IdentityFieldKind.FIRST_NAME,
+            IdentityFieldKind.MIDDLE_NAME,
+            IdentityFieldKind.LAST_NAME,
+            IdentityFieldKind.FULL_NAME,
+        ),
+    ),
+    CONTACT(
+        displayLabel = "Contact",
+        kinds = setOf(
+            IdentityFieldKind.EMAIL,
+            IdentityFieldKind.PHONE,
+        ),
+    ),
+    ADDRESS(
+        displayLabel = "Address",
+        kinds = setOf(
+            IdentityFieldKind.ADDRESS_1,
+            IdentityFieldKind.ADDRESS_2,
+            IdentityFieldKind.ADDRESS_3,
+            IdentityFieldKind.FULL_ADDRESS,
+            IdentityFieldKind.CITY,
+            IdentityFieldKind.STATE,
+            IdentityFieldKind.POSTAL_CODE,
+            IdentityFieldKind.COUNTRY,
+            IdentityFieldKind.COMPANY,
+        ),
+    ),
+    ;
+
+    companion object {
+        fun forKind(kind: IdentityFieldKind): IdentityFillClass? =
+            entries.firstOrNull { kind in it.kinds }
+    }
 }
 
 /**
@@ -73,6 +125,16 @@ sealed class FillFieldKey {
     data class IdentityField(
         val cipherId: String,
         val kind: IdentityFieldKind,
+    ) : FillFieldKey()
+
+    /**
+     * Points to a `Text` custom field on a vault Identity item by cipher ID, list index, and name.
+     * Re-checked at tap time.
+     */
+    data class IdentityCustomField(
+        val cipherId: String,
+        val fieldIndex: Int,
+        val fieldName: String,
     ) : FillFieldKey()
 
     /**

@@ -137,10 +137,8 @@ class CustomFieldParserHelperTest {
     }
 
     @Test
-    fun `claimed email and phone preempt as identity - Chrome test form regression`() {
-        // Upstream claims email/phone as Login/Identity fields; Phase 2.2 allows these two.
-        assertEquals(
-            "identity:EMAIL",
+    fun `claimed email and phone do not preempt upstream (B1)`() {
+        assertNull(
             helper.classifyMatchKind(
                 node = node(
                     htmlAttributes = mapOf("name" to "email", "type" to "email", "id" to "email"),
@@ -150,14 +148,23 @@ class CustomFieldParserHelperTest {
                 isClaimedByUpstream = true,
             ),
         )
-        assertEquals(
-            "identity:PHONE",
+        assertNull(
             helper.classifyMatchKind(
                 node = node(
                     htmlAttributes = mapOf("name" to "phone", "type" to "tel", "id" to "phone"),
                     autofillHints = listOf("tel"),
                 ),
                 isManualRequest = false,
+                isClaimedByUpstream = true,
+            ),
+        )
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "email", "type" to "email"),
+                    autofillHints = listOf("email"),
+                ),
+                isManualRequest = true,
                 isClaimedByUpstream = true,
             ),
         )
@@ -198,7 +205,7 @@ class CustomFieldParserHelperTest {
     }
 
     @Test
-    fun `cc_exp is a card expiry match claimed or unclaimed`() {
+    fun `cc_exp matches only when unclaimed so claimed card fields stay upstream (B1 and B5)`() {
         val ccExp = node(
             htmlAttributes = mapOf("name" to "cc_exp", "type" to "text", "id" to "cc_exp"),
             autofillHints = listOf("cc-exp"),
@@ -208,8 +215,7 @@ class CustomFieldParserHelperTest {
             "cardExpiry:COMBINED_MM_YY",
             helper.classifyMatchKind(ccExp, isManualRequest = false),
         )
-        assertEquals(
-            "cardExpiry:COMBINED_MM_YY",
+        assertNull(
             helper.classifyMatchKind(ccExp, isManualRequest = false, isClaimedByUpstream = true),
         )
     }

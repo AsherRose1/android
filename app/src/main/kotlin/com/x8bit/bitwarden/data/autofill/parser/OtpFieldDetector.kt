@@ -70,21 +70,21 @@ class OtpFieldDetector {
     fun detect(node: OtpCandidateNode): OtpDetectionResult {
         val preFilter = passesPreFilter(node)
         val password = isPasswordField(node)
+        val card = isCardField(node)
         val result = when {
-            !preFilter || password -> OtpDetectionResult.NotOtp
+            !preFilter || password || card -> OtpDetectionResult.NotOtp
             matchesExplicitHint(node) -> OtpDetectionResult.Matched(OtpDetectionTier.EXPLICIT_HINT)
             else -> matchHeuristics(node, hasSoftTypeRejection = hasSoftTypeRejection(node))
         }
-        val safeAttrs = node.htmlAttributes.entries
-            .filter { it.key.lowercase() in SAFE_HTML_ATTRS }
-            .joinToString(",") { "${it.key}=${it.value.take(60)}" }
+        val htmlType = node.htmlAttribute("type")?.lowercase()
+        val inputMode = node.htmlAttribute("inputmode")?.lowercase()
         TotpDebugLog.log(
-            "detector verdict=$result preFilter=$preFilter password=$password " +
+            "detector verdict=$result preFilter=$preFilter password=$password card=$card " +
                 "softTel=${hasSoftTypeRejection(node)} editable=${node.isEditable} " +
                 "visible=${node.isVisible} enabled=${node.isEnabled} claimed=${node.isAlreadyClaimed} " +
-                "inputType=${node.inputType} maxLen=${node.maxTextLength} hints=${node.autofillHints} " +
-                "idEntry=${node.idEntry} hint=${node.hint?.take(60)} " +
-                "contentDesc=${node.contentDescription?.take(60)} htmlTag=${node.htmlTag} attrs=[$safeAttrs]",
+                "inputType=${node.inputType} maxLen=${resolveMaxLength(node)} " +
+                "hasHints=${node.autofillHints.isNotEmpty()} " +
+                "htmlTag=${node.htmlTag} htmlType=$htmlType inputMode=$inputMode",
         )
         return result
     }
@@ -119,12 +119,32 @@ class OtpFieldDetector {
         return false
     }
 
+    /**
+     * Payment card fields (`cc-*` autocomplete tokens, Android credit-card hints) are never OTP
+     * fields, even if paired with an explicit hint or misleading identifiers like `securityCode`.
+     */
+    private fun isCardField(node: OtpCandidateNode): Boolean {
+        val autocompleteTokens = node.htmlAttribute("autocomplete")
+            ?.lowercase()
+            ?.split(WHITESPACE_REGEX)
+            .orEmpty()
+        if (autocompleteTokens.any { it.startsWith("cc-") || it == "cc" }) return true
+        return node.autofillHints.any { rawHint ->
+            val hint = rawHint.trim().lowercase()
+            hint.startsWith("cc-") ||
+                hint.contains("creditcard") ||
+                hint.contains("credit_card") ||
+                hint.contains("credit-card")
+        }
+    }
+
     private fun passesPreFilter(node: OtpCandidateNode): Boolean {
         if (!node.isEditable || !node.isVisible || !node.isEnabled || node.isAlreadyClaimed) {
             return false
         }
         // Phase 1 is single-field OTP only; avoid truncating 6-8 digit codes into 1-3 char boxes.
-        if (node.maxTextLength in MIN_REJECTED_MAX_LENGTH..MAX_REJECTED_SHORT_LENGTH) {
+        val effectiveMaxLength = resolveMaxLength(node)
+        if (effectiveMaxLength in MIN_REJECTED_MAX_LENGTH..MAX_REJECTED_SHORT_LENGTH) {
             return false
         }
         if (hasRejectedInputType(node.inputType)) {
@@ -234,10 +254,6 @@ class OtpFieldDetector {
         htmlAttributes.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
 
     internal companion object {
-        private val SAFE_HTML_ATTRS = setOf(
-            "type", "name", "id", "autocomplete", "aria-label", "placeholder",
-            "inputmode", "maxlength", "pattern", "readonly",
-        )
         private const val MIN_REJECTED_MAX_LENGTH = 1
         private const val MAX_REJECTED_SHORT_LENGTH = 3
         private const val BARE_CODE_MIN_LENGTH = 6
@@ -282,10 +298,16 @@ class OtpFieldDetector {
         private val BLOCKLIST_REGEXES = listOf(
             Regex("\\bzip\\b"),
             Regex("\\bpostal\\b"),
-            Regex("\\bcvv\\b"),
-            Regex("\\bcvc\\b"),
-            Regex("\\bcsc\\b"),
+            Regex("\\bcvv2?\\b"),
+            Regex("\\bcvc2?\\b"),
+            Regex("\\bcsc2?\\b"),
             Regex("\\bcard\\b"),
+            Regex("\\bcc\\b"),
+            Regex("\\bcardholder\\b"),
+            Regex("\\bcredit\\s+card\\b"),
+            Regex("\\bpayment\\b"),
+            Regex("\\bexpiration\\b"),
+            Regex("\\bexpiry\\b"),
             Regex("\\bphone\\b"),
             Regex("\\btel\\b"),
             Regex("\\btelephone\\b"),
@@ -319,7 +341,6 @@ class OtpFieldDetector {
             Regex("\\bmfa\\b"),
             Regex("\\bauthenticator\\b"),
             Regex("\\bverification\\s+code\\b"),
-            Regex("\\bsecurity\\s+code\\b"),
             Regex("\\bauth\\s+code\\b"),
             Regex("\\bpasscode\\b"),
             Regex("\\bpass\\s+code\\b"),

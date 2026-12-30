@@ -66,6 +66,8 @@ class AutofillProcessorTest {
     private val policyManager: PolicyManager = mockk()
     private val saveInfoBuilder: SaveInfoBuilder = mockk()
     private val settingsRepository: SettingsRepository = mockk()
+    private val totpFillResponseBuilder: TotpFillResponseBuilder = mockk()
+    private val customFieldFillResponseBuilder: com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder = mockk()
 
     private val appInfo: AutofillAppInfo = AutofillAppInfo(
         context = mockk(),
@@ -89,8 +91,8 @@ class AutofillProcessorTest {
             policyManager = policyManager,
             saveInfoBuilder = saveInfoBuilder,
             settingsRepository = settingsRepository,
-            totpFillResponseBuilder = mockk<TotpFillResponseBuilder>(),
-            customFieldFillResponseBuilder = mockk<com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder>(),
+            totpFillResponseBuilder = totpFillResponseBuilder,
+            customFieldFillResponseBuilder = customFieldFillResponseBuilder,
         )
     }
 
@@ -447,7 +449,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -470,7 +472,7 @@ class AutofillProcessorTest {
         verify(exactly = 1) {
             settingsRepository.isAutofillSavePromptDisabled
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -515,12 +517,12 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(autofillAppInfo = appInfo, assistStructure = usernameStructure)
+            parser.parseForSave(autofillAppInfo = appInfo, assistStructure = usernameStructure)
         } returns mockk<AutofillRequest.Fillable> {
             every { toAutofillSaveItem() } returns usernameItem
         }
         every {
-            parser.parse(autofillAppInfo = appInfo, assistStructure = passwordStructure)
+            parser.parseForSave(autofillAppInfo = appInfo, assistStructure = passwordStructure)
         } returns mockk<AutofillRequest.Fillable> {
             every { toAutofillSaveItem() } returns passwordItem
         }
@@ -577,7 +579,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(autofillAppInfo = appInfo, assistStructure = passwordStructure)
+            parser.parseForSave(autofillAppInfo = appInfo, assistStructure = passwordStructure)
         } returns mockk<AutofillRequest.Fillable> {
             every { toAutofillSaveItem() } returns passwordItem
         }
@@ -597,7 +599,7 @@ class AutofillProcessorTest {
 
         // Verify
         verify(exactly = 0) {
-            parser.parse(autofillAppInfo = appInfo, assistStructure = usernameStructure)
+            parser.parseForSave(autofillAppInfo = appInfo, assistStructure = usernameStructure)
         }
         verify(exactly = 1) {
             createAutofillSavedItemIntentSender(
@@ -631,7 +633,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(autofillAppInfo = appInfo, assistStructure = assistStructure)
+            parser.parseForSave(autofillAppInfo = appInfo, assistStructure = assistStructure)
         } returns mockk<AutofillRequest.Fillable> {
             every { toAutofillSaveItem() } returns usernameOnlyItem
         }
@@ -679,12 +681,12 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(autofillAppInfo = appInfo, assistStructure = usernameStructure)
+            parser.parseForSave(autofillAppInfo = appInfo, assistStructure = usernameStructure)
         } returns mockk<AutofillRequest.Fillable> {
             every { toAutofillSaveItem() } returns usernameItem
         }
         every {
-            parser.parse(autofillAppInfo = appInfo, assistStructure = lastStructure)
+            parser.parseForSave(autofillAppInfo = appInfo, assistStructure = lastStructure)
         } returns AutofillRequest.Unfillable
 
         // Test
@@ -729,7 +731,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -746,7 +748,7 @@ class AutofillProcessorTest {
         verify(exactly = 1) {
             settingsRepository.isAutofillSavePromptDisabled
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -781,7 +783,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -818,7 +820,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -835,7 +837,7 @@ class AutofillProcessorTest {
         verify(exactly = 1) {
             settingsRepository.isAutofillSavePromptDisabled
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -972,7 +974,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -995,7 +997,7 @@ class AutofillProcessorTest {
         verify(exactly = 1) {
             settingsRepository.isAutofillSavePromptDisabled
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -1028,7 +1030,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -1045,7 +1047,7 @@ class AutofillProcessorTest {
         verify(exactly = 1) {
             settingsRepository.isAutofillSavePromptDisabled
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -1106,7 +1108,7 @@ class AutofillProcessorTest {
             policyManager.getActivePolicies(PolicyType.ORGANIZATION_DATA_OWNERSHIP)
         } returns emptyList()
         every {
-            parser.parse(
+            parser.parseForSave(
                 autofillAppInfo = appInfo,
                 assistStructure = assistStructure,
             )
@@ -1121,6 +1123,114 @@ class AutofillProcessorTest {
 
         // Verify
         verifyLogged("NO_SAVE_ITEM")
+    }
+
+    @Test
+    fun `null custom field response falls through to upstream fallback partition and SaveInfo (B2)`() = runTest {
+        val fillRequest: FillRequest = mockk { every { id } returns 77 }
+        val customPartition = mockk<AutofillPartition.CustomField>()
+        val upstreamPartition = AutofillPartition.Login(views = emptyList())
+        val fallbackRequest = AutofillRequest.Fillable(
+            ignoreAutofillIds = emptyList(),
+            inlinePresentationSpecs = emptyList(),
+            maxInlineSuggestionsCount = 0,
+            packageName = PACKAGE_NAME,
+            partition = upstreamPartition,
+            uri = "https://example.com",
+            fallbackPartition = null,
+            fallbackUri = null,
+        )
+        val initialRequest = fallbackRequest.copy(
+            partition = customPartition,
+            fallbackPartition = upstreamPartition,
+            fallbackUri = "https://example.com",
+        )
+        val filledData: FilledData = mockk()
+        val saveInfo: SaveInfo = mockk()
+        val upstreamResponse: FillResponse = mockk()
+
+        every { cancellationSignal.setOnCancelListener(any()) } just runs
+        every { parser.parse(appInfo, fillRequest) } returns initialRequest
+        coEvery {
+            customFieldFillResponseBuilder.build(appInfo, initialRequest, customPartition)
+        } returns null
+        coEvery { filledDataBuilder.build(fallbackRequest) } returns filledData
+        every { saveInfoBuilder.build(upstreamPartition, fillRequest, PACKAGE_NAME) } returns saveInfo
+        every { fillResponseBuilder.build(appInfo, filledData, saveInfo) } returns upstreamResponse
+        every { fillCallback.onSuccess(upstreamResponse) } just runs
+
+        autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { fillCallback.onSuccess(upstreamResponse) }
+    }
+
+    @Test
+    fun `null totp response falls through to upstream fallback partition (B2)`() = runTest {
+        val fillRequest: FillRequest = mockk { every { id } returns 78 }
+        val totpPartition = mockk<AutofillPartition.Totp>()
+        val upstreamPartition = AutofillPartition.Card(views = emptyList())
+        val fallbackRequest = AutofillRequest.Fillable(
+            ignoreAutofillIds = emptyList(),
+            inlinePresentationSpecs = emptyList(),
+            maxInlineSuggestionsCount = 0,
+            packageName = PACKAGE_NAME,
+            partition = upstreamPartition,
+            uri = "https://shop.example.com",
+            fallbackPartition = null,
+            fallbackUri = null,
+        )
+        val initialRequest = fallbackRequest.copy(
+            partition = totpPartition,
+            fallbackPartition = upstreamPartition,
+            fallbackUri = "https://shop.example.com",
+        )
+        val filledData: FilledData = mockk()
+        val saveInfo: SaveInfo = mockk()
+        val upstreamResponse: FillResponse = mockk()
+
+        every { cancellationSignal.setOnCancelListener(any()) } just runs
+        every { parser.parse(appInfo, fillRequest) } returns initialRequest
+        coEvery {
+            totpFillResponseBuilder.build(appInfo, initialRequest, totpPartition)
+        } returns null
+        coEvery { filledDataBuilder.build(fallbackRequest) } returns filledData
+        every { saveInfoBuilder.build(upstreamPartition, fillRequest, PACKAGE_NAME) } returns saveInfo
+        every { fillResponseBuilder.build(appInfo, filledData, saveInfo) } returns upstreamResponse
+        every { fillCallback.onSuccess(upstreamResponse) } just runs
+
+        autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { fillCallback.onSuccess(upstreamResponse) }
+    }
+
+    @Test
+    fun `null custom field response with no fallback invokes callback with null (B2)`() = runTest {
+        val fillRequest: FillRequest = mockk { every { id } returns 79 }
+        val customPartition = mockk<AutofillPartition.CustomField>()
+        val initialRequest = AutofillRequest.Fillable(
+            ignoreAutofillIds = emptyList(),
+            inlinePresentationSpecs = emptyList(),
+            maxInlineSuggestionsCount = 0,
+            packageName = PACKAGE_NAME,
+            partition = customPartition,
+            uri = "https://example.com",
+            fallbackPartition = null,
+            fallbackUri = null,
+        )
+
+        every { cancellationSignal.setOnCancelListener(any()) } just runs
+        every { parser.parse(appInfo, fillRequest) } returns initialRequest
+        coEvery {
+            customFieldFillResponseBuilder.build(appInfo, initialRequest, customPartition)
+        } returns null
+        every { fillCallback.onSuccess(null) } just runs
+
+        autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { fillCallback.onSuccess(null) }
     }
 }
 

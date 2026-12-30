@@ -91,6 +91,7 @@ class IdentityFieldResolver @Inject constructor() {
         cipherView.id != null &&
             cipherView.type == CipherType.IDENTITY &&
             cipherView.deletedDate == null &&
+            cipherView.archivedDate == null &&
             cipherView.reprompt == CipherRepromptType.NONE &&
             cipherView.identity != null
 

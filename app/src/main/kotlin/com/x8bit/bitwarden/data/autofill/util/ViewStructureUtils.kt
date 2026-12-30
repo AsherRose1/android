@@ -107,7 +107,7 @@ val SUPPORTED_RAW_CARD_EXP_YEAR_HINT_PATTERNS: List<Regex> = listOf(
  * - "card-exp-date month/year"
  */
 val SUPPORTED_RAW_CARD_EXP_DATE_HINT_PATTERNS: List<Regex> = listOf(
-    "\\b(?i)(?:credit[\\s_-])?(?:(cc|card)[\\s_-])?(?:exp|expiration|expiry)(?:[\\s_-]date)?\\b"
+    "\\b(?i)(?:credit[\\s_-])?(?:(?:cc|card)[\\s_-](?:exp|expiration|expiry)(?:[\\s_-]date)?|(?:exp|expiration|expiry)[\\s_-]date)\\b"
         .toRegex(),
 )
 

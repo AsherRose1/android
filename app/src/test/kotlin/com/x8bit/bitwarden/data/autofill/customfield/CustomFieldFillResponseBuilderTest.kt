@@ -92,13 +92,14 @@ class CustomFieldFillResponseBuilderTest {
 
         assertNull(response)
         verify(exactly = 0) { datasetFactory.buildManualPickerDataset(any(), any(), any(), any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
     fun `unlocked passive focus skips identity decryption when field is not an identity field and returns null on no custom match`() = runTest {
         coEvery { vaultGateway.isVaultLocked() } returns false
         coEvery { vaultGateway.loadUriMatchedLoginCustomFields("https://portal.example.com", any(), any()) } returns emptyList()
+        coEvery { vaultGateway.loadOrderedIdentityFields(any(), any()) } returns emptyList()
 
         val (request, partition) = fillableRequest(
             uri = "https://portal.example.com",
@@ -109,7 +110,9 @@ class CustomFieldFillResponseBuilderTest {
         val response = builder.build(appInfo, request, partition)
 
         assertNull(response)
-        coVerify(exactly = 0) { vaultGateway.loadOrderedIdentityFields(any(), any()) }
+        // B7: Identity items are loaded for non-card-expiry custom candidates so Identity custom
+        // fields (e.g. "father's name") can auto-offer on name match.
+        coVerify(exactly = 1) { vaultGateway.loadOrderedIdentityFields(any(), any()) }
     }
 
     @Test
@@ -174,6 +177,7 @@ class CustomFieldFillResponseBuilderTest {
                 iconRes = any(),
                 inlinePresentationSpec = any(),
                 buildMenuPresentation = any(),
+                bindings = emptyList(),
             )
         } returns mockDataset
 
@@ -196,6 +200,162 @@ class CustomFieldFillResponseBuilderTest {
                 iconRes = any(),
                 inlinePresentationSpec = any(),
                 buildMenuPresentation = any(),
+                bindings = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    fun `identity multi-field class bindings stay disabled by default (S1 and S5) and use honest class labels when enabled (S2)`() = runTest {
+        val firstId = autofillId
+        val lastId: AutofillId = mockk()
+        val focused = AutofillScannedNode(
+            autofillId = firstId,
+            isFocused = true,
+            isEditable = true,
+            isVisible = true,
+            isEnabled = true,
+            autofillType = View.AUTOFILL_TYPE_TEXT,
+            inputType = InputType.TYPE_CLASS_TEXT,
+            maxTextLength = -1,
+            className = "android.widget.EditText",
+            autofillHints = emptyList(),
+            idEntry = "first_name",
+            hint = null,
+            contentDescription = null,
+            htmlTag = "input",
+            htmlAttributes = mapOf("autocomplete" to "given-name"),
+            inheritedWebDomain = "portal.example.com",
+            inheritedWebScheme = "https",
+            width = 200,
+            height = 48,
+            alpha = 1f,
+            windowIndex = 0,
+            appPackage = "com.android.chrome",
+        )
+        val lastNode = focused.copy(
+            autofillId = lastId,
+            isFocused = false,
+            idEntry = "last_name",
+            htmlAttributes = mapOf("autocomplete" to "family-name"),
+        )
+        val viewData = mockk<AutofillView.Data>(relaxed = true) {
+            every { this@mockk.autofillId } returns firstId
+        }
+        val partition = AutofillPartition.CustomField(
+            view = AutofillView.CustomField(
+                data = viewData,
+                scannedNode = focused,
+                isManualRequest = false,
+                formNodes = listOf(focused, lastNode),
+                claimedAutofillIds = emptySet(),
+            ),
+        )
+        val request = mockk<AutofillRequest.Fillable>(relaxed = true) {
+            every { uri } returns "https://portal.example.com"
+            every { this@mockk.partition } returns partition
+            every { inlinePresentationSpecs } returns emptyList()
+            every { maxInlineSuggestionsCount } returns 0
+        }
+        val firstField = ResolvedFillField(
+            key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.FIRST_NAME),
+            cipherId = "id-1",
+            itemName = "Personal",
+            label = "First name",
+            typeLabel = "Identity",
+            value = "Asher",
+            sensitivity = FillFieldSensitivity.PLAIN_TEXT,
+            requiresUriMatch = false,
+        )
+        val lastField = firstField.copy(
+            key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.LAST_NAME),
+            label = "Last name",
+            value = "Rose",
+        )
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.loadUriMatchedLoginCustomFields(any(), any(), any()) } returns emptyList()
+        coEvery { vaultGateway.loadOrderedIdentityFields(any(), any()) } returns listOf(
+            VaultFillItemGroup("id-1", "Personal", "Asher Rose", true, listOf(firstField, lastField)),
+        )
+        val mockDataset: Dataset = mockk(relaxed = true)
+        every {
+            datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any(), any())
+        } returns mockDataset
+
+        // Default shipping mode: disabled -> single-field fill only.
+        runCatching { builder.build(appInfo, request, partition) }
+        verify(exactly = 1) {
+            datasetFactory.buildAutoOfferDataset(
+                context = any(),
+                descriptor = match { it.title == "First name" && it.subtitle == "Personal" },
+                autofillId = firstId,
+                expectedUri = "https://portal.example.com",
+                iconRes = any(),
+                inlinePresentationSpec = any(),
+                buildMenuPresentation = any(),
+                bindings = emptyList(),
+            )
+        }
+
+        // With class-scoped mode explicitly enabled: Name class binds first+last and labels honestly.
+        builder.enableMultiFieldClassBindings = true
+        runCatching { builder.build(appInfo, request, partition) }
+        verify(exactly = 1) {
+            datasetFactory.buildAutoOfferDataset(
+                context = any(),
+                descriptor = match {
+                    it.title == "Name" && it.subtitle == "Personal · fills first, last"
+                },
+                autofillId = firstId,
+                expectedUri = "https://portal.example.com",
+                iconRes = any(),
+                inlinePresentationSpec = any(),
+                buildMenuPresentation = any(),
+                bindings = match { it.size == 2 && it.map { b -> b.autofillId } == listOf(firstId, lastId) },
+            )
+        }
+    }
+
+    @Test
+    fun `identity custom field auto-offers on name match even when built-in identity matcher returns null (B7)`() = runTest {
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.loadUriMatchedLoginCustomFields(any(), any(), any()) } returns emptyList()
+        val customField = ResolvedFillField(
+            key = FillFieldKey.IdentityCustomField("id-1", 0, "Father's name"),
+            cipherId = "id-1",
+            itemName = "Personal",
+            label = "Father's name",
+            typeLabel = "Identity custom text",
+            value = "David",
+            sensitivity = FillFieldSensitivity.PLAIN_TEXT,
+            requiresUriMatch = false,
+        )
+        coEvery { vaultGateway.loadOrderedIdentityFields(any(), any()) } returns listOf(
+            VaultFillItemGroup("id-1", "Personal", "Asher Rose", true, listOf(customField)),
+        )
+        val mockDataset: Dataset = mockk(relaxed = true)
+        every {
+            datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any(), any())
+        } returns mockDataset
+
+        val (request, partition) = fillableRequest(
+            uri = "https://portal.example.com",
+            isManualRequest = false,
+            htmlAttributes = mapOf("name" to "father_name"),
+        )
+        runCatching { builder.build(appInfo, request, partition) }
+        verify(exactly = 1) {
+            datasetFactory.buildAutoOfferDataset(
+                context = any(),
+                descriptor = match {
+                    it.key == customField.key && it.title == "Father's name" && it.subtitle == "Personal"
+                },
+                autofillId = autofillId,
+                expectedUri = "https://portal.example.com",
+                iconRes = any(),
+                inlinePresentationSpec = any(),
+                buildMenuPresentation = any(),
+                bindings = emptyList(),
             )
         }
     }

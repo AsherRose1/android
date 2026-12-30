@@ -81,6 +81,7 @@ class TotpPendingFillStore @Inject constructor(
 
     private companion object {
         private const val MAX_ENTRIES = 64
-        private val ENTRY_TTL: Duration = Duration.ofMinutes(5)
+        // S5: tightened from 5 min to 2 min (still enough for physical-keypad unlock).
+        private val ENTRY_TTL: Duration = Duration.ofMinutes(2)
     }
 }

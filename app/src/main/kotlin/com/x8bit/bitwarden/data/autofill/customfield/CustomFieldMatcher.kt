@@ -29,7 +29,9 @@ data class CustomFieldMatchResult(
  * - Never matches noisy target views (search, query, comment, captcha, omnibox, etc.).
  * - Never auto-matches generic custom field names (`id`, `key`, `note`, `name`, `code`, etc.) —
  *   those remain available via the manual picker only.
- * - `LINKED_PASSWORD` fields require [CustomFieldMatchTier.TIER_A_EXACT] and never use Tier B.
+ * - `LINKED_PASSWORD` fields require an explicit password input AND [CustomFieldMatchTier.TIER_A_EXACT]
+ *   against structural identifiers (`id`/`name`/`idEntry`), never plaintext inputs or attacker-facing
+ *   labels like `placeholder`/`aria-label`. They remain available in the manual picker (masked).
  * - Tier B requires normalized token length >= 3.
  */
 class CustomFieldMatcher @Inject constructor() {
@@ -56,7 +58,13 @@ class CustomFieldMatcher @Inject constructor() {
         }
 
         val exactLowerTargets = rawTargetAttributes.map { it.trim().lowercase() }.toSet()
+        val exactStructuralTargets = listOfNotNull(
+            node.htmlAttribute("id"),
+            node.htmlAttribute("name"),
+            node.idEntry?.substringAfterLast('/'),
+        ).map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         val normalizedTargetSet = normalizedTargets.toSet()
+        val isPasswordTarget = isPasswordInput(node)
 
         val tierAMatches = mutableListOf<CustomFieldMatchResult>()
         val tierBMatches = mutableListOf<CustomFieldMatchResult>()
@@ -68,6 +76,20 @@ class CustomFieldMatcher @Inject constructor() {
             if (normalizedFieldName in GENERIC_FIELD_NAME_BLOCKLIST) continue
 
             val exactFieldLower = rawFieldName.lowercase()
+            // Linked-Password MUST NEVER be auto-offered into a plaintext (non-password) input,
+            // and requires an exact match on id/name/idEntry (not placeholder/aria-label).
+            if (field.sensitivity == FillFieldSensitivity.LINKED_PASSWORD) {
+                if (isPasswordTarget && exactFieldLower in exactStructuralTargets) {
+                    tierAMatches.add(
+                        CustomFieldMatchResult(
+                            field = field,
+                            tier = CustomFieldMatchTier.TIER_A_EXACT,
+                        ),
+                    )
+                }
+                continue
+            }
+
             if (exactFieldLower in exactLowerTargets) {
                 tierAMatches.add(
                     CustomFieldMatchResult(
@@ -75,11 +97,6 @@ class CustomFieldMatcher @Inject constructor() {
                         tier = CustomFieldMatchTier.TIER_A_EXACT,
                     ),
                 )
-                continue
-            }
-
-            // Linked-Password is STRICTLY Tier A exact-only.
-            if (field.sensitivity == FillFieldSensitivity.LINKED_PASSWORD) {
                 continue
             }
 
@@ -94,6 +111,22 @@ class CustomFieldMatcher @Inject constructor() {
         }
 
         return tierAMatches + tierBMatches
+    }
+
+    private fun isPasswordInput(node: AutofillScannedNode): Boolean {
+        if (node.htmlAttribute("type")?.equals("password", ignoreCase = true) == true) return true
+        if (node.inputType != InputType.TYPE_NULL) {
+            val typeClass = node.inputType and InputType.TYPE_MASK_CLASS
+            if (typeClass == InputType.TYPE_CLASS_TEXT) {
+                val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+                if (variation in PASSWORD_TEXT_VARIATIONS) return true
+            }
+            if (typeClass == InputType.TYPE_CLASS_NUMBER) {
+                val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+                if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) return true
+            }
+        }
+        return false
     }
 
     private fun passesTargetPreFilter(node: AutofillScannedNode): Boolean {
@@ -131,6 +164,12 @@ class CustomFieldMatcher @Inject constructor() {
         private val CAMEL_LOWER_UPPER = Regex("([a-z])([A-Z])")
         private val CAMEL_ACRONYM = Regex("([A-Z]+)([A-Z][a-z])")
         private val ANDROID_VIEW_PREFIX = Regex("^(et|edt|tv|txt|input|field|edittext)\\s+")
+
+        private val PASSWORD_TEXT_VARIATIONS = setOf(
+            InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+        )
 
         private val REJECTED_HTML_TYPES = setOf(
             "search",
@@ -197,8 +236,11 @@ class CustomFieldMatcher @Inject constructor() {
             "email",
         )
 
+        private val POSSESSIVE_APOSTROPHE = Regex("['\u2019]s\\b")
+
         internal fun normalizeConservative(raw: String): String {
             val split = raw
+                .replace(POSSESSIVE_APOSTROPHE, "")
                 .replace(CAMEL_ACRONYM, "$1 $2")
                 .replace(CAMEL_LOWER_UPPER, "$1 $2")
             return split
