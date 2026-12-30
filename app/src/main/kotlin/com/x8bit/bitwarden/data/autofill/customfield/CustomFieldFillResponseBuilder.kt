@@ -48,8 +48,9 @@ class CustomFieldFillResponseBuilder @Inject constructor(
      * the saved `AssistStructure` snapshot from `onFillRequest()`, never a live post-tap
      * structure; snapshot-only verification (with inherent within-class CSS-hidden/off-screen
      * residual risk) is explicitly accepted while [IdentityClassFillPlanner] enforces same-origin,
-     * duplicate-kind, hierarchy visibility, size >= 16, alpha > 0, unclaimed-secondary, no
-     * split+full mixing checks, and honest class chip labels.
+     * duplicate-kind, hierarchy visibility, size >= 16, alpha > 0, identity-only (allowing
+     * upstream Identity claims while blocking card/password/login-email/OTP/non-contact username),
+     * no split+full mixing checks, and honest class chip labels.
      */
     internal var enableMultiFieldClassBindings: Boolean = true
 
@@ -150,6 +151,64 @@ class CustomFieldFillResponseBuilder @Inject constructor(
             orderedCardExpiryFields = orderedCardExpiryFields,
         )
 
+        val offerPlans: List<Pair<AutoOfferFieldDescriptor, ClassScopedIdentityPlan?>> =
+            if (autoOffers.isNotEmpty()) {
+                autoOffers.map { offer ->
+                    val plan = if (enableMultiFieldClassBindings) {
+                        identityClassFillPlanner.plan(
+                            offer = offer,
+                            focusedNode = view.scannedNode,
+                            formNodes = view.formNodes,
+                            claimedAutofillIds = view.claimedAutofillIds,
+                            orderedIdentityFields = orderedIdentityFields,
+                            blockedSecondaryAutofillIds = view.blockedSecondaryAutofillIds,
+                            loginUsernameAutofillIds = view.loginUsernameAutofillIds,
+                        )
+                    } else {
+                        null
+                    }
+                    offer to plan
+                }
+            } else if (
+                enableMultiFieldClassBindings &&
+                matchedIdentityKind != null &&
+                IdentityFillClass.forKind(matchedIdentityKind) != null &&
+                orderedIdentityFields.isNotEmpty()
+            ) {
+                // Handle focused class fields with no stored value (e.g., empty ADDRESS_2):
+                // if other fields in the same Identity class have values, offer the class dataset
+                // instead of returning null.
+                orderedIdentityFields
+                    .filter { it.key is FillFieldKey.IdentityField && it.value.isNotBlank() }
+                    .distinctBy { it.cipherId }
+                    .take(FieldMatchCoordinator.MAX_IDENTITY_AUTO_OFFERS)
+                    .mapNotNull { seed ->
+                        val syntheticOffer = AutoOfferFieldDescriptor(
+                            key = FillFieldKey.IdentityField(seed.cipherId, matchedIdentityKind),
+                            title = matchedIdentityKind.defaultDisplayLabel,
+                            subtitle = seed.itemName,
+                            sensitivity = FillFieldSensitivity.PLAIN_TEXT,
+                            requiresUriMatch = false,
+                        )
+                        val plan = identityClassFillPlanner.plan(
+                            offer = syntheticOffer,
+                            focusedNode = view.scannedNode,
+                            formNodes = view.formNodes,
+                            claimedAutofillIds = view.claimedAutofillIds,
+                            orderedIdentityFields = orderedIdentityFields,
+                            blockedSecondaryAutofillIds = view.blockedSecondaryAutofillIds,
+                            loginUsernameAutofillIds = view.loginUsernameAutofillIds,
+                        )
+                        if (plan != null && plan.bindings.isNotEmpty()) {
+                            syntheticOffer to plan
+                        } else {
+                            null
+                        }
+                    }
+            } else {
+                emptyList()
+            }
+
         TotpDebugLog.log(
             "custom builder locked=false manual=$isManualRequest " +
                 "identityKind=$matchedIdentityKind " +
@@ -158,8 +217,11 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                 "identityFields=${orderedIdentityFields.size} " +
                 "cardExpiryFields=${orderedCardExpiryFields.size} " +
                 "autoOffers=${autoOffers.size} " +
-                "offerKinds=${autoOffers.map { offer ->
-                    when (val key = offer.key) {
+                "emptyFocusOffers=${if (autoOffers.isEmpty()) offerPlans.size else 0} " +
+                "inlineSpecs=${inlineSpecs.size} maxInline=$maxInline " +
+                "hasTrailing=${trailingDataset != null} " +
+                "offerKinds=${offerPlans.map { (offer, plan) ->
+                    when (val key = plan?.bindings?.firstOrNull()?.key ?: offer.key) {
                         is FillFieldKey.IdentityField -> "identity:${key.kind}"
                         is FillFieldKey.IdentityCustomField -> "identityCustomField"
                         is FillFieldKey.LoginCustomField -> "loginCustomField"
@@ -167,7 +229,7 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                     }
                 }}",
         )
-        if (autoOffers.isEmpty() && !isManualRequest) {
+        if (offerPlans.isEmpty() && !isManualRequest) {
             TotpDebugLog.log("custom builder responseNull=true reason=noAutoOffersPassive")
             return null
         }
@@ -175,7 +237,7 @@ class CustomFieldFillResponseBuilder @Inject constructor(
         val responseBuilder = FillResponse.Builder()
         var specIndex = 0
 
-        for (offer in autoOffers) {
+        for ((offer, classPlan) in offerPlans) {
             val spec = if (specIndex < maxInline) {
                 inlineSpecs.getOrNull(specIndex) ?: inlineSpecs.lastOrNull()
             } else {
@@ -189,28 +251,21 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                 is FillFieldKey.CardExpiry -> BitwardenDrawable.ic_payment_card
                 is FillFieldKey.LoginCustomField -> iconRes
             }
-            val classPlan = if (enableMultiFieldClassBindings) {
-                identityClassFillPlanner.plan(
-                    offer = offer,
-                    focusedNode = view.scannedNode,
-                    formNodes = view.formNodes,
-                    claimedAutofillIds = view.claimedAutofillIds,
-                    orderedIdentityFields = orderedIdentityFields,
-                )
-            } else {
-                null
-            }
-            val bindings = if (classPlan != null && classPlan.bindings.size > 1) {
+            val usePlan = classPlan != null &&
+                (classPlan.bindings.size > 1 || !classPlan.focusedHasValue)
+            val bindings = if (usePlan) {
                 TotpDebugLog.log(
                     "custom classFill class=${classPlan.fillClass} " +
+                        "focusedHasValue=${classPlan.focusedHasValue} " +
                         "bindings=${classPlan.bindings.size} kinds=${classPlan.boundKinds}",
                 )
                 classPlan.bindings
             } else {
                 emptyList()
             }
-            val honestDescriptor = if (classPlan != null && bindings.size > 1) {
+            val honestDescriptor = if (usePlan) {
                 offer.copy(
+                    key = classPlan.bindings.first().key,
                     title = classPlan.chipTitle,
                     subtitle = classPlan.chipSubtitle,
                 )
@@ -243,7 +298,7 @@ class CustomFieldFillResponseBuilder @Inject constructor(
                     autofillId = autofillId,
                     expectedUri = uri,
                     isVaultLocked = false,
-                    hasAutoOffersAlongside = autoOffers.isNotEmpty(),
+                    hasAutoOffersAlongside = offerPlans.isNotEmpty(),
                     iconRes = iconRes,
                     inlinePresentationSpec = spec,
                     buildMenuPresentation = buildMenuPresentation,

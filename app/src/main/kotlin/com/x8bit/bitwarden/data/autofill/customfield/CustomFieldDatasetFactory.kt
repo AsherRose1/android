@@ -39,10 +39,21 @@ class CustomFieldDatasetFactory @Inject constructor(
         buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -> RemoteViews,
         bindings: List<FieldFillBinding> = emptyList(),
     ): Dataset {
+        // When the focused field itself has no stored value (e.g., focused ADDRESS_2 blank while
+        // street/city/state/postal are populated), keep `autofillId` as the presentation anchor so
+        // the chip appears on the focused field, while setting the pending fill's primary target
+        // to the first bound sibling (matching `descriptor.key`).
+        val primaryAutofillId = if (
+            bindings.isNotEmpty() && bindings.none { it.autofillId == autofillId }
+        ) {
+            bindings.first().autofillId
+        } else {
+            autofillId
+        }
         val token = pendingFillStore.put(
             mode = PendingFieldFillMode.AUTO_MATCHED_FIELD,
             preselectedKey = descriptor.key,
-            autofillId = autofillId,
+            autofillId = primaryAutofillId,
             expectedUri = expectedUri,
             bindings = bindings,
         )
@@ -163,7 +174,16 @@ class CustomFieldDatasetFactory @Inject constructor(
         val builder = Dataset.Builder(presentations)
             .setAuthentication(authIntentSender)
         (listOf(autofillId) + extraAutofillIds).distinct().forEach { id ->
-            builder.setField(id, Field.Builder().setPresentations(presentations).build())
+            // Explicit setFilter(null) creates DatasetFieldFilter(null) to disable AOSP FillUi
+            // filtering while typing/backspacing on an active auth-gated response (no field value
+            // is ever attached here). Note: this cannot force Chrome to re-issue onFillRequest().
+            builder.setField(
+                id,
+                Field.Builder()
+                    .setPresentations(presentations)
+                    .setFilter(null)
+                    .build(),
+            )
         }
         return builder.build()
     }

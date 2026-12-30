@@ -2,6 +2,7 @@ package com.x8bit.bitwarden.data.autofill.customfield
 
 import android.view.autofill.AutofillId
 import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import javax.inject.Inject
 
 /**
@@ -13,6 +14,7 @@ data class ClassScopedIdentityPlan(
     val boundKinds: List<IdentityFieldKind>,
     val chipTitle: String,
     val chipSubtitle: String,
+    val focusedHasValue: Boolean = true,
 )
 
 /**
@@ -22,7 +24,7 @@ data class ClassScopedIdentityPlan(
  * - [IdentityFillClass.ADDRESS]: street lines / full address / city / state / postal / country /
  *   company (no split+full mixing)
  * - `USERNAME` is never included in multi-field fills.
- * - Card fields stay strictly on upstream's `AutofillPartition.Card` path.
+ * - Card, password, login-email, and OTP fields are never bound as class secondaries.
  *
  * Safety filters enforced on every secondary (non-focused) node:
  * 1. Hierarchy-visible (`isVisible`, which already checks all ancestor nodes), enabled, editable.
@@ -30,7 +32,10 @@ data class ClassScopedIdentityPlan(
  *    non-zero `alpha > 0f`.
  * 3. Same-origin as the focused node (matching `windowIndex`, scheme + domain for web nodes, or
  *    null domain + matching `appPackage` for native app nodes).
- * 4. Not claimed by upstream (`autofillId !in claimedAutofillIds`).
+ * 4. Identity-kind only (not in `blockedSecondaryAutofillIds`, not in `loginUsernameAutofillIds`
+ *    for non-CONTACT classes, and no password/card/OTP semantics). Upstream Identity claims (even
+ *    hard-claimed ones) ARE allowed as class secondaries because upstream claiming an identity
+ *    field does not mean upstream fills it when `IdentityAutofill` is off or unmatched.
  * 5. No duplicate-kind piggybacking: if two or more candidate nodes share a kind inside the class,
  *    bind neither secondary node for that kind.
  *
@@ -50,6 +55,8 @@ class IdentityClassFillPlanner @Inject constructor(
         formNodes: List<AutofillScannedNode>,
         claimedAutofillIds: Set<AutofillId>,
         orderedIdentityFields: List<ResolvedFillField>,
+        blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
+        loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
     ): ClassScopedIdentityPlan? {
         val offerKey = offer.key as? FillFieldKey.IdentityField ?: return null
         val fillClass = IdentityFillClass.forKind(offerKey.kind) ?: return null
@@ -64,36 +71,74 @@ class IdentityClassFillPlanner @Inject constructor(
             }
             .toMap()
 
-        val focusedField = availableFieldsByKind[offerKey.kind] ?: return null
+        val focusedField = availableFieldsByKind[offerKey.kind]
+        val focusedHasValue = focusedField != null
         val excludedIncompatibleKinds = incompatibleKindsFor(offerKey.kind)
 
-        // Collect all eligible same-origin, visible, sized, unclaimed secondary nodes in this class.
+        // Collect all eligible same-origin, visible, sized, identity-only secondary nodes in this
+        // class. Upstream Identity claims (including hard-claimed ones) are permitted; Card,
+        // Login.Password, Login.Email, Totp, and non-CONTACT Login.Username claims are blocked.
         val candidatesByKind = LinkedHashMap<IdentityFieldKind, MutableList<AutofillScannedNode>>()
+        val skipCounts = LinkedHashMap<String, Int>()
+        fun recordSkip(reason: String) {
+            skipCounts[reason] = (skipCounts[reason] ?: 0) + 1
+        }
         val seenIds = mutableSetOf(focusedId)
         for (node in formNodes) {
             val id = node.autofillId ?: continue
             if (!seenIds.add(id)) continue
-            if (!isSafeSecondaryNode(node, focusedNode, claimedAutofillIds)) continue
-            val kind = identityFieldMatcher.match(node) ?: continue
-            if (kind !in fillClass.kinds) continue
-            if (kind == offerKey.kind || kind in excludedIncompatibleKinds) continue
+            val skipReason = secondarySkipReason(
+                node = node,
+                focusedNode = focusedNode,
+                fillClass = fillClass,
+                blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+                loginUsernameAutofillIds = loginUsernameAutofillIds,
+            )
+            if (skipReason != null) {
+                recordSkip(skipReason)
+                continue
+            }
+            val kind = identityFieldMatcher.match(node)
+            if (kind == null) {
+                recordSkip("unmatchedKind")
+                continue
+            }
+            if (kind !in fillClass.kinds) {
+                recordSkip("otherClass")
+                continue
+            }
+            if (kind == offerKey.kind || kind in excludedIncompatibleKinds) {
+                recordSkip("incompatible")
+                continue
+            }
             candidatesByKind.getOrPut(kind) { mutableListOf() }.add(node)
         }
 
-        val bindings = mutableListOf(
-            FieldFillBinding(
-                autofillId = focusedId,
-                key = focusedField.key,
-                requiresUriMatch = false,
-            ),
-        )
-        val boundKinds = mutableListOf(offerKey.kind)
+        val bindings = mutableListOf<FieldFillBinding>()
+        val boundKinds = mutableListOf<IdentityFieldKind>()
+        if (focusedField != null) {
+            bindings.add(
+                FieldFillBinding(
+                    autofillId = focusedId,
+                    key = focusedField.key,
+                    requiresUriMatch = false,
+                ),
+            )
+            boundKinds.add(offerKey.kind)
+        }
 
         // Bind a secondary kind ONLY if exactly one safe candidate matched it and the cipher
         // has a non-blank value for that kind.
         for ((kind, nodes) in candidatesByKind) {
-            if (nodes.size != 1) continue
-            val field = availableFieldsByKind[kind] ?: continue
+            if (nodes.size != 1) {
+                recordSkip("duplicateKind")
+                continue
+            }
+            val field = availableFieldsByKind[kind]
+            if (field == null) {
+                recordSkip("noValue")
+                continue
+            }
             val id = nodes.single().autofillId ?: continue
             bindings.add(
                 FieldFillBinding(
@@ -105,9 +150,20 @@ class IdentityClassFillPlanner @Inject constructor(
             boundKinds.add(kind)
         }
 
-        val isMultiField = bindings.size > 1
-        val chipTitle = if (isMultiField) fillClass.displayLabel else offer.title
-        val chipSubtitle = if (isMultiField) {
+        if (formNodes.size > 1) {
+            TotpDebugLog.log(
+                "custom classPlan class=$fillClass focusedHasValue=$focusedHasValue " +
+                    "bindings=${bindings.size} kinds=$boundKinds " +
+                    "totalNodes=${formNodes.size} claimedCount=${claimedAutofillIds.size} " +
+                    "blockedCount=${blockedSecondaryAutofillIds.size} skips=$skipCounts",
+            )
+        }
+
+        if (bindings.isEmpty()) return null
+
+        val useClassLabel = bindings.size > 1 || !focusedHasValue
+        val chipTitle = if (useClassLabel) fillClass.displayLabel else offer.title
+        val chipSubtitle = if (useClassLabel) {
             val kindSummary = boundKinds.joinToString(", ") { it.shortClassChipLabel }
             "${offer.subtitle} · fills $kindSummary"
         } else {
@@ -120,22 +176,68 @@ class IdentityClassFillPlanner @Inject constructor(
             boundKinds = boundKinds,
             chipTitle = chipTitle,
             chipSubtitle = chipSubtitle,
+            focusedHasValue = focusedHasValue,
         )
     }
 
     internal fun isSafeSecondaryNode(
         node: AutofillScannedNode,
         focusedNode: AutofillScannedNode,
-        claimedAutofillIds: Set<AutofillId>,
-    ): Boolean {
-        val id = node.autofillId ?: return false
-        if (id in claimedAutofillIds) return false
-        if (!node.isEditable || !node.isVisible || !node.isEnabled) return false
-        if (node.width < MIN_FIELD_DIMENSION_PX || node.height < MIN_FIELD_DIMENSION_PX) {
-            return false
+        fillClass: IdentityFillClass,
+        blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
+        loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
+    ): Boolean = secondarySkipReason(
+        node = node,
+        focusedNode = focusedNode,
+        fillClass = fillClass,
+        blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+        loginUsernameAutofillIds = loginUsernameAutofillIds,
+    ) == null
+
+    private fun secondarySkipReason(
+        node: AutofillScannedNode,
+        focusedNode: AutofillScannedNode,
+        fillClass: IdentityFillClass,
+        blockedSecondaryAutofillIds: Set<AutofillId>,
+        loginUsernameAutofillIds: Set<AutofillId>,
+    ): String? {
+        val id = node.autofillId ?: return "noId"
+        if (id in blockedSecondaryAutofillIds) return "blockedClaim"
+        if (fillClass != IdentityFillClass.CONTACT && id in loginUsernameAutofillIds) {
+            return "blockedLoginUsername"
         }
-        if (node.alpha <= 0f) return false
-        return isSameOrigin(node, focusedNode)
+        if (isForbiddenSecondarySemantics(node)) return "forbiddenSem"
+        if (!node.isEditable || !node.isVisible || !node.isEnabled) return "notVisOrEditable"
+        if (node.width < MIN_FIELD_DIMENSION_PX || node.height < MIN_FIELD_DIMENSION_PX) {
+            return "tooSmall"
+        }
+        if (node.alpha <= 0f) return "zeroAlpha"
+        if (!isSameOrigin(node, focusedNode)) return "diffOrigin"
+        return null
+    }
+
+    private fun isForbiddenSecondarySemantics(node: AutofillScannedNode): Boolean {
+        val htmlType = node.htmlAttribute("type")?.lowercase()
+        if (htmlType == "password") return true
+        val hintTokens = buildList {
+            node.autofillHints.forEach { add(it.trim().lowercase()) }
+            node.htmlAttribute("autocomplete")
+                ?.lowercase()
+                ?.split(WHITESPACE_REGEX)
+                ?.forEach { if (it.isNotBlank()) add(it) }
+        }
+        return hintTokens.any { token ->
+            token.contains("password") ||
+                token.startsWith("cc-") ||
+                token == "cc" ||
+                token.contains("creditcard") ||
+                token.contains("credit_card") ||
+                token.contains("credit-card") ||
+                token == "one-time-code" ||
+                token == "2faappotpcode" ||
+                token == "emailotpcode" ||
+                token.startsWith("smsotpcode")
+        }
     }
 
     internal fun isSameOrigin(
@@ -194,5 +296,6 @@ class IdentityClassFillPlanner @Inject constructor(
     internal companion object {
         const val MIN_FIELD_DIMENSION_PX = 16
         private const val DEFAULT_SCHEME = "https"
+        private val WHITESPACE_REGEX = Regex("\\s+")
     }
 }

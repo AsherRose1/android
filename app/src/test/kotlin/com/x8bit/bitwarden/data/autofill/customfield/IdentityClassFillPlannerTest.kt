@@ -200,7 +200,7 @@ class IdentityClassFillPlannerTest {
     }
 
     @Test
-    fun `rejects invisible, tiny, zero-alpha, cross-origin, cross-window, claimed, and duplicate secondary fields`() {
+    fun `rejects invisible, tiny, zero-alpha, cross-origin, and cross-window secondary fields`() {
         val emailId: AutofillId = mockk()
         val hiddenPhoneId: AutofillId = mockk()
         val tinyPhoneId: AutofillId = mockk()
@@ -209,7 +209,6 @@ class IdentityClassFillPlannerTest {
         val crossDomainPhoneId: AutofillId = mockk()
         val crossSchemePhoneId: AutofillId = mockk()
         val crossWindowPhoneId: AutofillId = mockk()
-        val claimedPhoneId: AutofillId = mockk()
 
         val focused = node(id = emailId, autocomplete = "email").copy(isFocused = true)
         val formNodes = listOf(
@@ -221,7 +220,6 @@ class IdentityClassFillPlannerTest {
             node(id = crossDomainPhoneId, autocomplete = "tel", domain = "evil.example.com"),
             node(id = crossSchemePhoneId, autocomplete = "tel", scheme = "http"),
             node(id = crossWindowPhoneId, autocomplete = "tel", windowIndex = 1),
-            node(id = claimedPhoneId, autocomplete = "tel"),
         )
         val fields = listOf(
             identityField(kind = IdentityFieldKind.EMAIL),
@@ -232,12 +230,273 @@ class IdentityClassFillPlannerTest {
             offer = offerFor(IdentityFieldKind.EMAIL),
             focusedNode = focused,
             formNodes = formNodes,
-            claimedAutofillIds = setOf(claimedPhoneId),
+            claimedAutofillIds = emptySet(),
             orderedIdentityFields = fields,
         )!!
         assertEquals(listOf(IdentityFieldKind.EMAIL), plan.boundKinds)
         assertEquals("Email", plan.chipTitle)
         assertEquals("Personal", plan.chipSubtitle)
+    }
+
+    @Test
+    fun `ADDRESS class binds hard-claimed identity city state postal siblings`() {
+        val addr1Id: AutofillId = mockk()
+        val cityId: AutofillId = mockk()
+        val stateId: AutofillId = mockk()
+        val zipId: AutofillId = mockk()
+        val hiddenStateId: AutofillId = mockk()
+
+        val focused = node(id = addr1Id, autocomplete = "address-line1").copy(isFocused = true)
+        val formNodes = listOf(
+            focused,
+            node(id = cityId, autocomplete = "address-level2"),
+            node(id = stateId, autocomplete = "address-level1"),
+            node(id = zipId, autocomplete = "postal-code"),
+            node(id = hiddenStateId, autocomplete = "address-level1", isVisible = false),
+        )
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.ADDRESS_1),
+            identityField(kind = IdentityFieldKind.CITY),
+            identityField(kind = IdentityFieldKind.STATE),
+            identityField(kind = IdentityFieldKind.POSTAL_CODE),
+        )
+
+        val plan = planner.plan(
+            offer = offerFor(IdentityFieldKind.ADDRESS_1),
+            focusedNode = focused,
+            formNodes = formNodes,
+            claimedAutofillIds = setOf(cityId, stateId, zipId),
+            orderedIdentityFields = fields,
+            blockedSecondaryAutofillIds = emptySet(),
+            loginUsernameAutofillIds = emptySet(),
+        )!!
+        assertEquals(IdentityFillClass.ADDRESS, plan.fillClass)
+        assertEquals(
+            listOf(
+                IdentityFieldKind.ADDRESS_1,
+                IdentityFieldKind.CITY,
+                IdentityFieldKind.STATE,
+                IdentityFieldKind.POSTAL_CODE,
+            ),
+            plan.boundKinds,
+        )
+        assertEquals(listOf(addr1Id, cityId, stateId, zipId), plan.bindings.map { it.autofillId })
+        assertEquals("Address", plan.chipTitle)
+        assertEquals("Personal · fills street, city, state, zip", plan.chipSubtitle)
+    }
+
+    @Test
+    fun `never binds card password login-email OTP or non-contact login-username secondaries`() {
+        val addr1Id: AutofillId = mockk()
+        val cityBlockedId: AutofillId = mockk()
+        val stateLoginUserId: AutofillId = mockk()
+        val zipPasswordAttrId: AutofillId = mockk()
+        val countryCardAttrId: AutofillId = mockk()
+        val companyOtpAttrId: AutofillId = mockk()
+        val addr2SmsOtpAttrId: AutofillId = mockk()
+        val validZipId: AutofillId = mockk()
+
+        val focused = node(id = addr1Id, autocomplete = "address-line1").copy(isFocused = true)
+        val formNodes = listOf(
+            focused,
+            node(id = cityBlockedId, autocomplete = "address-level2"),
+            node(id = stateLoginUserId, autocomplete = "address-level1"),
+            node(id = zipPasswordAttrId, name = "zip", autocomplete = "current-password"),
+            node(id = countryCardAttrId, name = "country", autocomplete = "cc-number"),
+            node(id = companyOtpAttrId, name = "company", autocomplete = "one-time-code"),
+            node(id = addr2SmsOtpAttrId, name = "address2").copy(autofillHints = listOf("smsOTPCode")),
+            node(id = validZipId, autocomplete = "postal-code"),
+        )
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.ADDRESS_1),
+            identityField(kind = IdentityFieldKind.CITY),
+            identityField(kind = IdentityFieldKind.STATE),
+            identityField(kind = IdentityFieldKind.POSTAL_CODE),
+            identityField(kind = IdentityFieldKind.COUNTRY),
+            identityField(kind = IdentityFieldKind.COMPANY),
+            identityField(kind = IdentityFieldKind.ADDRESS_2),
+        )
+
+        val plan = planner.plan(
+            offer = offerFor(IdentityFieldKind.ADDRESS_1),
+            focusedNode = focused,
+            formNodes = formNodes,
+            claimedAutofillIds = setOf(cityBlockedId, stateLoginUserId, validZipId),
+            orderedIdentityFields = fields,
+            blockedSecondaryAutofillIds = setOf(cityBlockedId),
+            loginUsernameAutofillIds = setOf(stateLoginUserId),
+        )!!
+        assertEquals(listOf(IdentityFieldKind.ADDRESS_1, IdentityFieldKind.POSTAL_CODE), plan.boundKinds)
+        assertEquals(listOf(addr1Id, validZipId), plan.bindings.map { it.autofillId })
+    }
+
+    @Test
+    fun `focused empty-value ADDRESS_2 still offers Address class plan with honest label`() {
+        val addr1Id: AutofillId = mockk()
+        val addr2Id: AutofillId = mockk()
+        val cityId: AutofillId = mockk()
+        val stateId: AutofillId = mockk()
+        val zipId: AutofillId = mockk()
+
+        val focused = node(id = addr2Id, autocomplete = "address-line2").copy(isFocused = true)
+        val formNodes = listOf(
+            node(id = addr1Id, autocomplete = "address-line1"),
+            focused,
+            node(id = cityId, autocomplete = "address-level2"),
+            node(id = stateId, autocomplete = "address-level1"),
+            node(id = zipId, autocomplete = "postal-code"),
+        )
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.ADDRESS_1),
+            identityField(kind = IdentityFieldKind.CITY),
+            identityField(kind = IdentityFieldKind.STATE),
+            identityField(kind = IdentityFieldKind.POSTAL_CODE),
+        )
+
+        val plan = planner.plan(
+            offer = offerFor(IdentityFieldKind.ADDRESS_2),
+            focusedNode = focused,
+            formNodes = formNodes,
+            claimedAutofillIds = setOf(cityId, stateId, zipId),
+            orderedIdentityFields = fields,
+        )!!
+        assertEquals(false, plan.focusedHasValue)
+        assertEquals(
+            listOf(
+                IdentityFieldKind.ADDRESS_1,
+                IdentityFieldKind.CITY,
+                IdentityFieldKind.STATE,
+                IdentityFieldKind.POSTAL_CODE,
+            ),
+            plan.boundKinds,
+        )
+        assertEquals(listOf(addr1Id, cityId, stateId, zipId), plan.bindings.map { it.autofillId })
+        assertEquals("Address", plan.chipTitle)
+        assertEquals("Personal · fills street, city, state, zip", plan.chipSubtitle)
+
+        // Single populated sibling with empty focused ADDRESS_2 still labels honestly as Address.
+        val singleSiblingPlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.ADDRESS_2),
+            focusedNode = focused,
+            formNodes = listOf(focused, node(id = cityId, autocomplete = "address-level2")),
+            claimedAutofillIds = emptySet(),
+            orderedIdentityFields = listOf(identityField(kind = IdentityFieldKind.CITY)),
+        )!!
+        assertEquals(false, singleSiblingPlan.focusedHasValue)
+        assertEquals(listOf(IdentityFieldKind.CITY), singleSiblingPlan.boundKinds)
+        assertEquals("Address", singleSiblingPlan.chipTitle)
+        assertEquals("Personal · fills city", singleSiblingPlan.chipSubtitle)
+
+        // Empty focused ADDRESS_2 with zero populated siblings returns null.
+        assertNull(
+            planner.plan(
+                offer = offerFor(IdentityFieldKind.ADDRESS_2),
+                focusedNode = focused,
+                formNodes = listOf(focused),
+                claimedAutofillIds = emptySet(),
+                orderedIdentityFields = fields,
+            ),
+        )
+    }
+
+    @Test
+    fun `focused empty-value FULL_ADDRESS does not mix split street lines`() {
+        val fullAddrId: AutofillId = mockk()
+        val addr1Id: AutofillId = mockk()
+        val cityId: AutofillId = mockk()
+        val focused = node(id = fullAddrId, autocomplete = "street-address").copy(isFocused = true)
+        val plan = planner.plan(
+            offer = offerFor(IdentityFieldKind.FULL_ADDRESS),
+            focusedNode = focused,
+            formNodes = listOf(
+                focused,
+                node(id = addr1Id, autocomplete = "address-line1"),
+                node(id = cityId, autocomplete = "address-level2"),
+            ),
+            claimedAutofillIds = emptySet(),
+            orderedIdentityFields = listOf(
+                identityField(kind = IdentityFieldKind.ADDRESS_1),
+                identityField(kind = IdentityFieldKind.CITY),
+            ),
+        )!!
+        assertEquals(listOf(IdentityFieldKind.CITY), plan.boundKinds)
+        assertEquals("Address", plan.chipTitle)
+        assertEquals("Personal · fills city", plan.chipSubtitle)
+    }
+
+    @Test
+    fun `CONTACT class binds claimed email and phone login-username siblings in both directions`() {
+        val emailId: AutofillId = mockk()
+        val phoneId: AutofillId = mockk()
+        val userId: AutofillId = mockk()
+        val passwordId: AutofillId = mockk()
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.EMAIL),
+            identityField(kind = IdentityFieldKind.PHONE),
+            identityField(kind = IdentityFieldKind.USERNAME),
+        )
+        val claimed = setOf(emailId, phoneId, userId, passwordId)
+        val loginUsers = setOf(emailId, phoneId, userId)
+        val blocked = setOf(passwordId)
+
+        val emailFocused = node(id = emailId, autocomplete = "email").copy(isFocused = true)
+        val phoneSibling = node(id = phoneId, autocomplete = "tel")
+        val usernameNode = node(id = userId, autocomplete = "username")
+        val passwordNode = node(id = passwordId, name = "password")
+
+        val emailPlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.EMAIL),
+            focusedNode = emailFocused,
+            formNodes = listOf(emailFocused, phoneSibling, usernameNode, passwordNode),
+            claimedAutofillIds = claimed,
+            orderedIdentityFields = fields,
+            blockedSecondaryAutofillIds = blocked,
+            loginUsernameAutofillIds = loginUsers,
+        )!!
+        assertEquals(IdentityFillClass.CONTACT, emailPlan.fillClass)
+        assertEquals(listOf(IdentityFieldKind.EMAIL, IdentityFieldKind.PHONE), emailPlan.boundKinds)
+        assertEquals(listOf(emailId, phoneId), emailPlan.bindings.map { it.autofillId })
+        assertEquals("Contact", emailPlan.chipTitle)
+        assertEquals("Personal · fills email, phone", emailPlan.chipSubtitle)
+
+        val phoneFocused = node(id = phoneId, autocomplete = "tel").copy(isFocused = true)
+        val emailSibling = node(id = emailId, autocomplete = "email")
+        val phonePlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.PHONE),
+            focusedNode = phoneFocused,
+            formNodes = listOf(emailSibling, phoneFocused, usernameNode, passwordNode),
+            claimedAutofillIds = claimed,
+            orderedIdentityFields = fields,
+            blockedSecondaryAutofillIds = blocked,
+            loginUsernameAutofillIds = loginUsers,
+        )!!
+        assertEquals(IdentityFillClass.CONTACT, phonePlan.fillClass)
+        assertEquals(listOf(IdentityFieldKind.PHONE, IdentityFieldKind.EMAIL), phonePlan.boundKinds)
+        assertEquals(listOf(phoneId, emailId), phonePlan.bindings.map { it.autofillId })
+        assertEquals("Contact", phonePlan.chipTitle)
+        assertEquals("Personal · fills phone, email", phonePlan.chipSubtitle)
+
+        // Duplicate or cross-origin phone sibling is still rejected on Contact class.
+        val dupPhoneId: AutofillId = mockk()
+        val dupPlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.EMAIL),
+            focusedNode = emailFocused,
+            formNodes = listOf(emailFocused, phoneSibling, node(id = dupPhoneId, autocomplete = "tel")),
+            claimedAutofillIds = setOf(emailId, phoneId, dupPhoneId),
+            orderedIdentityFields = fields,
+            loginUsernameAutofillIds = setOf(emailId, phoneId, dupPhoneId),
+        )!!
+        assertEquals(listOf(IdentityFieldKind.EMAIL), dupPlan.boundKinds)
+
+        val crossOriginPlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.EMAIL),
+            focusedNode = emailFocused,
+            formNodes = listOf(emailFocused, phoneSibling.copy(inheritedWebDomain = "other.example.com")),
+            claimedAutofillIds = setOf(emailId, phoneId),
+            orderedIdentityFields = fields,
+            loginUsernameAutofillIds = setOf(emailId, phoneId),
+        )!!
+        assertEquals(listOf(IdentityFieldKind.EMAIL), crossOriginPlan.boundKinds)
     }
 
     @Test

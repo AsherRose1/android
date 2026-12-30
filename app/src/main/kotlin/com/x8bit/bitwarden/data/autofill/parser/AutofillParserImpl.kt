@@ -270,7 +270,7 @@ internal class AutofillParserImpl(
             "parser focusedView=${focusedView?.let { it::class.simpleName }} " +
                 "autofillViews=${autofillViews.size} fillAssist=$isFillAssistEnabled " +
                 "hasUrlBar=${urlBarWebsite != null} hasPackage=${packageName != null} " +
-                "forSave=$forSave",
+                "hasFillRequest=${fillRequest != null} forSave=$forSave",
         )
         var fallbackPartition: AutofillPartition? = null
         var fallbackUri: String? = null
@@ -307,6 +307,9 @@ internal class AutofillParserImpl(
                         urlBarWebsite = urlBarWebsite,
                     )
                 },
+                identityOnlyClaimedAutofillIds = emptySet(),
+                blockedSecondaryAutofillIds = emptySet(),
+                loginUsernameAutofillIds = emptySet(),
             ) ?: return unfillable(
                 reason = UnfillableReason.NO_CANDIDATE_VIEWS,
                 requestId = fillRequest?.id,
@@ -373,6 +376,19 @@ internal class AutofillParserImpl(
                 .filter { it is AutofillView.Login || it is AutofillView.Card }
                 .map { it.data.autofillId }
                 .toSet()
+            val blockedSecondaryAutofillIds = effectiveViews
+                .filter { view ->
+                    view is AutofillView.Card ||
+                        view is AutofillView.Login.Password ||
+                        view is AutofillView.Login.Email ||
+                        view is AutofillView.Totp
+                }
+                .map { it.data.autofillId }
+                .toSet()
+            val loginUsernameClaimedAutofillIds = effectiveViews
+                .filterIsInstance<AutofillView.Login.Username>()
+                .map { it.data.autofillId }
+                .toSet()
             val identityOnlyClaimedAutofillIds = effectiveViews
                 .filterIsInstance<AutofillView.Identity>()
                 .map { it.data.autofillId }
@@ -420,6 +436,8 @@ internal class AutofillParserImpl(
                         )
                     },
                     identityOnlyClaimedAutofillIds = identityOnlyClaimedAutofillIds,
+                    blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+                    loginUsernameAutofillIds = loginUsernameClaimedAutofillIds,
                 )
             } else {
                 null
@@ -427,7 +445,8 @@ internal class AutofillParserImpl(
             TotpDebugLog.log(
                 "parser customPartition=${focusedCustomPartition != null} " +
                     "upstreamFocused=${focusedView::class.simpleName} " +
-                    "claimedCount=${claimedAutofillIds.size}",
+                    "claimedCount=${claimedAutofillIds.size} " +
+                    "hasFillRequest=${fillRequest != null} forSave=$forSave",
             )
             // B2: compute the upstream partition up front so AutofillProcessorImpl can fall
             // through to upstream datasets + SaveInfo whenever a fork builder returns null.
@@ -524,6 +543,8 @@ internal class AutofillParserImpl(
                                     urlBarWebsite = urlBarWebsite,
                                 )
                             },
+                            blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+                            loginUsernameAutofillIds = loginUsernameClaimedAutofillIds,
                         )
                     if (emailPhoneFallback != null) {
                         val candidateUri = emailPhoneFallback.view

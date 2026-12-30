@@ -46,6 +46,8 @@ class CustomFieldParserHelper @Inject constructor(
         isManualRequest: Boolean,
         toAutofillViewData: (AssistStructure.ViewNode, String?) -> AutofillView.Data?,
         identityOnlyClaimedAutofillIds: Set<AutofillId> = emptySet(),
+        blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
+        loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
     ): AutofillPartition.CustomField? {
         val focusedMatch = nodeScanner.findFocusedEditableNode(
             structure = structure,
@@ -100,6 +102,8 @@ class CustomFieldParserHelper @Inject constructor(
                 isManualRequest = isManualRequest,
                 formNodes = nodeScanner.scanAllEditableNodes(structure),
                 claimedAutofillIds = claimedAutofillIds,
+                blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+                loginUsernameAutofillIds = loginUsernameAutofillIds,
             ),
         )
     }
@@ -116,6 +120,8 @@ class CustomFieldParserHelper @Inject constructor(
         allowedUsernameAutofillIds: Set<AutofillId>,
         isManualRequest: Boolean,
         toAutofillViewData: (AssistStructure.ViewNode, String?) -> AutofillView.Data?,
+        blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
+        loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
     ): AutofillPartition.CustomField? {
         if (allowedUsernameAutofillIds.isEmpty()) return null
         val focusedMatch = nodeScanner.findFocusedEditableNode(
@@ -149,6 +155,8 @@ class CustomFieldParserHelper @Inject constructor(
                 isManualRequest = isManualRequest,
                 formNodes = nodeScanner.scanAllEditableNodes(structure),
                 claimedAutofillIds = claimedAutofillIds,
+                blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+                loginUsernameAutofillIds = loginUsernameAutofillIds,
             ),
         )
     }

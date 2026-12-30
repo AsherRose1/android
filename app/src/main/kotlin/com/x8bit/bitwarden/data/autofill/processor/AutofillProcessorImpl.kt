@@ -92,6 +92,7 @@ class AutofillProcessorImpl(
         request: SaveRequest,
         saveCallback: SaveCallback,
     ) {
+        TotpDebugLog.log("processor saveRequest contexts=${request.fillContexts.size}")
         if (settingsRepository.isAutofillSavePromptDisabled) {
             Timber.d("Autofill save skipped: SAVE_PROMPT_DISABLED")
             saveCallback.onSuccess()

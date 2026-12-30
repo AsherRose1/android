@@ -216,10 +216,26 @@ class AutofillParserTests {
             },
             customFieldParserHelper = mockk {
                 every {
-                    parseFocusedCustomFieldPartition(any(), any(), any(), any(), any())
+                    parseFocusedCustomFieldPartition(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                    )
                 } returns null
                 every {
-                    parseFocusedIdentityEmailOrPhonePartition(any(), any(), any(), any(), any())
+                    parseFocusedIdentityEmailOrPhonePartition(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                    )
                 } returns null
             },
         )
@@ -3066,6 +3082,13 @@ class AutofillParserTests {
         )
         org.junit.jupiter.api.Assertions.assertTrue(emailRes.partition is AutofillPartition.Login)
         org.junit.jupiter.api.Assertions.assertNotNull(emailRes.fallbackCustomFieldPartition)
+        org.junit.jupiter.api.Assertions.assertEquals(
+            1,
+            emailRes.fallbackCustomFieldPartition!!.view.loginUsernameAutofillIds.size,
+        )
+        org.junit.jupiter.api.Assertions.assertTrue(
+            emailRes.fallbackCustomFieldPartition!!.view.blockedSecondaryAutofillIds.isEmpty(),
+        )
 
         val phoneRes = runForField(
             idEntryValue = "phone",
@@ -3074,6 +3097,10 @@ class AutofillParserTests {
         )
         org.junit.jupiter.api.Assertions.assertTrue(phoneRes.partition is AutofillPartition.Login)
         org.junit.jupiter.api.Assertions.assertNotNull(phoneRes.fallbackCustomFieldPartition)
+        org.junit.jupiter.api.Assertions.assertEquals(
+            1,
+            phoneRes.fallbackCustomFieldPartition!!.view.loginUsernameAutofillIds.size,
+        )
 
         val usernameRes = runForField(
             idEntryValue = "username",

@@ -224,6 +224,59 @@ class CustomFieldFillHandlerTest {
     }
 
     @Test
+    fun `empty-value focused ADDRESS_2 class fill resolves populated address siblings without touching ADDRESS_2`() = runTest {
+        val store = CustomFieldPendingFillStore(clock)
+        val handler = CustomFieldFillHandler(store, vaultGateway)
+        val addr1Id: AutofillId = mockk()
+        val cityId: AutofillId = mockk()
+        val stateId: AutofillId = mockk()
+        val zipId: AutofillId = mockk()
+
+        val addr1Key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.ADDRESS_1)
+        val cityKey = FillFieldKey.IdentityField("id-1", IdentityFieldKind.CITY)
+        val stateKey = FillFieldKey.IdentityField("id-1", IdentityFieldKind.STATE)
+        val zipKey = FillFieldKey.IdentityField("id-1", IdentityFieldKind.POSTAL_CODE)
+
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.awaitDecryptedVaultReady() } returns true
+        coEvery { vaultGateway.resolveFieldAtFillTime(addr1Key, "https://formfillerapp.com") } returns
+            resolvedField(addr1Key, "123 Main St")
+        coEvery { vaultGateway.resolveFieldAtFillTime(cityKey, "https://formfillerapp.com") } returns
+            resolvedField(cityKey, "Lakewood")
+        coEvery { vaultGateway.resolveFieldAtFillTime(stateKey, "https://formfillerapp.com") } returns
+            resolvedField(stateKey, "NJ")
+        coEvery { vaultGateway.resolveFieldAtFillTime(zipKey, "https://formfillerapp.com") } returns
+            resolvedField(zipKey, "08701")
+
+        val token = store.put(
+            mode = PendingFieldFillMode.AUTO_MATCHED_FIELD,
+            preselectedKey = addr1Key,
+            autofillId = addr1Id,
+            expectedUri = "https://formfillerapp.com",
+            bindings = listOf(
+                FieldFillBinding(addr1Id, addr1Key, false),
+                FieldFillBinding(cityId, cityKey, false),
+                FieldFillBinding(stateId, stateKey, false),
+                FieldFillBinding(zipId, zipKey, false),
+            ),
+        )
+
+        val outcome = handler.resolveInitial(token, "https://formfillerapp.com")
+        assertEquals(
+            CustomFieldFillOutcome.FillReady(
+                autofillId = addr1Id,
+                value = "123 Main St",
+                extraValues = listOf(
+                    cityId to "Lakewood",
+                    stateId to "NJ",
+                    zipId to "08701",
+                ),
+            ),
+            outcome,
+        )
+    }
+
+    @Test
     fun `identity custom field resolves under browser package fallback (B7)`() = runTest {
         val store = CustomFieldPendingFillStore(clock)
         val handler = CustomFieldFillHandler(store, vaultGateway)
