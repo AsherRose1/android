@@ -650,4 +650,190 @@ class IdentityClassFillPlannerTest {
         assertEquals(listOf(IdentityFieldKind.EMAIL, IdentityFieldKind.PHONE), plan.boundKinds)
         assertEquals(listOf(emailId, phoneId), plan.bindings.map { it.autofillId })
     }
+
+    @Test
+    fun `Chrome mobile mode off-viewport 0x0 web siblings bind ADDRESS and CONTACT while blocked Card and Password stay excluded`() {
+        val addr1Id: AutofillId = mockk()
+        val cityId: AutofillId = mockk()
+        val stateId: AutofillId = mockk()
+        val zipId: AutofillId = mockk()
+        val countryId: AutofillId = mockk()
+        val emailId: AutofillId = mockk()
+        val phoneId: AutofillId = mockk()
+        val ccNameId: AutofillId = mockk()
+        val ccNumId: AutofillId = mockk()
+        val ccExpMId: AutofillId = mockk()
+        val ccExpYId: AutofillId = mockk()
+        val ccCscId: AutofillId = mockk()
+        val passwordId: AutofillId = mockk()
+
+        // Reproduces formfillerapp.com in Chrome mobile site mode on a 480x640 screen:
+        // only the focused input has positive viewport bounds; off-viewport siblings report 0x0,
+        // and 6 unsafe fields (5 Card + 1 Password) sit in blockedSecondaryAutofillIds.
+        val focusedAddr1 = node(
+            id = addr1Id,
+            autocomplete = "address-line1",
+            width = 440,
+            height = 48,
+        ).copy(isFocused = true)
+        val offscreenCity = node(id = cityId, autocomplete = "address-level2", width = 0, height = 0)
+        val offscreenState = node(id = stateId, autocomplete = "address-level1", width = 0, height = 0)
+        val offscreenZip = node(id = zipId, autocomplete = "postal-code", width = 0, height = 0)
+        val offscreenCountry = node(id = countryId, autocomplete = "country-name", width = 0, height = 0)
+        val offscreenEmail = node(id = emailId, autocomplete = "email", width = 0, height = 0)
+        val offscreenPhone = node(id = phoneId, autocomplete = "tel", width = 0, height = 0)
+        val blockedNodes = listOf(
+            node(id = ccNameId, autocomplete = "cc-name", width = 0, height = 0),
+            node(id = ccNumId, autocomplete = "cc-number", width = 0, height = 0),
+            node(id = ccExpMId, autocomplete = "cc-exp-month", width = 0, height = 0),
+            node(id = ccExpYId, autocomplete = "cc-exp-year", width = 0, height = 0),
+            node(id = ccCscId, autocomplete = "cc-csc", width = 0, height = 0),
+            node(id = passwordId, autocomplete = "current-password", width = 0, height = 0),
+        )
+        val blockedIds = setOf(ccNameId, ccNumId, ccExpMId, ccExpYId, ccCscId, passwordId)
+        val loginContactIds = setOf(emailId, phoneId)
+
+        val formNodes = listOf(
+            focusedAddr1,
+            offscreenCity,
+            offscreenState,
+            offscreenZip,
+            offscreenCountry,
+            offscreenEmail,
+            offscreenPhone,
+        ) + blockedNodes
+
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.ADDRESS_1),
+            identityField(kind = IdentityFieldKind.CITY),
+            identityField(kind = IdentityFieldKind.STATE),
+            identityField(kind = IdentityFieldKind.POSTAL_CODE),
+            identityField(kind = IdentityFieldKind.COUNTRY),
+            identityField(kind = IdentityFieldKind.EMAIL),
+            identityField(kind = IdentityFieldKind.PHONE),
+        )
+
+        // ADDRESS binds all 5 address fields (matching Desktop site mode behavior) and skips blocked + contact.
+        val addressPlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.ADDRESS_1),
+            focusedNode = focusedAddr1,
+            formNodes = formNodes,
+            orderedIdentityFields = fields,
+            blockedSecondaryAutofillIds = blockedIds,
+            loginUsernameAutofillIds = loginContactIds,
+        )!!
+        assertEquals(IdentityFillClass.ADDRESS, addressPlan.fillClass)
+        assertEquals(
+            listOf(
+                IdentityFieldKind.ADDRESS_1,
+                IdentityFieldKind.CITY,
+                IdentityFieldKind.STATE,
+                IdentityFieldKind.POSTAL_CODE,
+                IdentityFieldKind.COUNTRY,
+            ),
+            addressPlan.boundKinds,
+        )
+
+        // CONTACT binds EMAIL + PHONE when focusing PHONE (even when EMAIL is 0x0 and claimed as Login.Email/Username).
+        val focusedPhone = offscreenPhone.copy(isFocused = true, width = 440, height = 48)
+        val contactNodes = listOf(
+            focusedAddr1.copy(isFocused = false, width = 0, height = 0),
+            offscreenEmail,
+            focusedPhone,
+        ) + blockedNodes
+        val contactPlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.PHONE),
+            focusedNode = focusedPhone,
+            formNodes = contactNodes,
+            orderedIdentityFields = fields,
+            blockedSecondaryAutofillIds = blockedIds,
+            loginUsernameAutofillIds = loginContactIds,
+        )!!
+        assertEquals(IdentityFillClass.CONTACT, contactPlan.fillClass)
+        assertEquals(listOf(IdentityFieldKind.PHONE, IdentityFieldKind.EMAIL), contactPlan.boundKinds)
+        assertEquals(listOf(phoneId, emailId), contactPlan.bindings.map { it.autofillId })
+    }
+
+    @Test
+    fun `Chrome 0x0 relaxation still rejects tiny honeypots, asymmetric traps, inline-hidden web nodes, and native 0x0`() {
+        val emailId: AutofillId = mockk()
+        val honeypot1x1Id: AutofillId = mockk()
+        val collapsed200x0Id: AutofillId = mockk()
+        val collapsed0x40Id: AutofillId = mockk()
+        val displayNoneId: AutofillId = mockk()
+        val visibilityHiddenId: AutofillId = mockk()
+        val opacityZeroId: AutofillId = mockk()
+
+        val focusedWeb = node(id = emailId, autocomplete = "email").copy(isFocused = true)
+        val webTraps = listOf(
+            focusedWeb,
+            node(id = honeypot1x1Id, autocomplete = "tel", width = 1, height = 1),
+            node(id = collapsed200x0Id, autocomplete = "tel", width = 200, height = 0),
+            node(id = collapsed0x40Id, autocomplete = "tel", width = 0, height = 40),
+            node(id = displayNoneId, autocomplete = "tel", width = 0, height = 0).copy(
+                htmlAttributes = mapOf("autocomplete" to "tel", "style" to "display: none;"),
+            ),
+            node(id = visibilityHiddenId, autocomplete = "tel", width = 0, height = 0).copy(
+                htmlAttributes = mapOf("autocomplete" to "tel", "style" to "visibility:hidden"),
+            ),
+            node(id = opacityZeroId, autocomplete = "tel", width = 0, height = 0).copy(
+                htmlAttributes = mapOf("autocomplete" to "tel", "style" to "color: red; opacity: 0"),
+            ),
+        )
+        val fields = listOf(
+            identityField(kind = IdentityFieldKind.EMAIL),
+            identityField(kind = IdentityFieldKind.PHONE),
+        )
+
+        val webPlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.EMAIL),
+            focusedNode = focusedWeb,
+            formNodes = webTraps,
+            orderedIdentityFields = fields,
+        )!!
+        assertEquals(listOf(IdentityFieldKind.EMAIL), webPlan.boundKinds)
+
+        // Native Android 0x0 secondary view (no htmlTag, no webDomain) remains strictly rejected.
+        val nativeEmailId: AutofillId = mockk()
+        val nativeZeroPhoneId: AutofillId = mockk()
+        val focusedNative = AutofillScannedNode(
+            autofillId = nativeEmailId,
+            isFocused = true,
+            isEditable = true,
+            isVisible = true,
+            isEnabled = true,
+            autofillType = View.AUTOFILL_TYPE_TEXT,
+            inputType = 0,
+            maxTextLength = -1,
+            className = "android.widget.EditText",
+            autofillHints = listOf("emailAddress"),
+            idEntry = "email",
+            hint = null,
+            contentDescription = null,
+            htmlTag = null,
+            htmlAttributes = emptyMap(),
+            inheritedWebDomain = null,
+            inheritedWebScheme = null,
+            width = 300,
+            height = 48,
+            alpha = 1f,
+            windowIndex = 0,
+            appPackage = "com.example.app",
+        )
+        val zeroNativePhone = focusedNative.copy(
+            autofillId = nativeZeroPhoneId,
+            isFocused = false,
+            autofillHints = listOf("phone"),
+            idEntry = "phone",
+            width = 0,
+            height = 0,
+        )
+        val nativePlan = planner.plan(
+            offer = offerFor(IdentityFieldKind.EMAIL),
+            focusedNode = focusedNative,
+            formNodes = listOf(focusedNative, zeroNativePhone),
+            orderedIdentityFields = fields,
+        )!!
+        assertEquals(listOf(IdentityFieldKind.EMAIL), nativePlan.boundKinds)
+    }
 }

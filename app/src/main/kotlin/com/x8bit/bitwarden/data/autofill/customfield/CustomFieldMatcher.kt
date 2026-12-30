@@ -153,6 +153,7 @@ class CustomFieldMatcher @Inject constructor() {
         node.htmlAttribute("id"),
         node.htmlAttribute("name"),
         node.htmlAttribute("aria-label"),
+        node.htmlAttribute("label"),
         node.htmlAttribute("placeholder"),
         node.idEntry?.substringAfterLast('/'),
         node.hint,

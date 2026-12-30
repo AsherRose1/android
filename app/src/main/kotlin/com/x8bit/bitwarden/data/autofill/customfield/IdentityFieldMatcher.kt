@@ -64,6 +64,9 @@ class IdentityFieldMatcher @Inject constructor() {
             matchNormalizedSynonym(signal)?.let { return it }
         }
 
+        // Tier 3.5: Example-email placeholder/hint (e.g. "you@example.com") when no other signal matched
+        matchPlaceholderEmailFallback(node)?.let { return it }
+
         // Tier 4: Explicit input type fallbacks (email / phone only when no blocklist fired)
         matchInputTypeFallback(node)?.let { return it }
 
@@ -132,6 +135,18 @@ class IdentityFieldMatcher @Inject constructor() {
         return null
     }
 
+    private fun matchPlaceholderEmailFallback(node: AutofillScannedNode): IdentityFieldKind? {
+        val candidates = listOfNotNull(
+            node.htmlAttribute("placeholder")?.trim(),
+            node.hint?.trim(),
+        )
+        return if (candidates.any { PLACEHOLDER_EMAIL_REGEX.containsMatchIn(it) }) {
+            IdentityFieldKind.EMAIL
+        } else {
+            null
+        }
+    }
+
     private fun matchInputTypeFallback(node: AutofillScannedNode): IdentityFieldKind? {
         val htmlType = node.htmlAttribute("type")?.lowercase()
         if (htmlType == "email") return IdentityFieldKind.EMAIL
@@ -167,6 +182,7 @@ class IdentityFieldMatcher @Inject constructor() {
         private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
         private val CAMEL_LOWER_UPPER = Regex("([a-z])([A-Z])")
         private val CAMEL_ACRONYM = Regex("([A-Z]+)([A-Z][a-z])")
+        private val PLACEHOLDER_EMAIL_REGEX = Regex("(?i)\\b[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}\\b")
 
         private val REJECTED_HTML_TYPES = setOf(
             "password",
@@ -183,6 +199,8 @@ class IdentityFieldMatcher @Inject constructor() {
             "file",
             "submit",
             "button",
+            "select-one",
+            "select-multiple",
         )
 
         private val REJECTED_TEXT_VARIATIONS = setOf(
@@ -259,6 +277,7 @@ class IdentityFieldMatcher @Inject constructor() {
             "email" to IdentityFieldKind.EMAIL,
             "tel" to IdentityFieldKind.PHONE,
             "tel-national" to IdentityFieldKind.PHONE,
+            "tel-local" to IdentityFieldKind.PHONE,
             "username" to IdentityFieldKind.USERNAME,
             "address-line1" to IdentityFieldKind.ADDRESS_1,
             "address-line2" to IdentityFieldKind.ADDRESS_2,
@@ -278,6 +297,7 @@ class IdentityFieldMatcher @Inject constructor() {
             HintConstants.AUTOFILL_HINT_PERSON_NAME_FAMILY.lowercase() to IdentityFieldKind.LAST_NAME,
             HintConstants.AUTOFILL_HINT_PERSON_NAME.lowercase() to IdentityFieldKind.FULL_NAME,
             HintConstants.AUTOFILL_HINT_EMAIL_ADDRESS.lowercase() to IdentityFieldKind.EMAIL,
+            "phone" to IdentityFieldKind.PHONE,
             HintConstants.AUTOFILL_HINT_PHONE_NUMBER.lowercase() to IdentityFieldKind.PHONE,
             HintConstants.AUTOFILL_HINT_PHONE_NATIONAL.lowercase() to IdentityFieldKind.PHONE,
             HintConstants.AUTOFILL_HINT_USERNAME.lowercase() to IdentityFieldKind.USERNAME,
@@ -317,7 +337,10 @@ class IdentityFieldMatcher @Inject constructor() {
             "e mail" to IdentityFieldKind.EMAIL,
             "phone" to IdentityFieldKind.PHONE,
             "phone number" to IdentityFieldKind.PHONE,
+            "tel" to IdentityFieldKind.PHONE,
+            "tel number" to IdentityFieldKind.PHONE,
             "telephone" to IdentityFieldKind.PHONE,
+            "telephone number" to IdentityFieldKind.PHONE,
             "mobile" to IdentityFieldKind.PHONE,
             "mobile number" to IdentityFieldKind.PHONE,
             "cell phone" to IdentityFieldKind.PHONE,
@@ -362,7 +385,7 @@ class IdentityFieldMatcher @Inject constructor() {
             Regex("\\bfull\\s+name\\b|\\byour\\s+name\\b|\\brecipient\\s+name\\b") to IdentityFieldKind.FULL_NAME,
             Regex("\\b(company|organization|organisation|employer)\\b") to IdentityFieldKind.COMPANY,
             Regex("\\b(email|e\\s+mail)\\b") to IdentityFieldKind.EMAIL,
-            Regex("\\b(phone|telephone|mobile|cell)\\b") to IdentityFieldKind.PHONE,
+            Regex("\\b(phone|telephone|tel|mobile|cell)\\b") to IdentityFieldKind.PHONE,
             Regex("\\b(address\\s+line\\s+3|address\\s*3)\\b") to IdentityFieldKind.ADDRESS_3,
             Regex("\\b(address\\s+line\\s+2|address\\s*2|apt|apartment|suite)\\b") to IdentityFieldKind.ADDRESS_2,
             Regex("\\b(address\\s+line\\s+1|address\\s*1|street\\s+address)\\b") to IdentityFieldKind.ADDRESS_1,

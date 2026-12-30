@@ -4,6 +4,8 @@ import android.view.autofill.AutofillId
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -321,5 +323,62 @@ class CustomFieldFillHandlerTest {
         assertNotNull(store.peek(token))
         now = Instant.parse("2026-12-28T12:02:01Z")
         assertNull(store.peek(token))
+    }
+
+    @Test
+    fun `consumes nonce atomically before suspending on auto-matched and manual selection double-taps`() = runTest {
+        val store = CustomFieldPendingFillStore(clock)
+        val handler = CustomFieldFillHandler(store, vaultGateway)
+        val key = FillFieldKey.LoginCustomField("cipher-1", 0, "Company ID")
+
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.awaitDecryptedVaultReady() } returns true
+
+        // 1. AUTO_MATCHED_FIELD concurrent re-entry
+        val autoEntered = CompletableDeferred<Unit>()
+        val autoRelease = CompletableDeferred<ResolvedFillField>()
+        coEvery { vaultGateway.resolveFieldAtFillTime(key, "https://portal.example.com") } coAnswers {
+            autoEntered.complete(Unit)
+            autoRelease.await()
+        }
+        val autoToken = store.put(
+            mode = PendingFieldFillMode.AUTO_MATCHED_FIELD,
+            preselectedKey = key,
+            autofillId = autofillId,
+            expectedUri = "https://portal.example.com",
+        )
+        val autoFirst = async { handler.resolveInitial(autoToken, "https://portal.example.com") }
+        autoEntered.await()
+        assertEquals(
+            CustomFieldFillOutcome.Rejected,
+            handler.resolveInitial(autoToken, "https://portal.example.com"),
+        )
+        autoRelease.complete(resolvedField(key, "ACME-99"))
+        assertEquals(CustomFieldFillOutcome.FillReady(autofillId, "ACME-99"), autoFirst.await())
+
+        // 2. MANUAL_PICKER concurrent double-tap
+        val manualEntered = CompletableDeferred<Unit>()
+        val manualRelease = CompletableDeferred<ResolvedFillField>()
+        coEvery { vaultGateway.resolveFieldAtFillTime(key, "https://portal.example.com") } coAnswers {
+            manualEntered.complete(Unit)
+            manualRelease.await()
+        }
+        val manualToken = store.put(
+            mode = PendingFieldFillMode.MANUAL_PICKER,
+            preselectedKey = null,
+            autofillId = autofillId,
+            expectedUri = "https://portal.example.com",
+        )
+        val manualFirst = async {
+            handler.resolveManualSelection(manualToken, "https://portal.example.com", key)
+        }
+        manualEntered.await()
+        assertEquals(
+            CustomFieldFillOutcome.Rejected,
+            handler.resolveManualSelection(manualToken, "https://portal.example.com", key),
+        )
+        manualRelease.complete(resolvedField(key, "ACME-100"))
+        assertEquals(CustomFieldFillOutcome.FillReady(autofillId, "ACME-100"), manualFirst.await())
+        coVerify(exactly = 2) { vaultGateway.resolveFieldAtFillTime(key, "https://portal.example.com") }
     }
 }

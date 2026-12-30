@@ -196,4 +196,24 @@ class CustomFieldMatcherTest {
         )
         assertTrue(result.isEmpty())
     }
+
+    @Test
+    fun `matches Chrome htmlInfo label for text custom fields but never for LINKED_PASSWORD`() {
+        val labelOnlyNode = node(
+            htmlAttributes = mapOf("type" to "text", "label" to "Father's name"),
+        )
+        val textMatch = matcher.match(labelOnlyNode, listOf(field("Father's name")))
+        assertEquals(1, textMatch.size)
+        assertEquals(CustomFieldMatchTier.TIER_A_EXACT, textMatch.first().tier)
+
+        val passwordLabelNode = node(
+            htmlAttributes = mapOf("type" to "password", "label" to "Admin Passcode"),
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        )
+        val linkedPassword = field(
+            label = "Admin Passcode",
+            sensitivity = FillFieldSensitivity.LINKED_PASSWORD,
+        )
+        assertTrue(matcher.match(passwordLabelNode, listOf(linkedPassword)).isEmpty())
+    }
 }

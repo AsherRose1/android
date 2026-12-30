@@ -91,17 +91,19 @@ class TotpAutofillHandler @Inject constructor(
             )
         }
 
+        // Consume atomically before suspending on TOTP generation so concurrent
+        // double-taps cannot resolve the same single-use nonce twice.
+        val consumed = pendingFillStore.consume(token) ?: return TotpFillOutcome.Rejected
         val freshCode = vaultGateway.generateTotpCode(
             cipherId = targetCipherId,
             now = clock.instant(),
         )
-        pendingFillStore.consume(token)
 
         if (freshCode.isNullOrBlank()) {
             return TotpFillOutcome.Rejected
         }
         return TotpFillOutcome.FillReady(
-            autofillId = pending.autofillId,
+            autofillId = consumed.autofillId,
             totpCode = freshCode,
         )
     }

@@ -28,8 +28,9 @@ data class ClassScopedIdentityPlan(
  *
  * Safety filters enforced on every secondary (non-focused) node:
  * 1. Hierarchy-visible (`isVisible`, which already checks all ancestor nodes), enabled, editable.
- * 2. Reasonably sized (`width >= MIN_FIELD_DIMENSION_PX && height >= MIN_FIELD_DIMENSION_PX`) and
- *    non-zero `alpha > 0f`.
+ * 2. Reasonably sized (`width >= MIN_FIELD_DIMENSION_PX && height >= MIN_FIELD_DIMENSION_PX`, or
+ *    unpopulated `width == 0 && height == 0` for off-viewport Chrome/WebView virtual nodes without
+ *    inline CSS hiding) and non-zero `alpha > 0f`.
  * 3. Same-origin as the focused node (matching `windowIndex`, scheme + domain for web nodes, or
  *    null domain + matching `appPackage` for native app nodes).
  * 4. Identity-kind only (not in `blockedSecondaryAutofillIds`, not in `loginUsernameAutofillIds`
@@ -82,6 +83,7 @@ class IdentityClassFillPlanner @Inject constructor(
         fun recordSkip(reason: String) {
             skipCounts[reason] = (skipCounts[reason] ?: 0) + 1
         }
+        var webZeroDimCount = 0
         val seenIds = mutableSetOf(focusedId)
         for (node in formNodes) {
             val id = node.autofillId ?: continue
@@ -96,6 +98,9 @@ class IdentityClassFillPlanner @Inject constructor(
             if (skipReason != null) {
                 recordSkip(skipReason)
                 continue
+            }
+            if (isWebNode(node) && node.width == 0 && node.height == 0) {
+                webZeroDimCount++
             }
             val kind = identityFieldMatcher.match(node)
             if (kind == null) {
@@ -154,7 +159,8 @@ class IdentityClassFillPlanner @Inject constructor(
                 "custom classPlan class=$fillClass focusedHasValue=$focusedHasValue " +
                     "bindings=${bindings.size} kinds=$boundKinds " +
                     "totalNodes=${formNodes.size} " +
-                    "blockedCount=${blockedSecondaryAutofillIds.size} skips=$skipCounts",
+                    "blockedCount=${blockedSecondaryAutofillIds.size} " +
+                    "webZeroDim=$webZeroDimCount skips=$skipCounts",
             )
         }
 
@@ -193,12 +199,31 @@ class IdentityClassFillPlanner @Inject constructor(
         }
         if (isForbiddenSecondarySemantics(node)) return "forbiddenSem"
         if (!node.isEditable || !node.isVisible || !node.isEnabled) return "notVisOrEditable"
-        if (node.width < MIN_FIELD_DIMENSION_PX || node.height < MIN_FIELD_DIMENSION_PX) {
-            return "tooSmall"
-        }
+        if (isHiddenByInlineStyle(node)) return "hiddenStyle"
+        if (isTooSmall(node)) return "tooSmall"
         if (node.alpha <= 0f) return "zeroAlpha"
         if (!isSameOrigin(node, focusedNode)) return "diffOrigin"
         return null
+    }
+
+    private fun isWebNode(node: AutofillScannedNode): Boolean =
+        !node.htmlTag.isNullOrBlank() || !node.inheritedWebDomain.isNullOrBlank()
+
+    private fun isTooSmall(node: AutofillScannedNode): Boolean {
+        // In Chrome mobile site mode on narrow screens, Chromium leaves off-viewport virtual HTML
+        // inputs with unpopulated 0x0 bounds while keeping visible/in-viewport fields
+        // positively sized. Allow unpopulated (0x0) only on web virtual nodes; keep native
+        // 0x0, positive tiny honeypots (1..15px), and asymmetric collapsed traps (e.g. 200x0)
+        // strictly rejected.
+        if (isWebNode(node) && node.width == 0 && node.height == 0) {
+            return false
+        }
+        return node.width < MIN_FIELD_DIMENSION_PX || node.height < MIN_FIELD_DIMENSION_PX
+    }
+
+    private fun isHiddenByInlineStyle(node: AutofillScannedNode): Boolean {
+        val style = node.htmlAttribute("style")?.lowercase() ?: return false
+        return HIDDEN_INLINE_STYLE_REGEX.containsMatchIn(style)
     }
 
     private fun isForbiddenSecondarySemantics(node: AutofillScannedNode): Boolean {
@@ -282,5 +307,8 @@ class IdentityClassFillPlanner @Inject constructor(
         const val MIN_FIELD_DIMENSION_PX = 16
         private const val DEFAULT_SCHEME = "https"
         private val WHITESPACE_REGEX = Regex("\\s+")
+        private val HIDDEN_INLINE_STYLE_REGEX = Regex(
+            "(?:^|;)\\s*(?:display\\s*:\\s*none|visibility\\s*:\\s*hidden|opacity\\s*:\\s*0(?:\\.0+)?(?:\\s*;|$))",
+        )
     }
 }

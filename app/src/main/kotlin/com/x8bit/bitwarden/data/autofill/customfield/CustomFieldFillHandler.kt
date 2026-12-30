@@ -88,6 +88,10 @@ class CustomFieldFillHandler @Inject constructor(
                     pendingFillStore.consume(token)
                     return CustomFieldFillOutcome.Rejected
                 }
+                // Consume atomically before suspending on decryption so concurrent
+                // re-entry cannot resolve the same single-use nonce twice.
+                val consumed = pendingFillStore.consume(token)
+                    ?: return CustomFieldFillOutcome.Rejected
                 val resolved = vaultGateway.resolveFieldAtFillTime(key = key, liveUri = liveUri)
                 // Defense in depth: only resolve secondary bindings when they belong to the same
                 // Identity item and IdentityFillClass as the tapped primary offer (never USERNAME,
@@ -96,8 +100,8 @@ class CustomFieldFillHandler @Inject constructor(
                 val primaryClass = primaryIdentityKey?.let { IdentityFillClass.forKind(it.kind) }
                 val extras = if (primaryIdentityKey != null && primaryClass != null) {
                     val seenKinds = mutableSetOf(primaryIdentityKey.kind)
-                    pending.bindings
-                        .filter { it.autofillId != pending.autofillId }
+                    consumed.bindings
+                        .filter { it.autofillId != consumed.autofillId }
                         .mapNotNull { binding ->
                             val bindingKey = binding.key as? FillFieldKey.IdentityField
                                 ?: return@mapNotNull null
@@ -113,12 +117,11 @@ class CustomFieldFillHandler @Inject constructor(
                 } else {
                     emptyList()
                 }
-                pendingFillStore.consume(token)
                 if (resolved == null || resolved.value.isBlank()) {
                     CustomFieldFillOutcome.Rejected
                 } else {
                     CustomFieldFillOutcome.FillReady(
-                        autofillId = pending.autofillId,
+                        autofillId = consumed.autofillId,
                         value = resolved.value,
                         extraValues = extras,
                     )
@@ -178,14 +181,16 @@ class CustomFieldFillHandler @Inject constructor(
             return CustomFieldFillOutcome.Rejected
         }
 
+        // Consume atomically before suspending on decryption so rapid double-taps
+        // cannot resolve the same single-use nonce twice.
+        val consumed = pendingFillStore.consume(token) ?: return CustomFieldFillOutcome.Rejected
         val resolved = vaultGateway.resolveFieldAtFillTime(key = selectedKey, liveUri = liveUri)
-        pendingFillStore.consume(token)
 
         if (resolved == null || resolved.value.isBlank()) {
             return CustomFieldFillOutcome.Rejected
         }
         return CustomFieldFillOutcome.FillReady(
-            autofillId = pending.autofillId,
+            autofillId = consumed.autofillId,
             value = resolved.value,
         )
     }

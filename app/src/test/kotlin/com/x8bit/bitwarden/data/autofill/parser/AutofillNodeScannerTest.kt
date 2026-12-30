@@ -337,4 +337,86 @@ class AutofillNodeScannerTest {
         assertEquals(0, scanned.single().windowIndex)
         assertEquals("com.android.chrome", scanned.single().appPackage)
     }
+
+    @Test
+    fun `snapshotTree caps recursion depth at MAX_TREE_DEPTH without overflowing`() {
+        val deepLeafId: AutofillId = mockk()
+        var current: android.app.assist.AssistStructure.ViewNode = mockk(relaxed = true) {
+            io.mockk.every { autofillId } returns deepLeafId
+            io.mockk.every { isFocused } returns true
+            io.mockk.every { visibility } returns View.VISIBLE
+            io.mockk.every { isEnabled } returns true
+            io.mockk.every { autofillType } returns View.AUTOFILL_TYPE_TEXT
+            io.mockk.every { inputType } returns InputType.TYPE_CLASS_TEXT
+            io.mockk.every { className } returns "android.widget.EditText"
+            io.mockk.every { childCount } returns 0
+        }
+        // Wrap leaf beyond MAX_TREE_DEPTH (40) ancestor containers.
+        repeat(AutofillNodeScanner.MAX_TREE_DEPTH + 10) {
+            val child = current
+            current = mockk(relaxed = true) {
+                io.mockk.every { autofillId } returns mockk()
+                io.mockk.every { isFocused } returns false
+                io.mockk.every { visibility } returns View.VISIBLE
+                io.mockk.every { isEnabled } returns true
+                io.mockk.every { autofillType } returns View.AUTOFILL_TYPE_NONE
+                io.mockk.every { childCount } returns 1
+                io.mockk.every { getChildAt(0) } returns child
+            }
+        }
+        val structure: android.app.assist.AssistStructure = mockk {
+            io.mockk.every { activityComponent } returns mockk {
+                io.mockk.every { packageName } returns "com.android.chrome"
+            }
+            io.mockk.every { windowNodeCount } returns 1
+            io.mockk.every { getWindowNodeAt(0) } returns mockk {
+                io.mockk.every { rootViewNode } returns current
+            }
+        }
+
+        assertNull(scanner.findFocusedEditableNode(structure, emptySet()))
+        assertEquals(emptyList<AutofillScannedNode>(), scanner.scanAllEditableNodes(structure))
+    }
+
+    @Test
+    fun `findFocusedEditableInTrees rescues unique allowedClaimed descendant when iframe container holds focus`() {
+        val iframeEmailId: AutofillId = mockk()
+        val iframeEmail = node(
+            autofillId = iframeEmailId,
+            isFocused = false,
+            isEditable = true,
+            htmlTag = "input",
+            htmlAttributes = mapOf("type" to "email", "name" to "email"),
+        )
+        val iframeContainer = node(
+            autofillId = null,
+            isFocused = true,
+            isEditable = false,
+            className = "android.view.View",
+            children = listOf(iframeEmail),
+        )
+        // Without allow-list, claimed iframe email is not hijacked.
+        assertNull(
+            scanner.findFocusedEditableInTrees(
+                roots = listOf(iframeContainer),
+                claimedAutofillIds = setOf(iframeEmailId),
+            ),
+        )
+        // Default container fallback stays unclaimed-only even with allow-list.
+        assertNull(
+            scanner.findFocusedEditableInTrees(
+                roots = listOf(iframeContainer),
+                claimedAutofillIds = setOf(iframeEmailId),
+                allowedClaimedAutofillIds = setOf(iframeEmailId),
+            ),
+        )
+        // With explicit opt-in (emailPhoneFallback), unique claimed iframe email is rescued.
+        val rescued = scanner.findFocusedEditableInTrees(
+            roots = listOf(iframeContainer),
+            claimedAutofillIds = setOf(iframeEmailId),
+            allowedClaimedAutofillIds = setOf(iframeEmailId),
+            allowClaimedContainerFallback = true,
+        )
+        assertEquals(iframeEmailId, rescued?.autofillId)
+    }
 }

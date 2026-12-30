@@ -380,14 +380,16 @@ internal class AutofillParserImpl(
                 .filter { view ->
                     view is AutofillView.Card ||
                         view is AutofillView.Login.Password ||
-                        view is AutofillView.Login.Email ||
                         view is AutofillView.Totp
                 }
                 .map { it.data.autofillId }
                 .toSet()
             val loginUsernameClaimedAutofillIds = effectiveViews
-                .filterIsInstance<AutofillView.Login.Username>()
+                .filter { view ->
+                    view is AutofillView.Login.Username || view is AutofillView.Login.Email
+                }
                 .map { it.data.autofillId }
+                .filterNot { it in blockedSecondaryAutofillIds }
                 .toSet()
             val identityOnlyClaimedAutofillIds = effectiveViews
                 .filterIsInstance<AutofillView.Identity>()
@@ -456,7 +458,16 @@ internal class AutofillParserImpl(
             )
             if (focusedCustomPartition != null) {
                 val customUri = focusedCustomPartition.view
-                    .buildUriOrNull(packageName = packageName) ?: initialUri
+                    .buildUriOrNull(packageName = packageName)
+                    ?: return unfillable(
+                        reason = UnfillableReason.BLOCKED_URI,
+                        requestId = fillRequest?.id,
+                        context = blockedUriContext(
+                            focusedView = focusedCustomPartition.view,
+                            urlBarWebsite = urlBarWebsite,
+                            uri = null,
+                        ),
+                    )
                 if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
                         .contains(customUri)
                 ) {
@@ -519,14 +530,18 @@ internal class AutofillParserImpl(
                 if (!forSave &&
                     fillRequest != null &&
                     resolvedPartition is AutofillPartition.Login &&
-                    effectiveFocusedView is AutofillView.Login.Username
+                    (effectiveFocusedView is AutofillView.Login.Username ||
+                        effectiveFocusedView is AutofillView.Login.Email)
                 ) {
                     val cardOrPasswordIds = effectiveViews
                         .filter { it is AutofillView.Card || it is AutofillView.Login.Password }
                         .map { it.data.autofillId }
                         .toSet()
                     val loginUsernameIds = effectiveViews
-                        .filterIsInstance<AutofillView.Login.Username>()
+                        .filter { view ->
+                            view is AutofillView.Login.Username ||
+                                view is AutofillView.Login.Email
+                        }
                         .map { it.data.autofillId }
                         .filterNot { it in cardOrPasswordIds }
                         .toSet()
@@ -548,14 +563,20 @@ internal class AutofillParserImpl(
                         )
                     if (emailPhoneFallback != null) {
                         val candidateUri = emailPhoneFallback.view
-                            .buildUriOrNull(packageName = packageName) ?: initialUri
-                        if (!(settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
+                            .buildUriOrNull(packageName = packageName)
+                        if (candidateUri != null &&
+                            !(settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
                                 .contains(candidateUri)
                         ) {
                             fallbackCustomFieldPartition = emailPhoneFallback
                             fallbackCustomFieldUri = candidateUri
                         }
                     }
+                    TotpDebugLog.log(
+                        "parser loginFallback focused=${effectiveFocusedView::class.simpleName} " +
+                            "created=${fallbackCustomFieldPartition != null} " +
+                            "allowedCount=${loginUsernameIds.size}",
+                    )
                 }
                 resolvedPartition to initialUri
             }

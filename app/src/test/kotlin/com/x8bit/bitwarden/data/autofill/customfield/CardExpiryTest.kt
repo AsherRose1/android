@@ -225,4 +225,28 @@ class CardExpiryTest {
         }
         assertNull(resolver.resolveCardExpiry(archived, CardExpiryFormat.COMBINED_MM_YY))
     }
+
+    @Test
+    fun `matches Chrome W3C cc-exp autofillHints in Tier 2 and htmlInfo label in Tier 3`() {
+        assertEquals(
+            CardExpiryFormat.COMBINED_MM_YY,
+            matcher.match(node(autofillHints = listOf("cc-exp"))),
+        )
+        assertEquals(
+            CardExpiryFormat.MONTH_MM,
+            matcher.match(node(autofillHints = listOf("cc-exp-month"))),
+        )
+        assertEquals(
+            CardExpiryFormat.YEAR_YYYY,
+            matcher.match(node(autofillHints = listOf("cc-exp-year"))),
+        )
+        assertEquals(
+            CardExpiryFormat.COMBINED_MM_YY,
+            matcher.match(node(htmlAttributes = mapOf("type" to "text", "label" to "Card expiration date"))),
+        )
+        assertEquals(
+            CardExpiryFormat.MONTH_MM,
+            matcher.match(node(htmlAttributes = mapOf("type" to "text", "label" to "Exp month"))),
+        )
+    }
 }

@@ -81,10 +81,10 @@ class CustomFieldParserHelper @Inject constructor(
             )
             return null
         }
-        val parentWebsite = node.inheritedWebDomain?.let { domain ->
-            val scheme = node.inheritedWebScheme ?: "https"
-            "$scheme://$domain"
-        }
+        val parentWebsite = LiveStructureUriExtractor.sanitizeWebUri(
+            rawDomain = node.inheritedWebDomain,
+            rawScheme = node.inheritedWebScheme,
+        )
         val viewData = toAutofillViewData(focusedMatch.viewNode, parentWebsite)
         TotpDebugLog.log(
             "custom parser partition=${viewData != null} matchKind=$matchKind " +
@@ -126,6 +126,7 @@ class CustomFieldParserHelper @Inject constructor(
             structure = structure,
             claimedAutofillIds = claimedAutofillIds,
             allowedClaimedAutofillIds = allowedUsernameAutofillIds,
+            allowClaimedContainerFallback = true,
         ) ?: return null
         val node = focusedMatch.scannedNode
         val id = node.autofillId ?: return null
@@ -136,10 +137,10 @@ class CustomFieldParserHelper @Inject constructor(
         ) {
             return null
         }
-        val parentWebsite = node.inheritedWebDomain?.let { domain ->
-            val scheme = node.inheritedWebScheme ?: "https"
-            "$scheme://$domain"
-        }
+        val parentWebsite = LiveStructureUriExtractor.sanitizeWebUri(
+            rawDomain = node.inheritedWebDomain,
+            rawScheme = node.inheritedWebScheme,
+        )
         val viewData = toAutofillViewData(focusedMatch.viewNode, parentWebsite) ?: return null
         TotpDebugLog.log(
             "custom parser loginFallback=true kind=$identityKind " +
@@ -218,6 +219,7 @@ class CustomFieldParserHelper @Inject constructor(
             node.htmlAttribute("id"),
             node.htmlAttribute("name"),
             node.htmlAttribute("aria-label"),
+            node.htmlAttribute("label"),
             node.htmlAttribute("placeholder"),
             node.idEntry?.substringAfterLast('/'),
             node.hint,

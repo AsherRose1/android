@@ -82,18 +82,25 @@ class LiveStructureUriExtractor @Inject constructor(
 
     private fun extractFallbackUriFromStructure(structure: AssistStructure): String? {
         val pkg = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
+        val isKnownBrowser = pkg?.lowercase() in KNOWN_BROWSER_PACKAGES
         val allowedUrlBarIds = pkg?.lowercase()?.let { BROWSER_URL_BAR_IDS[it] }.orEmpty()
         var deepestFocusedWebUri: String? = null
         val distinctWebUris = LinkedHashSet<String>()
         var foundUrlBarText: String? = null
+        val visitedCount = intArrayOf(0)
 
         for (i in 0 until structure.windowNodeCount) {
+            if (visitedCount[0] >= MAX_SCANNED_NODES) break
             val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
             scanNodeForUri(
                 node = root,
                 inheritedDomain = null,
                 inheritedScheme = null,
+                isKnownBrowser = isKnownBrowser,
+                inWebView = isKnownBrowser,
                 allowedUrlBarIds = allowedUrlBarIds,
+                depth = 0,
+                visitedCount = visitedCount,
                 onNodeWebUri = { isFocused, uri ->
                     distinctWebUris.add(uri)
                     if (isFocused) {
@@ -119,20 +126,37 @@ class LiveStructureUriExtractor @Inject constructor(
         return pkg?.let { "$ANDROID_APP_SCHEME$it" }
     }
 
+    @Suppress("LongParameterList")
     private fun scanNodeForUri(
         node: AssistStructure.ViewNode,
         inheritedDomain: String?,
         inheritedScheme: String?,
+        isKnownBrowser: Boolean,
+        inWebView: Boolean,
         allowedUrlBarIds: Set<String>,
+        depth: Int,
+        visitedCount: IntArray,
         onNodeWebUri: (isFocused: Boolean, uri: String) -> Unit,
         onUrlBar: (String) -> Unit,
     ) {
-        val domain = node.webDomain?.takeIf { it.isNotBlank() } ?: inheritedDomain
+        if (depth > MAX_TREE_DEPTH || visitedCount[0] >= MAX_SCANNED_NODES) return
+        visitedCount[0]++
+
+        val rawNodeDomain = node.webDomain?.takeIf { it.isNotBlank() }
+        val isWebViewContext = inWebView || (
+            rawNodeDomain != null && (
+                runCatching { node.htmlInfo != null }.getOrDefault(false) ||
+                    runCatching {
+                        node.className?.contains("WebView", ignoreCase = true) == true
+                    }.getOrDefault(false)
+                )
+            )
+        val trustedNodeDomain = if (isKnownBrowser || isWebViewContext) rawNodeDomain else null
+        val domain = trustedNodeDomain ?: inheritedDomain
         val scheme = node.webScheme?.takeIf { it.isNotBlank() } ?: inheritedScheme
         if (domain != null) {
-            val effectiveScheme = (scheme ?: "https").lowercase()
-            if (effectiveScheme == "http" || effectiveScheme == "https") {
-                onNodeWebUri(node.isFocused, "$effectiveScheme://${domain.lowercase()}")
+            sanitizeWebUri(rawDomain = domain, rawScheme = scheme)?.let { sanitized ->
+                onNodeWebUri(node.isFocused, sanitized)
             }
         }
 
@@ -146,12 +170,19 @@ class LiveStructureUriExtractor @Inject constructor(
             }
         }
 
+        if (depth >= MAX_TREE_DEPTH || visitedCount[0] >= MAX_SCANNED_NODES) return
         for (i in 0 until node.childCount) {
+            if (visitedCount[0] >= MAX_SCANNED_NODES) break
+            val child = node.getChildAt(i) ?: continue
             scanNodeForUri(
-                node = node.getChildAt(i),
+                node = child,
                 inheritedDomain = domain,
                 inheritedScheme = scheme,
+                isKnownBrowser = isKnownBrowser,
+                inWebView = isWebViewContext,
                 allowedUrlBarIds = allowedUrlBarIds,
+                depth = depth + 1,
+                visitedCount = visitedCount,
                 onNodeWebUri = onNodeWebUri,
                 onUrlBar = onUrlBar,
             )
@@ -189,9 +220,24 @@ class LiveStructureUriExtractor @Inject constructor(
     }
 
     internal companion object {
+        internal const val MAX_TREE_DEPTH = 40
+        internal const val MAX_SCANNED_NODES = 2_000
         private const val ANDROID_APP_SCHEME = "androidapp://"
         private val VALID_HOST_REGEX =
             Regex("^(\\[[0-9a-fA-F:]+\\]|[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?)$")
+
+        /**
+         * Validates [rawDomain] against [VALID_HOST_REGEX] and restricts [rawScheme] to `http` or
+         * `https` (defaulting null/blank to `https`), returning a canonical `scheme://host` URI or
+         * `null` if malformed/disallowed.
+         */
+        internal fun sanitizeWebUri(rawDomain: String?, rawScheme: String?): String? {
+            val domain = rawDomain?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            if (!VALID_HOST_REGEX.matches(domain)) return null
+            val effectiveScheme = rawScheme?.trim()?.takeIf { it.isNotEmpty() }?.lowercase() ?: "https"
+            if (effectiveScheme != "http" && effectiveScheme != "https") return null
+            return "$effectiveScheme://${domain.lowercase()}"
+        }
 
         private val BLOCK_LISTED_SELF_URIS = setOf(
             "androidapp://android",

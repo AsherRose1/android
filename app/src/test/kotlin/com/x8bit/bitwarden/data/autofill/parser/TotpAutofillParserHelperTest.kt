@@ -191,4 +191,32 @@ class TotpAutofillParserHelperTest {
             ),
         )
     }
+
+    @Test
+    fun `collectRecursive caps recursion depth at MAX_TREE_DEPTH`() {
+        var current = node(
+            autofillId = mockk(),
+            className = "android.widget.EditText",
+            focused = true,
+            autofillType = View.AUTOFILL_TYPE_TEXT,
+            inputType = InputType.TYPE_CLASS_NUMBER,
+            idEntry = "totpPin",
+            html = htmlInfo("input", mapOf("name" to "totpPin", "autocomplete" to "one-time-code")),
+        )
+        repeat(TotpAutofillParserHelper.MAX_TREE_DEPTH + 10) {
+            current = node(
+                autofillId = mockk(),
+                className = "android.widget.FrameLayout",
+                focused = false,
+                children = listOf(current),
+            )
+        }
+        assertNull(
+            TotpAutofillParserHelper().parseFocusedTotpPartition(
+                structure = structure(current),
+                claimedAutofillIds = emptySet(),
+                toAutofillViewData = viewData,
+            ),
+        )
+    }
 }

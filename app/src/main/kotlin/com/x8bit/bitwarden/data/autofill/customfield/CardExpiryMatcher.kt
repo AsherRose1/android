@@ -47,11 +47,14 @@ class CardExpiryMatcher @Inject constructor() {
         for (rawHint in node.autofillHints) {
             val hint = rawHint.trim()
             when {
-                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE, ignoreCase = true) ->
+                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE, ignoreCase = true) ||
+                    hint.equals("cc-exp", ignoreCase = true) ->
                     return combinedFormat(node)
-                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH, ignoreCase = true) ->
+                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH, ignoreCase = true) ||
+                    hint.equals("cc-exp-month", ignoreCase = true) ->
                     return CardExpiryFormat.MONTH_MM
-                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR, ignoreCase = true) ->
+                hint.equals(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR, ignoreCase = true) ||
+                    hint.equals("cc-exp-year", ignoreCase = true) ->
                     return yearFormat(node)
             }
         }
@@ -62,6 +65,7 @@ class CardExpiryMatcher @Inject constructor() {
             node.htmlAttribute("id"),
             node.htmlAttribute("name"),
             node.htmlAttribute("aria-label"),
+            node.htmlAttribute("label"),
             node.htmlAttribute("placeholder"),
             node.idEntry?.substringAfterLast('/'),
             node.hint,

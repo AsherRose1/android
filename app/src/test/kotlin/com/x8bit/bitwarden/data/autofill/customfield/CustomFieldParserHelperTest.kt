@@ -337,4 +337,15 @@ class CustomFieldParserHelperTest {
             helper.classifyMatchKind(ccExp, isManualRequest = false, isClaimedByUpstream = true),
         )
     }
+
+    @Test
+    fun `Chrome htmlInfo label makes an otherwise unnamed input a plausible custom target`() {
+        val labelOnlyNode = node(
+            htmlAttributes = mapOf("type" to "text", "label" to "Father's name"),
+        )
+        assertEquals(
+            "customCandidate",
+            helper.classifyMatchKind(labelOnlyNode, isManualRequest = false),
+        )
+    }
 }

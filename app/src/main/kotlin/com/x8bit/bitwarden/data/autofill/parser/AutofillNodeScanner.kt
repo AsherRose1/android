@@ -80,29 +80,33 @@ class AutofillNodeScanner @Inject constructor() {
         structure: AssistStructure,
         claimedAutofillIds: Set<AutofillId>,
         allowedClaimedAutofillIds: Set<AutofillId> = emptySet(),
+        allowClaimedContainerFallback: Boolean = false,
     ): FocusedEditableMatch? {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
         val structurePackage = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
+        val visitedCount = intArrayOf(0)
         val roots = buildList {
             for (i in 0 until structure.windowNodeCount) {
+                if (visitedCount[0] >= MAX_SCANNED_NODES) break
                 val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
-                add(
-                    snapshotTree(
-                        node = root,
-                        inheritedWebDomain = null,
-                        inheritedWebScheme = null,
-                        ancestorVisible = true,
-                        windowIndex = i,
-                        structurePackage = structurePackage,
-                        nodeLookup = nodeLookup,
-                    ),
-                )
+                snapshotTree(
+                    node = root,
+                    inheritedWebDomain = null,
+                    inheritedWebScheme = null,
+                    ancestorVisible = true,
+                    windowIndex = i,
+                    structurePackage = structurePackage,
+                    nodeLookup = nodeLookup,
+                    depth = 0,
+                    visitedCount = visitedCount,
+                )?.let(::add)
             }
         }
         val matched = findFocusedEditableInTrees(
             roots = roots,
             claimedAutofillIds = claimedAutofillIds,
             allowedClaimedAutofillIds = allowedClaimedAutofillIds,
+            allowClaimedContainerFallback = allowClaimedContainerFallback,
         ) ?: return null
         val id = matched.autofillId ?: return null
         val viewNode = nodeLookup[id] ?: return null
@@ -120,6 +124,7 @@ class AutofillNodeScanner @Inject constructor() {
         roots: List<AutofillScannedNode>,
         claimedAutofillIds: Set<AutofillId>,
         allowedClaimedAutofillIds: Set<AutofillId> = emptySet(),
+        allowClaimedContainerFallback: Boolean = false,
     ): AutofillScannedNode? {
         val focusedNodes = mutableListOf<AutofillScannedNode>()
         roots.forEach { root -> collectFocusedNodes(root, focusedNodes) }
@@ -148,12 +153,27 @@ class AutofillNodeScanner @Inject constructor() {
             if (descendants.isEmpty()) continue
 
             // If every editable descendant in the focused WebView subtree is already claimed by
-            // upstream Login/Card/Identity/Fill Assist, do not hijack this form.
+            // upstream Login/Card/Identity/Fill Assist, do not hijack this form — EXCEPT when the
+            // caller explicitly allow-listed a narrow set (e.g. login email/phone fallback in an
+            // iframe where Chrome puts isFocused on the iframe container) and exactly one editable
+            // descendant matches that allow-list.
             val unclaimed = descendants.filter { node ->
                 val id = node.autofillId
                 id != null && id !in claimedAutofillIds
             }
-            if (unclaimed.isEmpty()) return null
+            if (unclaimed.isEmpty()) {
+                if (allowClaimedContainerFallback &&
+                    allowedClaimedAutofillIds.isNotEmpty() &&
+                    descendants.size == 1
+                ) {
+                    val only = descendants.single()
+                    val id = only.autofillId
+                    if (id != null && id in allowedClaimedAutofillIds) {
+                        return only
+                    }
+                }
+                return null
+            }
 
             // Prefer an editable descendant that is NOT a generic search/URL bar and carries
             // explicit autofill hints or HTML input attributes; otherwise take the first unclaimed
@@ -168,20 +188,22 @@ class AutofillNodeScanner @Inject constructor() {
     fun scanAllEditableNodes(structure: AssistStructure): List<AutofillScannedNode> {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
         val structurePackage = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
+        val visitedCount = intArrayOf(0)
         val roots = buildList {
             for (i in 0 until structure.windowNodeCount) {
+                if (visitedCount[0] >= MAX_SCANNED_NODES) break
                 val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
-                add(
-                    snapshotTree(
-                        node = root,
-                        inheritedWebDomain = null,
-                        inheritedWebScheme = null,
-                        ancestorVisible = true,
-                        windowIndex = i,
-                        structurePackage = structurePackage,
-                        nodeLookup = nodeLookup,
-                    ),
-                )
+                snapshotTree(
+                    node = root,
+                    inheritedWebDomain = null,
+                    inheritedWebScheme = null,
+                    ancestorVisible = true,
+                    windowIndex = i,
+                    structurePackage = structurePackage,
+                    nodeLookup = nodeLookup,
+                    depth = 0,
+                    visitedCount = visitedCount,
+                )?.let(::add)
             }
         }
         val results = mutableListOf<AutofillScannedNode>()
@@ -192,11 +214,13 @@ class AutofillNodeScanner @Inject constructor() {
     private fun collectFocusedNodes(
         node: AutofillScannedNode,
         out: MutableList<AutofillScannedNode>,
+        depth: Int = 0,
     ) {
+        if (depth > MAX_TREE_DEPTH) return
         if (node.isFocused) {
             out.add(node)
         }
-        node.children.forEach { child -> collectFocusedNodes(child, out) }
+        node.children.forEach { child -> collectFocusedNodes(child, out, depth + 1) }
     }
 
     private fun collectEditableDescendants(
@@ -224,6 +248,7 @@ class AutofillNodeScanner @Inject constructor() {
             !htmlAttribute("aria-label").isNullOrBlank() ||
             !idEntry.isNullOrBlank()
 
+    @Suppress("LongParameterList")
     private fun snapshotTree(
         node: AssistStructure.ViewNode,
         inheritedWebDomain: String?,
@@ -232,7 +257,11 @@ class AutofillNodeScanner @Inject constructor() {
         windowIndex: Int,
         structurePackage: String?,
         nodeLookup: MutableMap<AutofillId, AssistStructure.ViewNode>,
-    ): AutofillScannedNode {
+        depth: Int,
+        visitedCount: IntArray,
+    ): AutofillScannedNode? {
+        if (depth > MAX_TREE_DEPTH || visitedCount[0] >= MAX_SCANNED_NODES) return null
+        visitedCount[0]++
         val currentDomain = node.webDomain?.takeIf { it.isNotBlank() } ?: inheritedWebDomain
         val currentScheme = node.webScheme?.takeIf { it.isNotBlank() } ?: inheritedWebScheme
         val isVisibleInHierarchy = ancestorVisible && node.visibility == View.VISIBLE
@@ -253,20 +282,26 @@ class AutofillNodeScanner @Inject constructor() {
             }
         }
 
-        val children = buildList(node.childCount) {
-            for (i in 0 until node.childCount) {
-                add(
+        val children = if (depth < MAX_TREE_DEPTH && visitedCount[0] < MAX_SCANNED_NODES) {
+            buildList {
+                for (i in 0 until node.childCount) {
+                    if (visitedCount[0] >= MAX_SCANNED_NODES) break
+                    val child = node.getChildAt(i) ?: continue
                     snapshotTree(
-                        node = node.getChildAt(i),
+                        node = child,
                         inheritedWebDomain = currentDomain,
                         inheritedWebScheme = currentScheme,
                         ancestorVisible = isVisibleInHierarchy,
                         windowIndex = windowIndex,
                         structurePackage = effectivePackage,
                         nodeLookup = nodeLookup,
-                    ),
-                )
+                        depth = depth + 1,
+                        visitedCount = visitedCount,
+                    )?.let(::add)
+                }
             }
+        } else {
+            emptyList()
         }
 
         return AutofillScannedNode(
@@ -302,12 +337,12 @@ class AutofillNodeScanner @Inject constructor() {
     ): Boolean {
         if (node.autofillType != View.AUTOFILL_TYPE_TEXT) return false
         val htmlTag = node.htmlInfo?.tag?.lowercase()
+        val htmlType = htmlAttrs.entries
+            .firstOrNull { it.key.equals("type", ignoreCase = true) }
+            ?.value
+            ?.lowercase()
+        if (htmlTag == "select" || htmlType in NON_TEXT_HTML_TYPES) return false
         if (htmlTag == "input") {
-            val htmlType = htmlAttrs.entries
-                .firstOrNull { it.key.equals("type", ignoreCase = true) }
-                ?.value
-                ?.lowercase()
-            if (htmlType in NON_TEXT_HTML_TYPES) return false
             return htmlAttrs.keys.none { it.equals("readonly", ignoreCase = true) }
         }
         if (htmlTag == "textarea") {
@@ -317,7 +352,9 @@ class AutofillNodeScanner @Inject constructor() {
             node.inputType != 0
     }
 
-    private companion object {
+    internal companion object {
+        internal const val MAX_TREE_DEPTH = 40
+        internal const val MAX_SCANNED_NODES = 2_000
         private const val MAX_DESCENDANT_SCAN_DEPTH = 32
         private val NON_TEXT_HTML_TYPES = setOf(
             "hidden",
@@ -328,6 +365,8 @@ class AutofillNodeScanner @Inject constructor() {
             "radio",
             "file",
             "image",
+            "select-one",
+            "select-multiple",
         )
     }
 }

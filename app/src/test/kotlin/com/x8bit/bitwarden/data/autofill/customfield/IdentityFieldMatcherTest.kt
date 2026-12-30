@@ -227,4 +227,83 @@ class IdentityFieldMatcherTest {
             ),
         )
     }
+
+    @Test
+    fun `matches Android View AUTOFILL_HINT_PHONE and tel name synonyms while keeping bare type=tel rejected`() {
+        assertEquals(
+            IdentityFieldKind.PHONE,
+            matcher.match(
+                node(
+                    autofillHints = listOf("phone"),
+                    htmlAttributes = mapOf("name" to "f_opaque", "type" to "tel"),
+                ),
+            ),
+        )
+        assertEquals(
+            IdentityFieldKind.PHONE,
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf("name" to "tel", "type" to "tel"),
+                ),
+            ),
+        )
+        assertEquals(
+            IdentityFieldKind.PHONE,
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf("id" to "user_tel_number", "type" to "tel"),
+                ),
+            ),
+        )
+        // Bare type="tel" with no phone/tel hint or label still rejected (S4).
+        assertNull(
+            matcher.match(
+                node(htmlAttributes = mapOf("name" to "f_opaque", "type" to "tel")),
+            ),
+        )
+    }
+
+    @Test
+    fun `matches split tel-local phone and placeholder-only email while rejecting country code and select-one`() {
+        // Split country/phone: local phone field matches PHONE; country code stays rejected.
+        assertEquals(
+            IdentityFieldKind.PHONE,
+            matcher.match(
+                node(
+                    autofillHints = listOf("tel-local"),
+                    htmlAttributes = mapOf("name" to "f_local", "type" to "tel"),
+                ),
+            ),
+        )
+        assertNull(
+            matcher.match(
+                node(
+                    autofillHints = listOf("tel-country-code"),
+                    htmlAttributes = mapOf("name" to "country_code", "type" to "tel"),
+                ),
+            ),
+        )
+        // Placeholder-only email (example address like "you@example.com") matches EMAIL.
+        assertEquals(
+            IdentityFieldKind.EMAIL,
+            matcher.match(
+                node(
+                    htmlAttributes = mapOf(
+                        "name" to "f_opaque",
+                        "type" to "text",
+                        "placeholder" to "you@example.com",
+                    ),
+                ),
+            ),
+        )
+        // select-one dropdown is rejected.
+        assertNull(
+            matcher.match(
+                node(
+                    htmlTag = "select",
+                    htmlAttributes = mapOf("name" to "country", "type" to "select-one"),
+                ),
+            ),
+        )
+    }
 }

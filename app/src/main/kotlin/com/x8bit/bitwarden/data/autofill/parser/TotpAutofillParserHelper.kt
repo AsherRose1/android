@@ -145,6 +145,7 @@ class TotpAutofillParserHelper(
     private fun collectNodes(structure: AssistStructure): List<NodeEntry> {
         val out = mutableListOf<NodeEntry>()
         for (i in 0 until structure.windowNodeCount) {
+            if (out.size >= MAX_SCANNED_NODES) break
             val root = structure.getWindowNodeAt(i).rootViewNode ?: continue
             collectRecursive(
                 node = root,
@@ -152,18 +153,22 @@ class TotpAutofillParserHelper(
                 parentVisible = true,
                 path = emptyList(),
                 out = out,
+                depth = 0,
             )
         }
         return out
     }
 
+    @Suppress("LongParameterList")
     private fun collectRecursive(
         node: AssistStructure.ViewNode,
         parentWebsite: String?,
         parentVisible: Boolean,
         path: List<AssistStructure.ViewNode>,
         out: MutableList<NodeEntry>,
+        depth: Int,
     ) {
+        if (depth > MAX_TREE_DEPTH || out.size >= MAX_SCANNED_NODES) return
         val entryPath = path + node
         val isVisibleInHierarchy = parentVisible && node.visibility == View.VISIBLE
         out += NodeEntry(
@@ -172,14 +177,18 @@ class TotpAutofillParserHelper(
             path = entryPath,
             isVisibleInHierarchy = isVisibleInHierarchy,
         )
+        if (depth >= MAX_TREE_DEPTH || out.size >= MAX_SCANNED_NODES) return
         val currentWebsite = node.website ?: parentWebsite
         for (i in 0 until node.childCount) {
+            if (out.size >= MAX_SCANNED_NODES) break
             val child = node.getChildAt(i) ?: continue
-            collectRecursive(child, currentWebsite, isVisibleInHierarchy, entryPath, out)
+            collectRecursive(child, currentWebsite, isVisibleInHierarchy, entryPath, out, depth + 1)
         }
     }
 
-    private companion object {
+    internal companion object {
+        internal const val MAX_TREE_DEPTH = 40
+        internal const val MAX_SCANNED_NODES = 2_000
         const val MAX_LOGGED_CANDIDATES = 50
         val NON_TEXT_HTML_TYPES = setOf(
             "hidden", "submit", "button", "reset", "checkbox", "radio", "file", "image",

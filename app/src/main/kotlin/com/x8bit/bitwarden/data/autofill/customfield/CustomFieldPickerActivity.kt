@@ -78,6 +78,7 @@ class CustomFieldPickerActivity : ComponentActivity() {
     private var liveUri: String? = null
     private var isBrowserPackageFallback: Boolean = false
     private var awaitingUnlock: Boolean = false
+    private var isSubmitting: Boolean = false
 
     private val unlockLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -162,6 +163,8 @@ class CustomFieldPickerActivity : ComponentActivity() {
     }
 
     private fun onFieldSelected(key: FillFieldKey) {
+        if (isSubmitting) return
+        isSubmitting = true
         lifecycleScope.launch {
             when (
                 val outcome = fillHandler.resolveManualSelection(

@@ -4,6 +4,8 @@ import android.view.autofill.AutofillId
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -185,5 +187,36 @@ class TotpAutofillHandlerTest {
         assertEquals(TotpFillOutcome.Rejected, outcome)
         assertEquals(null, store.peek(token))
         coVerify(exactly = 0) { vaultGateway.generateTotpCode(any(), any()) }
+    }
+
+    @Test
+    fun `consumes nonce atomically before suspending so concurrent double-tap resolves only once`() = runTest {
+        val clock = Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC)
+        val store = TotpPendingFillStore(clock)
+        val handler = TotpAutofillHandler(store, vaultGateway, clock)
+
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<String>()
+        coEvery { vaultGateway.isVaultLocked() } returns false
+        coEvery { vaultGateway.awaitDecryptedVaultReady() } returns true
+        coEvery { vaultGateway.findMatchingTotpCiphers("https://example.com") } returns listOf(
+            TotpCipherChoice("cipher-1", "Example", "alice@example.com"),
+        )
+        coEvery { vaultGateway.generateTotpCode("cipher-1", any()) } coAnswers {
+            entered.complete(Unit)
+            release.await()
+        }
+
+        val token = store.put("cipher-1", autofillId, "https://example.com")
+        val firstJob = async { handler.resolveAtFillTime(token, "https://example.com") }
+        entered.await()
+
+        // While first call is suspended inside generateTotpCode, token is already consumed.
+        val second = handler.resolveAtFillTime(token, "https://example.com")
+        assertEquals(TotpFillOutcome.Rejected, second)
+
+        release.complete("654321")
+        assertEquals(TotpFillOutcome.FillReady(autofillId, "654321"), firstJob.await())
+        coVerify(exactly = 1) { vaultGateway.generateTotpCode("cipher-1", any()) }
     }
 }
