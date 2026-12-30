@@ -111,8 +111,8 @@ class CustomFieldMatcherTest {
     }
 
     @Test
-    fun `matches identity custom field possessive name like father's name (B7)`() {
-        val identityCustom = listOf(
+    fun `matches identity custom field possessive names in both directions without false matches`() {
+        val fatherCustom = listOf(
             ResolvedFillField(
                 key = FillFieldKey.IdentityCustomField("id-1", 0, "Father's name"),
                 cipherId = "id-1",
@@ -124,13 +124,57 @@ class CustomFieldMatcherTest {
                 requiresUriMatch = false,
             ),
         )
-        val exact = matcher.match(node(htmlAttributes = mapOf("aria-label" to "father's name")), identityCustom)
+        val motherCustom = listOf(
+            ResolvedFillField(
+                key = FillFieldKey.IdentityCustomField("id-1", 1, "Mother’s maiden name"),
+                cipherId = "id-1",
+                itemName = "Personal",
+                label = "Mother’s maiden name",
+                typeLabel = "Identity custom text",
+                value = "Sarah",
+                sensitivity = FillFieldSensitivity.PLAIN_TEXT,
+                requiresUriMatch = false,
+            ),
+        )
+        val exact = matcher.match(node(htmlAttributes = mapOf("aria-label" to "father's name")), fatherCustom)
         assertEquals(1, exact.size)
         assertEquals(CustomFieldMatchTier.TIER_A_EXACT, exact.first().tier)
 
-        val normalized = matcher.match(node(htmlAttributes = mapOf("name" to "father_name")), identityCustom)
-        assertEquals(1, normalized.size)
-        assertEquals(CustomFieldMatchTier.TIER_B_NORMALIZED, normalized.first().tier)
+        listOf("father_name", "fathers_name", "fatherName", "fathersName", "father's_name").forEach { attr ->
+            val match = matcher.match(node(htmlAttributes = mapOf("name" to attr)), fatherCustom)
+            assertEquals(1, match.size, "Expected Father's name to match $attr")
+            assertEquals(CustomFieldMatchTier.TIER_B_NORMALIZED, match.first().tier)
+        }
+
+        listOf("mother_maiden_name", "mothers_maiden_name", "mothersMaidenName").forEach { attr ->
+            val match = matcher.match(node(htmlAttributes = mapOf("name" to attr)), motherCustom)
+            assertEquals(1, match.size, "Expected Mother's maiden name to match $attr")
+            assertEquals(CustomFieldMatchTier.TIER_B_NORMALIZED, match.first().tier)
+        }
+
+        // Reverse direction: non-apostrophe vault field matching apostrophe target.
+        assertEquals(
+            1,
+            matcher.match(
+                node(htmlAttributes = mapOf("aria-label" to "Father's name")),
+                listOf(field("fathers_name")),
+            ).size,
+        )
+        assertEquals(
+            1,
+            matcher.match(
+                node(htmlAttributes = mapOf("aria-label" to "Father's name")),
+                listOf(field("father_name")),
+            ).size,
+        )
+
+        // Must NOT create false matches for unrelated non-possessive trailing-s words.
+        assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "address")), listOf(field("addres"))).isEmpty())
+        assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "status")), listOf(field("statu"))).isEmpty())
+        assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "class")), listOf(field("clas"))).isEmpty())
+        assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "items")), listOf(field("item"))).isEmpty())
+        assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "mother's_name")), motherCustom).isEmpty())
+        assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "id")), listOf(field("id's"))).isEmpty())
     }
 
     @ParameterizedTest

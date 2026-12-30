@@ -112,6 +112,7 @@ class AutofillNodeScanner @Inject constructor() {
         structure: AssistStructure,
         claimedAutofillIds: Set<AutofillId>,
         allowClaimedFocused: Boolean,
+        allowedClaimedAutofillIds: Set<AutofillId> = emptySet(),
     ): FocusedEditableMatch? {
         val nodeLookup = HashMap<AutofillId, AssistStructure.ViewNode>()
         val structurePackage = structure.activityComponent?.packageName?.takeIf { it.isNotBlank() }
@@ -135,6 +136,7 @@ class AutofillNodeScanner @Inject constructor() {
             roots = roots,
             claimedAutofillIds = claimedAutofillIds,
             allowClaimedFocused = allowClaimedFocused,
+            allowedClaimedAutofillIds = allowedClaimedAutofillIds,
         ) ?: return null
         val id = matched.autofillId ?: return null
         val viewNode = nodeLookup[id] ?: return null
@@ -161,6 +163,7 @@ class AutofillNodeScanner @Inject constructor() {
         roots: List<AutofillScannedNode>,
         claimedAutofillIds: Set<AutofillId>,
         allowClaimedFocused: Boolean,
+        allowedClaimedAutofillIds: Set<AutofillId> = emptySet(),
     ): AutofillScannedNode? {
         val focusedNodes = mutableListOf<AutofillScannedNode>()
         roots.forEach { root -> collectFocusedNodes(root, focusedNodes) }
@@ -171,7 +174,10 @@ class AutofillNodeScanner @Inject constructor() {
         val focusedDirectEditable = focusedNodes.lastOrNull { it.isCandidateEditable() }
         if (focusedDirectEditable != null) {
             val id = focusedDirectEditable.autofillId ?: return null
-            return if (id in claimedAutofillIds && !allowClaimedFocused) {
+            val isBlockedByClaim = id in claimedAutofillIds &&
+                !allowClaimedFocused &&
+                id !in allowedClaimedAutofillIds
+            return if (isBlockedByClaim) {
                 null
             } else {
                 focusedDirectEditable

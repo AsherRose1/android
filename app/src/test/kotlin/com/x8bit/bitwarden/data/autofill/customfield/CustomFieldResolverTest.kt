@@ -37,6 +37,7 @@ class CustomFieldResolverTest {
             every { this@mockk.name } returns name
             every { this@mockk.type } returns type
             every { this@mockk.deletedDate } returns deletedDate
+            every { this@mockk.archivedDate } returns null
             every { this@mockk.reprompt } returns reprompt
             every { this@mockk.login } returns login
             every { this@mockk.fields } returns fields
@@ -190,5 +191,97 @@ class CustomFieldResolverTest {
         assertTrue(resolver.resolveIdentityCustomFields(reprompt).isEmpty())
         assertTrue(resolver.resolveIdentityCustomFields(deleted).isEmpty())
         assertTrue(resolver.resolveIdentityCustomFields(archived).isEmpty())
+    }
+
+    @Test
+    fun `blocks sensitive Identity custom field labels while preserving benign labels`() {
+        val sensitiveLabels = listOf(
+            "ssn",
+            "SSN",
+            "mySSNNumber",
+            "social security",
+            "SocialSecurityNumber",
+            "passport",
+            "passportNumber",
+            "driver license",
+            "Driver's Licence",
+            "driversLicense",
+            "national_id",
+            "nationalId",
+            "tax_id",
+            "taxID",
+            "account_number",
+            "accountNumber",
+            "Account No.",
+            "routing",
+            "routingNumber",
+            "recovery_code",
+            "Recovery Code",
+            "recoveryCode",
+            "seed phrase",
+            "seedPhrase",
+            "mnemonic",
+            "private_key",
+            "privateKey",
+            "password",
+            "passcode",
+            "pin",
+            "atm_pin",
+            "cvv",
+            "cvv2",
+            "cvc",
+            "csc",
+            "card number",
+            "cardNumber",
+            "bank_account",
+            "bankAccount",
+            "iban",
+            "secret",
+            "token",
+            "accessToken",
+            "api_key",
+            "API Key",
+            "otp_secret",
+            "totpSecret",
+            "totp secret",
+        )
+        val benignLabels = listOf(
+            "Father's name",
+            "Mother's maiden name",
+            "Birthday",
+            "Date of birth",
+            "Home address",
+            "Mailing address",
+            "Apartment number",
+            "Shipping address",
+            "Spouse's name",
+            "Pine Street",
+            "Opinion",
+        )
+        val fields = (sensitiveLabels + benignLabels).map { label ->
+            mockField(label, "value-for-$label", FieldType.TEXT)
+        }
+        val cipher: CipherView = mockk(relaxed = true) {
+            every { id } returns "id-sensitive"
+            every { name } returns "Personal"
+            every { type } returns CipherType.IDENTITY
+            every { deletedDate } returns null
+            every { archivedDate } returns null
+            every { reprompt } returns CipherRepromptType.NONE
+            every { this@mockk.fields } returns fields
+        }
+
+        val resolved = resolver.resolveIdentityCustomFields(cipher)
+        assertEquals(benignLabels, resolved.map { it.label })
+
+        sensitiveLabels.forEachIndexed { idx, label ->
+            assertTrue(
+                resolver.resolveSpecificIdentityCustomField(
+                    cipher,
+                    FillFieldKey.IdentityCustomField("id-sensitive", idx, label),
+                ) == null,
+                "Expected sensitive label '$label' to be blocked at fill time",
+            )
+        }
     }
 }

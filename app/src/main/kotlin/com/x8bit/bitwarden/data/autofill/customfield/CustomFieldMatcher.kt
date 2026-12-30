@@ -49,8 +49,7 @@ class CustomFieldMatcher @Inject constructor() {
         if (rawTargetAttributes.isEmpty()) return emptyList()
 
         val normalizedTargets = rawTargetAttributes
-            .map(::normalizeConservative)
-            .filter { it.isNotEmpty() }
+            .flatMap(::normalizePossessiveVariants)
 
         // Hard-reject noisy target fields (search boxes, comment fields, URL bars, captchas).
         if (normalizedTargets.any { target -> target in NOISY_TARGET_EXACT || NOISY_TARGET_REGEXES.any { it.containsMatchIn(target) } }) {
@@ -71,9 +70,11 @@ class CustomFieldMatcher @Inject constructor() {
 
         for (field in candidates) {
             val rawFieldName = field.label.trim()
-            val normalizedFieldName = normalizeConservative(rawFieldName)
-            if (normalizedFieldName.length < MIN_AUTO_MATCH_LENGTH) continue
-            if (normalizedFieldName in GENERIC_FIELD_NAME_BLOCKLIST) continue
+            val fieldVariants = normalizePossessiveVariants(rawFieldName)
+            if (fieldVariants.isEmpty()) continue
+            if (fieldVariants.any { it.length < MIN_AUTO_MATCH_LENGTH || it in GENERIC_FIELD_NAME_BLOCKLIST }) {
+                continue
+            }
 
             val exactFieldLower = rawFieldName.lowercase()
             // Linked-Password MUST NEVER be auto-offered into a plaintext (non-password) input,
@@ -100,7 +101,7 @@ class CustomFieldMatcher @Inject constructor() {
                 continue
             }
 
-            if (normalizedFieldName in normalizedTargetSet) {
+            if (fieldVariants.any { it in normalizedTargetSet }) {
                 tierBMatches.add(
                     CustomFieldMatchResult(
                         field = field,
@@ -236,11 +237,32 @@ class CustomFieldMatcher @Inject constructor() {
             "email",
         )
 
-        private val POSSESSIVE_APOSTROPHE = Regex("['\u2019]s\\b")
+        private val POSSESSIVE_APOSTROPHE = Regex("['\u2019]s(?![a-zA-Z0-9])")
 
-        internal fun normalizeConservative(raw: String): String {
+        internal fun normalizeConservative(raw: String): String =
+            normalizeBase(raw.replace(POSSESSIVE_APOSTROPHE, ""))
+
+        /**
+         * Returns normalized variants for conservative Tier B matching.
+         * When [raw] contains a possessive apostrophe (`'s` / `’s`), emits both the stripped form
+         * (`father name`, matching `father_name`) and the apostrophe-removed form (`fathers name`,
+         * matching `fathers_name`), working in both directions without stripping trailing `s` from
+         * unrelated words like `address`, `status`, or `class`.
+         */
+        internal fun normalizePossessiveVariants(raw: String): Set<String> {
+            val stripped = normalizeConservative(raw)
+            if (!POSSESSIVE_APOSTROPHE.containsMatchIn(raw)) {
+                return if (stripped.isEmpty()) emptySet() else setOf(stripped)
+            }
+            val keptS = normalizeBase(raw.replace(POSSESSIVE_APOSTROPHE, "s"))
+            return buildSet {
+                if (stripped.isNotEmpty()) add(stripped)
+                if (keptS.isNotEmpty()) add(keptS)
+            }
+        }
+
+        private fun normalizeBase(raw: String): String {
             val split = raw
-                .replace(POSSESSIVE_APOSTROPHE, "")
                 .replace(CAMEL_ACRONYM, "$1 $2")
                 .replace(CAMEL_LOWER_UPPER, "$1 $2")
             return split

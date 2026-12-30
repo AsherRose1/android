@@ -6,6 +6,7 @@ import android.app.assist.AssistStructure
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.Window
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
 import android.widget.Toast
@@ -43,6 +44,7 @@ class TotpAutofillTrampolineActivity : ComponentActivity() {
     private var pendingToken: String? = null
     private var liveUri: String? = null
     private var awaitingUnlock: Boolean = false
+    private var activeDialog: AlertDialog? = null
 
     private val unlockLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -57,9 +59,8 @@ class TotpAutofillTrampolineActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // S9: protect chooser dialog item names from screenshots/recents and tapjacking.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        window.decorView.filterTouchesWhenObscured = true
+        // S9: protect activity and chooser dialog item names from screenshots/recents and tapjacking.
+        applyWindowSecurity(window)
         awaitingUnlock = savedInstanceState?.getBoolean(KEY_AWAITING_UNLOCK, false) ?: false
 
         pendingToken = intent?.getStringExtra(TotpPendingFillIntentContract.EXTRA_PENDING_TOKEN)
@@ -83,10 +84,18 @@ class TotpAutofillTrampolineActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        activeDialog?.dismiss()
+        activeDialog = null
         // S9: dismiss chooser if backgrounded/locked.
         if (!awaitingUnlock && !isChangingConfigurations && !isFinishing) {
             finishCanceled()
         }
+    }
+
+    override fun onDestroy() {
+        activeDialog?.dismiss()
+        activeDialog = null
+        super.onDestroy()
     }
 
     private fun resolveAndFinish(explicitCipherId: String? = null) {
@@ -132,14 +141,25 @@ class TotpAutofillTrampolineActivity : ComponentActivity() {
             if (choice.subtitle.isBlank()) choice.name else "${choice.name}\n${choice.subtitle}"
         }.toTypedArray()
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(BitwardenString.fork_totp_picker_title)
             .setItems(labels) { _, which ->
                 // Generate TOTP at the exact moment the user taps their choice.
                 resolveAndFinish(explicitCipherId = choices[which].cipherId)
             }
             .setOnCancelListener { finishCanceled() }
-            .show()
+            .create()
+        // S9: AlertDialog uses its own Window separate from the Activity window.
+        applyWindowSecurity(dialog.window)
+        dialog.setOnShowListener { applyWindowSecurity(dialog.window) }
+        activeDialog = dialog
+        dialog.show()
+    }
+
+    private fun applyWindowSecurity(targetWindow: Window?) {
+        targetWindow ?: return
+        targetWindow.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        targetWindow.decorView.filterTouchesWhenObscured = true
     }
 
     private fun extractLiveUriViaParser(structure: AssistStructure): String? {

@@ -51,6 +51,7 @@ jobs:
           --tests "*LiveStructureUriExtractorTest*"
           --tests "*TotpVsCustomFieldPriorityTest*"
           --tests "*AutofillParserTests*"
+          --tests "*AutofillProcessorTest*"
           --tests "*ViewNodeExtensionsTest*"
 
       - name: Assemble F-Droid release APK

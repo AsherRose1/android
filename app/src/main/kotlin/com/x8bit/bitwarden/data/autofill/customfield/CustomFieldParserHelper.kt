@@ -23,9 +23,16 @@ import javax.inject.Inject
  * message/search/entry fields do not preempt upstream, so login/card popups and save info on
  * those forms stay intact.
  *
- * B1 fix: a directly focused node already claimed by upstream Login/Card/Identity/Fill Assist
- * MUST NOT preempt upstream -- returning null preserves normal login autofill, card datasets,
- * and locked-vault Unlock offers on email/phone/cc-exp fields.
+ * B1 + contact-form email/phone fix:
+ * - A directly focused node claimed by upstream Login or Card (or Fill Assist login/card) MUST
+ *   NOT preempt upstream in [parseFocusedCustomFieldPartition], preserving normal login datasets,
+ *   card datasets, and locked-vault Unlock offers.
+ * - A directly focused node claimed ONLY by `AutofillView.Identity` (no Login/Card claim) may
+ *   offer fork Identity EMAIL/PHONE (or manual picker).
+ * - For email/phone fields claimed as `AutofillView.Login.Username` (upstream maps email/phone
+ *   hints to `Login.Username` even on contact forms like formfillerapp.com),
+ *   [parseFocusedIdentityEmailOrPhonePartition] supplies a fallback partition invoked ONLY by
+ *   `AutofillProcessorImpl` when the vault is UNLOCKED and upstream matched ZERO saved logins.
  */
 class CustomFieldParserHelper @Inject constructor(
     private val nodeScanner: AutofillNodeScanner = AutofillNodeScanner(),
@@ -38,11 +45,13 @@ class CustomFieldParserHelper @Inject constructor(
         claimedAutofillIds: Set<AutofillId>,
         isManualRequest: Boolean,
         toAutofillViewData: (AssistStructure.ViewNode, String?) -> AutofillView.Data?,
+        identityOnlyClaimedAutofillIds: Set<AutofillId> = emptySet(),
     ): AutofillPartition.CustomField? {
         val focusedMatch = nodeScanner.findFocusedEditableNode(
             structure = structure,
             claimedAutofillIds = claimedAutofillIds,
             allowClaimedFocused = false,
+            allowedClaimedAutofillIds = identityOnlyClaimedAutofillIds,
         )
         if (focusedMatch == null) {
             TotpDebugLog.log(
@@ -52,16 +61,21 @@ class CustomFieldParserHelper @Inject constructor(
             return null
         }
         val node = focusedMatch.scannedNode
+        val isClaimedIdentityOnly = node.autofillId?.let {
+            it in identityOnlyClaimedAutofillIds
+        } == true
         val matchKind = classifyMatchKind(
             node = node,
             isManualRequest = isManualRequest,
             isClaimedByUpstream = focusedMatch.isClaimedByUpstream,
+            isClaimedIdentityOnly = isClaimedIdentityOnly,
         )
         if (matchKind == null) {
             TotpDebugLog.log(
                 "custom parser partition=false reason=ineligibleFocusedField " +
                     "htmlTag=${node.htmlTag} type=${node.htmlAttribute("type")} " +
                     "claimed=${focusedMatch.isClaimedByUpstream} " +
+                    "identityOnly=$isClaimedIdentityOnly " +
                     "claimedCount=${claimedAutofillIds.size} manual=$isManualRequest",
             )
             return null
@@ -74,6 +88,7 @@ class CustomFieldParserHelper @Inject constructor(
         TotpDebugLog.log(
             "custom parser partition=${viewData != null} matchKind=$matchKind " +
                 "claimed=${focusedMatch.isClaimedByUpstream} " +
+                "identityOnly=$isClaimedIdentityOnly " +
                 "claimedCount=${claimedAutofillIds.size} manual=$isManualRequest " +
                 "hasParentWebsite=${parentWebsite != null}",
         )
@@ -90,17 +105,79 @@ class CustomFieldParserHelper @Inject constructor(
     }
 
     /**
-     * Why this focused unclaimed node may preempt an upstream partition, or null to leave
-     * upstream alone. Pure (no vault access): custom-field name matching against vault items
-     * happens later in the response builder, which returns null if nothing matches.
+     * Narrow fallback for a directly focused email/phone field claimed as
+     * `AutofillView.Login.Username` (upstream maps email/phone hints to `Login.Username` even on
+     * contact forms). Intended strictly for `AutofillProcessorImpl` to invoke ONLY when the vault
+     * is unlocked and upstream matched zero saved Login ciphers.
+     */
+    fun parseFocusedIdentityEmailOrPhonePartition(
+        structure: AssistStructure,
+        claimedAutofillIds: Set<AutofillId>,
+        allowedUsernameAutofillIds: Set<AutofillId>,
+        isManualRequest: Boolean,
+        toAutofillViewData: (AssistStructure.ViewNode, String?) -> AutofillView.Data?,
+    ): AutofillPartition.CustomField? {
+        if (allowedUsernameAutofillIds.isEmpty()) return null
+        val focusedMatch = nodeScanner.findFocusedEditableNode(
+            structure = structure,
+            claimedAutofillIds = claimedAutofillIds,
+            allowClaimedFocused = false,
+            allowedClaimedAutofillIds = allowedUsernameAutofillIds,
+        ) ?: return null
+        val node = focusedMatch.scannedNode
+        val id = node.autofillId ?: return null
+        if (id !in allowedUsernameAutofillIds) return null
+        val identityKind = identityFieldMatcher.match(node)
+        if (identityKind != IdentityFieldKind.EMAIL &&
+            identityKind != IdentityFieldKind.PHONE
+        ) {
+            return null
+        }
+        val parentWebsite = node.inheritedWebDomain?.let { domain ->
+            val scheme = node.inheritedWebScheme ?: "https"
+            "$scheme://$domain"
+        }
+        val viewData = toAutofillViewData(focusedMatch.viewNode, parentWebsite) ?: return null
+        TotpDebugLog.log(
+            "custom parser loginFallback=true kind=$identityKind " +
+                "manual=$isManualRequest hasParentWebsite=${parentWebsite != null}",
+        )
+        return AutofillPartition.CustomField(
+            view = AutofillView.CustomField(
+                data = viewData,
+                scannedNode = node,
+                isManualRequest = isManualRequest,
+                formNodes = nodeScanner.scanAllEditableNodes(structure),
+                claimedAutofillIds = claimedAutofillIds,
+            ),
+        )
+    }
+
+    /**
+     * Why this focused node may preempt an upstream partition, or null to leave upstream alone.
+     * Pure (no vault access): custom-field name matching against vault items happens later in the
+     * response builder, which returns null if nothing matches.
      */
     internal fun classifyMatchKind(
         node: AutofillScannedNode,
         isManualRequest: Boolean,
         isClaimedByUpstream: Boolean = false,
+        isClaimedIdentityOnly: Boolean = false,
     ): String? {
         if (isClaimedByUpstream) {
-            return null
+            if (!isClaimedIdentityOnly) {
+                return null
+            }
+            if (isManualRequest) return "manual"
+            val identityKind = identityFieldMatcher.match(node)
+            return if (
+                identityKind == IdentityFieldKind.EMAIL ||
+                identityKind == IdentityFieldKind.PHONE
+            ) {
+                "identity:$identityKind"
+            } else {
+                null
+            }
         }
         if (isManualRequest) return "manual"
         identityFieldMatcher.match(node)?.let { return "identity:$it" }

@@ -16,6 +16,9 @@ import com.bitwarden.vault.FieldView
  *
  * Strictly excludes:
  * - `FieldType.HIDDEN` and `FieldType.BOOLEAN`
+ * - Sensitive Identity `Text` custom field labels (SSN, passport, driver license, national/tax ID,
+ *   account number, routing, recovery code, seed phrase/mnemonic, private key, password/passcode/
+ *   pin, cvv/cvc/csc, card number, bank account, iban, secret, token, api key, otp/totp)
  * - Deleted items (`deletedDate != null`) and archived items (`archivedDate != null`, S10)
  * - Master-password reprompt items (`reprompt != CipherRepromptType.NONE`)
  * - Fields with blank names or blank resolved values
@@ -65,6 +68,7 @@ class CustomFieldResolver @Inject constructor() {
                 if (fieldView.type != FieldType.TEXT) return@forEachIndexed
                 val fieldName = fieldView.name?.trim().orEmpty()
                 if (fieldName.isEmpty()) return@forEachIndexed
+                if (isSensitiveIdentityFieldLabel(fieldName)) return@forEachIndexed
                 val value = fieldView.value?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
                 add(
                     ResolvedFillField(
@@ -94,6 +98,7 @@ class CustomFieldResolver @Inject constructor() {
         cipherView: CipherView,
         key: FillFieldKey.IdentityCustomField,
     ): ResolvedFillField? {
+        if (isSensitiveIdentityFieldLabel(key.fieldName)) return null
         val all = resolveIdentityCustomFields(cipherView)
         val byIndex = all.firstOrNull { resolved ->
             val resolvedKey = resolved.key as? FillFieldKey.IdentityCustomField
@@ -229,5 +234,59 @@ class CustomFieldResolver @Inject constructor() {
         private const val TYPE_LABEL_IDENTITY_CUSTOM_TEXT = "Identity custom text"
         private const val TYPE_LABEL_LINKED_USERNAME = "Linked • Username"
         private const val TYPE_LABEL_LINKED_PASSWORD = "Linked • Password"
+
+        private val CAMEL_ACRONYM = Regex("([A-Z]+)([A-Z][a-z])")
+        private val CAMEL_LOWER_UPPER = Regex("([a-z])([A-Z])")
+        private val LETTER_DIGIT = Regex("([a-zA-Z])([0-9])")
+        private val DIGIT_LETTER = Regex("([0-9])([a-zA-Z])")
+        private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
+
+        private val SENSITIVE_IDENTITY_FIELD_REGEXES = listOf(
+            Regex("\\bssn\\b"),
+            Regex("\\bsocial\\s*security\\b"),
+            Regex("\\bpassport\\b"),
+            Regex("\\bdriv(?:er|ing)(?:s|\\s+s)?\\s*licen[cs]e\\b"),
+            Regex("\\bnational\\s*id\\b"),
+            Regex("\\btax\\s*id\\b"),
+            Regex("\\baccount\\s*(?:number|num|no)\\b"),
+            Regex("\\bacct\\s*(?:number|num|no)\\b"),
+            Regex("\\brouting\\b"),
+            Regex("\\brecovery\\s*codes?\\b"),
+            Regex("\\bseed\\s*(?:phrase|words?)\\b"),
+            Regex("\\bmnemonic\\b"),
+            Regex("\\bprivate\\s*keys?\\b"),
+            Regex("\\bpasswords?\\b"),
+            Regex("\\bpasswd\\b"),
+            Regex("\\bpasscode\\b"),
+            Regex("\\bpin\\b"),
+            Regex("\\bcvv\\b"),
+            Regex("\\bcvc\\b"),
+            Regex("\\bcsc\\b"),
+            Regex("\\bcard\\s*numbers?\\b"),
+            Regex("\\bcardnumbers?\\b"),
+            Regex("\\bcc\\s*num\\b"),
+            Regex("\\bcredit\\s*cards?\\b"),
+            Regex("\\bbank\\s*accounts?\\b"),
+            Regex("\\biban\\b"),
+            Regex("\\bsecrets?\\b"),
+            Regex("\\btokens?\\b"),
+            Regex("\\bapi\\s*keys?\\b"),
+            Regex("\\bt?otp\\b"),
+        )
+
+        internal fun normalizeSensitiveLabel(raw: String): String = raw
+            .replace(CAMEL_ACRONYM, "$1 $2")
+            .replace(CAMEL_LOWER_UPPER, "$1 $2")
+            .replace(LETTER_DIGIT, "$1 $2")
+            .replace(DIGIT_LETTER, "$1 $2")
+            .lowercase()
+            .replace(NON_ALNUM_REGEX, " ")
+            .trim()
+
+        internal fun isSensitiveIdentityFieldLabel(label: String): Boolean {
+            val normalized = normalizeSensitiveLabel(label)
+            if (normalized.isEmpty()) return false
+            return SENSITIVE_IDENTITY_FIELD_REGEXES.any { it.containsMatchIn(normalized) }
+        }
     }
 }

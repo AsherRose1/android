@@ -1,6 +1,8 @@
 package com.x8bit.bitwarden.data.autofill.customfield
 
+import android.service.autofill.Dataset
 import android.service.autofill.FillResponse
+import android.service.autofill.SaveInfo
 import com.bitwarden.ui.platform.resource.BitwardenDrawable
 import com.x8bit.bitwarden.data.autofill.model.AutofillAppInfo
 import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
@@ -40,18 +42,23 @@ class CustomFieldFillResponseBuilder @Inject constructor(
         IdentityClassFillPlanner(identityFieldMatcher)
 
     /**
-     * Disabled by default (S5 / Item 2): Android's `setAuthentication()` callback supplies only
+     * Enabled by owner decision (Dec 29) for this personal fork: class scoping ensures tapping
+     * Name cannot leak Address, Contact, or Card fields (Card stays strictly upstream-only and the
+     * fork never extracts card number/CSC). Android's `setAuthentication()` callback supplies only
      * the saved `AssistStructure` snapshot from `onFillRequest()`, never a live post-tap
-     * structure, and `ViewNode` geometry/alpha cannot reliably detect CSS-hidden/off-screen
-     * elements. Falling back to single-field fill keeps every Identity class safe until live
-     * re-verification exists on the platform.
+     * structure; snapshot-only verification (with inherent within-class CSS-hidden/off-screen
+     * residual risk) is explicitly accepted while [IdentityClassFillPlanner] enforces same-origin,
+     * duplicate-kind, hierarchy visibility, size >= 16, alpha > 0, unclaimed-secondary, no
+     * split+full mixing checks, and honest class chip labels.
      */
-    internal var enableMultiFieldClassBindings: Boolean = false
+    internal var enableMultiFieldClassBindings: Boolean = true
 
     suspend fun build(
         autofillAppInfo: AutofillAppInfo,
         autofillRequest: AutofillRequest.Fillable,
         customFieldPartition: AutofillPartition.CustomField,
+        saveInfo: SaveInfo? = null,
+        trailingDataset: Dataset? = null,
     ): FillResponse? {
         val uri = autofillRequest.uri ?: return null
         if (liveStructureUriExtractor.isBlockListedUri(uri)) return null
@@ -61,7 +68,11 @@ class CustomFieldFillResponseBuilder @Inject constructor(
         val isManualRequest = view.isManualRequest
         val context = autofillAppInfo.context
         val inlineSpecs = autofillRequest.inlinePresentationSpecs.orEmpty()
-        val maxInline = autofillRequest.maxInlineSuggestionsCount
+        val maxInline = if (trailingDataset != null) {
+            (autofillRequest.maxInlineSuggestionsCount - 1).coerceAtLeast(0)
+        } else {
+            autofillRequest.maxInlineSuggestionsCount
+        }
         val iconRes = BitwardenDrawable.logo_bitwarden_icon
 
         val buildMenuPresentation: (String, String, Int) -> RemoteViews =
@@ -240,6 +251,8 @@ class CustomFieldFillResponseBuilder @Inject constructor(
             )
         }
 
+        trailingDataset?.let { responseBuilder.addDataset(it) }
+        saveInfo?.let { responseBuilder.setSaveInfo(it) }
         return responseBuilder.build()
     }
 }

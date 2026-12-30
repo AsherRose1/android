@@ -20,6 +20,8 @@ sealed class AutofillRequest {
         val uri: String?,
         val fallbackPartition: AutofillPartition? = null,
         val fallbackUri: String? = null,
+        val fallbackCustomFieldPartition: AutofillPartition.CustomField? = null,
+        val fallbackCustomFieldUri: String? = null,
     ) : AutofillRequest()
 
     /**

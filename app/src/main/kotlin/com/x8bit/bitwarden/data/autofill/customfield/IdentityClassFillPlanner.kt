@@ -35,9 +35,10 @@ data class ClassScopedIdentityPlan(
  *    bind neither secondary node for that kind.
  *
  * NOTE (S5 platform limit): Android's `setAuthentication()` callback supplies only the saved
- * `AssistStructure` snapshot from `onFillRequest()`, never a live post-tap structure. Callers
- * therefore keep multi-field class bindings DISABLED by default and fall back to single-field fill
- * unless live verification is ever supported by the platform.
+ * `AssistStructure` snapshot from `onFillRequest()`, never a live post-tap structure. For this
+ * personal fork, the owner accepted snapshot-only verification (Dec 29) with class scoping
+ * enabled by default in [CustomFieldFillResponseBuilder], relying on the five safety filters above
+ * and honest class chip labels to bound within-class risk.
  */
 class IdentityClassFillPlanner @Inject constructor(
     private val identityFieldMatcher: IdentityFieldMatcher = IdentityFieldMatcher(),

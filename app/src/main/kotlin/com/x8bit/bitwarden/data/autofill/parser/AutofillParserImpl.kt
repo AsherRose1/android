@@ -274,6 +274,8 @@ internal class AutofillParserImpl(
         )
         var fallbackPartition: AutofillPartition? = null
         var fallbackUri: String? = null
+        var fallbackCustomFieldPartition: AutofillPartition.CustomField? = null
+        var fallbackCustomFieldUri: String? = null
         val (partition, uri) = if (focusedView == null) {
             if (forSave) {
                 return unfillable(
@@ -367,6 +369,15 @@ internal class AutofillParserImpl(
                 .filterNot { it is AutofillView.Login.Username }
                 .map { it.data.autofillId }
                 .toSet()
+            val loginOrCardClaimedAutofillIds = effectiveViews
+                .filter { it is AutofillView.Login || it is AutofillView.Card }
+                .map { it.data.autofillId }
+                .toSet()
+            val identityOnlyClaimedAutofillIds = effectiveViews
+                .filterIsInstance<AutofillView.Identity>()
+                .map { it.data.autofillId }
+                .filterNot { it in loginOrCardClaimedAutofillIds }
+                .toSet()
             val focusedTotpPartition = if (!forSave) {
                 totpAutofillParserHelper.parseFocusedTotpPartition(
                     structure = assistStructure,
@@ -392,7 +403,8 @@ internal class AutofillParserImpl(
             // Custom/identity auto-offer: upstream may claim sibling fields (email/password)
             // while the actually-focused field (first_name, account number, ...) is unclaimed.
             // Only on a real fill request -- save-request parsing must keep the upstream
-            // partition so save info is not lost. Claimed focused fields return null (B1).
+            // partition so save info is not lost. Login/Card claimed focused fields return null
+            // (B1); Identity-only claimed email/phone fields may offer fork Identity suggestions.
             val focusedCustomPartition = if (focusedTotpPartition == null &&
                 !forSave &&
                 fillRequest != null
@@ -407,6 +419,7 @@ internal class AutofillParserImpl(
                             urlBarWebsite = urlBarWebsite,
                         )
                     },
+                    identityOnlyClaimedAutofillIds = identityOnlyClaimedAutofillIds,
                 )
             } else {
                 null
@@ -480,6 +493,49 @@ internal class AutofillParserImpl(
                         },
                         requestId = fillRequest?.id,
                     )
+                // Contact-form email/phone regression fix: upstream maps email/phone fields to
+                // Login.Username even on non-login forms. Attach a narrow fallback partition used
+                // by AutofillProcessorImpl ONLY when the vault is unlocked and upstream matched
+                // zero saved Login ciphers (preserving login datasets, locked Unlock, and Card).
+                if (!forSave &&
+                    fillRequest != null &&
+                    resolvedPartition is AutofillPartition.Login &&
+                    effectiveFocusedView is AutofillView.Login.Username
+                ) {
+                    val cardOrPasswordIds = effectiveViews
+                        .filter { it is AutofillView.Card || it is AutofillView.Login.Password }
+                        .map { it.data.autofillId }
+                        .toSet()
+                    val loginUsernameIds = effectiveViews
+                        .filterIsInstance<AutofillView.Login.Username>()
+                        .map { it.data.autofillId }
+                        .filterNot { it in cardOrPasswordIds }
+                        .toSet()
+                    val emailPhoneFallback = customFieldParserHelper
+                        .parseFocusedIdentityEmailOrPhonePartition(
+                            structure = assistStructure,
+                            claimedAutofillIds = claimedAutofillIds,
+                            allowedUsernameAutofillIds = loginUsernameIds,
+                            isManualRequest =
+                                (fillRequest.flags and FillRequest.FLAG_MANUAL_REQUEST) != 0,
+                            toAutofillViewData = { node, parentWebsite ->
+                                node.toTotpAutofillViewData(
+                                    parentWebsite = parentWebsite,
+                                    urlBarWebsite = urlBarWebsite,
+                                )
+                            },
+                        )
+                    if (emailPhoneFallback != null) {
+                        val candidateUri = emailPhoneFallback.view
+                            .buildUriOrNull(packageName = packageName) ?: initialUri
+                        if (!(settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
+                                .contains(candidateUri)
+                        ) {
+                            fallbackCustomFieldPartition = emailPhoneFallback
+                            fallbackCustomFieldUri = candidateUri
+                        }
+                    }
+                }
                 resolvedPartition to initialUri
             }
         }
@@ -516,6 +572,8 @@ internal class AutofillParserImpl(
             uri = uri,
             fallbackPartition = fallbackPartition,
             fallbackUri = fallbackUri,
+            fallbackCustomFieldPartition = fallbackCustomFieldPartition,
+            fallbackCustomFieldUri = fallbackCustomFieldUri,
         )
     }
 

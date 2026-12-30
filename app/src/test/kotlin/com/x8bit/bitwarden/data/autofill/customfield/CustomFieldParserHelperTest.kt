@@ -137,7 +137,7 @@ class CustomFieldParserHelperTest {
     }
 
     @Test
-    fun `claimed email and phone do not preempt upstream (B1)`() {
+    fun `claimed login email and phone do not preempt upstream in primary parser (B1)`() {
         assertNull(
             helper.classifyMatchKind(
                 node = node(
@@ -146,6 +146,7 @@ class CustomFieldParserHelperTest {
                 ),
                 isManualRequest = false,
                 isClaimedByUpstream = true,
+                isClaimedIdentityOnly = false,
             ),
         )
         assertNull(
@@ -156,6 +157,7 @@ class CustomFieldParserHelperTest {
                 ),
                 isManualRequest = false,
                 isClaimedByUpstream = true,
+                isClaimedIdentityOnly = false,
             ),
         )
         assertNull(
@@ -166,6 +168,122 @@ class CustomFieldParserHelperTest {
                 ),
                 isManualRequest = true,
                 isClaimedByUpstream = true,
+                isClaimedIdentityOnly = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `contact email and phone claimed strictly as identity return fork offer and support manual request`() {
+        val emailNode = node(
+            htmlAttributes = mapOf("name" to "email", "type" to "email", "autocomplete" to "email"),
+        )
+        val phoneNode = node(
+            htmlAttributes = mapOf("name" to "phone", "type" to "tel", "autocomplete" to "tel"),
+        )
+        assertEquals(
+            "identity:EMAIL",
+            helper.classifyMatchKind(
+                node = emailNode,
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = true,
+            ),
+        )
+        assertEquals(
+            "identity:PHONE",
+            helper.classifyMatchKind(
+                node = phoneNode,
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = true,
+            ),
+        )
+        assertEquals(
+            "manual",
+            helper.classifyMatchKind(
+                node = emailNode,
+                isManualRequest = true,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = true,
+            ),
+        )
+        assertEquals(
+            "manual",
+            helper.classifyMatchKind(
+                node = phoneNode,
+                isManualRequest = true,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = true,
+            ),
+        )
+        // Non-contact identity claims stay on upstream Identity partition unless manual.
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(htmlAttributes = mapOf("name" to "first_name", "autocomplete" to "given-name")),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `claimed login username and card cc fields return null even with identityOnly flag false`() {
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "username", "type" to "text", "autocomplete" to "username"),
+                ),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = false,
+            ),
+        )
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(
+                    htmlAttributes = mapOf("name" to "username", "type" to "text", "autocomplete" to "username"),
+                ),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = true,
+            ),
+        )
+        listOf("cc-number", "cc-exp", "cc-csc", "cc-name").forEach { token ->
+            assertNull(
+                helper.classifyMatchKind(
+                    node = node(
+                        htmlAttributes = mapOf("name" to token, "type" to "text", "autocomplete" to token),
+                        autofillHints = listOf(token),
+                    ),
+                    isManualRequest = false,
+                    isClaimedByUpstream = true,
+                    isClaimedIdentityOnly = false,
+                ),
+            )
+            assertNull(
+                helper.classifyMatchKind(
+                    node = node(
+                        htmlAttributes = mapOf("name" to token, "type" to "text", "autocomplete" to token),
+                        autofillHints = listOf(token),
+                    ),
+                    isManualRequest = false,
+                    isClaimedByUpstream = true,
+                    isClaimedIdentityOnly = true,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `bare tel input claimed as identity stays rejected (S4)`() {
+        assertNull(
+            helper.classifyMatchKind(
+                node = node(htmlAttributes = mapOf("type" to "tel")),
+                isManualRequest = false,
+                isClaimedByUpstream = true,
+                isClaimedIdentityOnly = true,
             ),
         )
     }

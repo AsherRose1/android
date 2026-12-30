@@ -3,6 +3,7 @@ package com.x8bit.bitwarden.data.autofill.processor
 import android.app.assist.AssistStructure
 import android.content.IntentSender
 import android.os.CancellationSignal
+import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
 import android.service.autofill.FillContext
 import android.service.autofill.FillRequest
@@ -24,6 +25,7 @@ import com.x8bit.bitwarden.data.autofill.model.AutofillSaveItem
 import com.x8bit.bitwarden.data.autofill.model.FilledData
 import com.x8bit.bitwarden.data.autofill.parser.AutofillParser
 import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
+import com.x8bit.bitwarden.data.autofill.util.buildVaultItemDataset
 import com.x8bit.bitwarden.data.autofill.util.createAutofillSavedItemIntentSender
 import com.x8bit.bitwarden.data.autofill.util.toAutofillSaveItem
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
@@ -70,7 +72,7 @@ class AutofillProcessorTest {
     private val customFieldFillResponseBuilder: com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder = mockk()
 
     private val appInfo: AutofillAppInfo = AutofillAppInfo(
-        context = mockk(),
+        context = mockk(relaxed = true),
         packageName = "com.x8bit.bitwarden",
         sdkInt = 42,
     )
@@ -113,6 +115,7 @@ class AutofillProcessorTest {
         val autofillRequest = AutofillRequest.Unfillable
         val fillRequest: FillRequest = mockk {
             every { id } returns 55
+            every { fillContexts } returns emptyList()
         }
         every { cancellationSignal.setOnCancelListener(any()) } just runs
         every {
@@ -149,6 +152,7 @@ class AutofillProcessorTest {
             // Setup
             val fillRequest: FillRequest = mockk {
                 every { id } returns 55
+                every { fillContexts } returns emptyList()
             }
             val filledData = FilledData(
                 filledPartitions = listOf(mockk()),
@@ -163,6 +167,9 @@ class AutofillProcessorTest {
             val autofillRequest: AutofillRequest.Fillable = mockk {
                 every { packageName } returns PACKAGE_NAME
                 every { partition } returns autofillPartition
+                every { uri } returns null
+                every { fallbackPartition } returns null
+                every { fallbackCustomFieldPartition } returns null
             }
             val saveInfo: SaveInfo = mockk()
             coEvery {
@@ -231,6 +238,7 @@ class AutofillProcessorTest {
             // Setup
             val fillRequest: FillRequest = mockk {
                 every { id } returns 55
+                every { fillContexts } returns emptyList()
             }
             val filledData = FilledData(
                 filledPartitions = listOf(mockk()),
@@ -245,6 +253,9 @@ class AutofillProcessorTest {
             val autofillRequest: AutofillRequest.Fillable = mockk {
                 every { packageName } returns PACKAGE_NAME
                 every { partition } returns autofillPartition
+                every { uri } returns null
+                every { fallbackPartition } returns null
+                every { fallbackCustomFieldPartition } returns null
             }
             val saveInfo: SaveInfo = mockk()
             coEvery {
@@ -853,9 +864,13 @@ class AutofillProcessorTest {
         val autofillRequest: AutofillRequest.Fillable = mockk {
             every { packageName } returns PACKAGE_NAME
             every { partition } returns autofillPartition
+            every { uri } returns null
+            every { fallbackPartition } returns null
+            every { fallbackCustomFieldPartition } returns null
         }
         val fillRequest: FillRequest = mockk {
             every { id } returns 55
+            every { fillContexts } returns emptyList()
         }
         val saveInfo: SaveInfo = mockk()
         val filledData = FilledData(
@@ -1127,7 +1142,10 @@ class AutofillProcessorTest {
 
     @Test
     fun `null custom field response falls through to upstream fallback partition and SaveInfo (B2)`() = runTest {
-        val fillRequest: FillRequest = mockk { every { id } returns 77 }
+        val fillRequest: FillRequest = mockk {
+            every { id } returns 77
+            every { fillContexts } returns emptyList()
+        }
         val customPartition = mockk<AutofillPartition.CustomField>()
         val upstreamPartition = AutofillPartition.Login(views = emptyList())
         val fallbackRequest = AutofillRequest.Fillable(
@@ -1167,7 +1185,10 @@ class AutofillProcessorTest {
 
     @Test
     fun `null totp response falls through to upstream fallback partition (B2)`() = runTest {
-        val fillRequest: FillRequest = mockk { every { id } returns 78 }
+        val fillRequest: FillRequest = mockk {
+            every { id } returns 78
+            every { fillContexts } returns emptyList()
+        }
         val totpPartition = mockk<AutofillPartition.Totp>()
         val upstreamPartition = AutofillPartition.Card(views = emptyList())
         val fallbackRequest = AutofillRequest.Fillable(
@@ -1207,7 +1228,10 @@ class AutofillProcessorTest {
 
     @Test
     fun `null custom field response with no fallback invokes callback with null (B2)`() = runTest {
-        val fillRequest: FillRequest = mockk { every { id } returns 79 }
+        val fillRequest: FillRequest = mockk {
+            every { id } returns 79
+            every { fillContexts } returns emptyList()
+        }
         val customPartition = mockk<AutofillPartition.CustomField>()
         val initialRequest = AutofillRequest.Fillable(
             ignoreAutofillIds = emptyList(),
@@ -1231,6 +1255,216 @@ class AutofillProcessorTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         verify(exactly = 1) { fillCallback.onSuccess(null) }
+    }
+
+    @Test
+    fun `unlocked login with zero matching logins invokes contact email-phone fallback keeping vault dataset and SaveInfo`() = runTest {
+        mockkStatic(FilledData::buildVaultItemDataset)
+        try {
+            val fillRequest: FillRequest = mockk {
+                every { id } returns 80
+                every { fillContexts } returns emptyList()
+            }
+            val loginView = mockk<com.x8bit.bitwarden.data.autofill.model.AutofillView.Login.Username>(relaxed = true)
+            val loginPartition = AutofillPartition.Login(views = listOf(loginView))
+            val fallbackCustom = mockk<AutofillPartition.CustomField>()
+            val initialRequest = AutofillRequest.Fillable(
+                ignoreAutofillIds = emptyList(),
+                inlinePresentationSpecs = emptyList(),
+                maxInlineSuggestionsCount = 0,
+                packageName = PACKAGE_NAME,
+                partition = loginPartition,
+                uri = "https://formfillerapp.com/tools/test-form/",
+                fallbackCustomFieldPartition = fallbackCustom,
+                fallbackCustomFieldUri = "https://formfillerapp.com/tools/test-form/",
+            )
+            val expectedFallbackRequest = initialRequest.copy(
+                partition = fallbackCustom,
+                fallbackCustomFieldPartition = null,
+                fallbackCustomFieldUri = null,
+            )
+            val filledData = FilledData(
+                filledPartitions = emptyList(),
+                ignoreAutofillIds = emptyList(),
+                originalPartition = loginPartition,
+                uri = "https://formfillerapp.com/tools/test-form/",
+                vaultItemInlinePresentationSpec = null,
+                isVaultLocked = false,
+            )
+            val saveInfo: SaveInfo = mockk()
+            val trailingDataset: Dataset = mockk()
+            val customResponse: FillResponse = mockk()
+
+            every { cancellationSignal.setOnCancelListener(any()) } just runs
+            every { parser.parse(appInfo, fillRequest) } returns initialRequest
+            coEvery { filledDataBuilder.build(initialRequest) } returns filledData
+            every { saveInfoBuilder.build(loginPartition, fillRequest, PACKAGE_NAME) } returns saveInfo
+            every { filledData.buildVaultItemDataset(appInfo) } returns trailingDataset
+            coEvery {
+                customFieldFillResponseBuilder.build(
+                    autofillAppInfo = appInfo,
+                    autofillRequest = expectedFallbackRequest,
+                    customFieldPartition = fallbackCustom,
+                    saveInfo = saveInfo,
+                    trailingDataset = trailingDataset,
+                )
+            } returns customResponse
+            every { fillCallback.onSuccess(customResponse) } just runs
+
+            autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            verify(exactly = 1) { fillCallback.onSuccess(customResponse) }
+            verify(exactly = 0) { fillResponseBuilder.build(any(), any(), any()) }
+        } finally {
+            unmockkStatic(FilledData::buildVaultItemDataset)
+        }
+    }
+
+    @Test
+    fun `locked vault login keeps upstream Unlock path untouched even when contact fallback is attached`() = runTest {
+        val fillRequest: FillRequest = mockk {
+            every { id } returns 81
+            every { fillContexts } returns emptyList()
+        }
+        val loginPartition = AutofillPartition.Login(views = emptyList())
+        val fallbackCustom = mockk<AutofillPartition.CustomField>()
+        val initialRequest = AutofillRequest.Fillable(
+            ignoreAutofillIds = emptyList(),
+            inlinePresentationSpecs = emptyList(),
+            maxInlineSuggestionsCount = 0,
+            packageName = PACKAGE_NAME,
+            partition = loginPartition,
+            uri = "https://accounts.google.com",
+            fallbackCustomFieldPartition = fallbackCustom,
+            fallbackCustomFieldUri = "https://accounts.google.com",
+        )
+        val filledData = FilledData(
+            filledPartitions = emptyList(),
+            ignoreAutofillIds = emptyList(),
+            originalPartition = loginPartition,
+            uri = "https://accounts.google.com",
+            vaultItemInlinePresentationSpec = null,
+            isVaultLocked = true,
+        )
+        val saveInfo: SaveInfo = mockk()
+        val upstreamResponse: FillResponse = mockk()
+
+        every { cancellationSignal.setOnCancelListener(any()) } just runs
+        every { parser.parse(appInfo, fillRequest) } returns initialRequest
+        coEvery { filledDataBuilder.build(initialRequest) } returns filledData
+        every { saveInfoBuilder.build(loginPartition, fillRequest, PACKAGE_NAME) } returns saveInfo
+        every { fillResponseBuilder.build(appInfo, filledData, saveInfo) } returns upstreamResponse
+        every { fillCallback.onSuccess(upstreamResponse) } just runs
+
+        autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { fillCallback.onSuccess(upstreamResponse) }
+        coVerify(exactly = 0) {
+            customFieldFillResponseBuilder.build(any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `unlocked login with matching saved login keeps upstream login datasets untouched`() = runTest {
+        val fillRequest: FillRequest = mockk {
+            every { id } returns 82
+            every { fillContexts } returns emptyList()
+        }
+        val loginPartition = AutofillPartition.Login(views = emptyList())
+        val fallbackCustom = mockk<AutofillPartition.CustomField>()
+        val initialRequest = AutofillRequest.Fillable(
+            ignoreAutofillIds = emptyList(),
+            inlinePresentationSpecs = emptyList(),
+            maxInlineSuggestionsCount = 0,
+            packageName = PACKAGE_NAME,
+            partition = loginPartition,
+            uri = "https://github.com/login",
+            fallbackCustomFieldPartition = fallbackCustom,
+            fallbackCustomFieldUri = "https://github.com/login",
+        )
+        val filledData = FilledData(
+            filledPartitions = listOf(mockk()),
+            ignoreAutofillIds = emptyList(),
+            originalPartition = loginPartition,
+            uri = "https://github.com/login",
+            vaultItemInlinePresentationSpec = null,
+            isVaultLocked = false,
+        )
+        val saveInfo: SaveInfo = mockk()
+        val upstreamResponse: FillResponse = mockk()
+
+        every { cancellationSignal.setOnCancelListener(any()) } just runs
+        every { parser.parse(appInfo, fillRequest) } returns initialRequest
+        coEvery { filledDataBuilder.build(initialRequest) } returns filledData
+        every { saveInfoBuilder.build(loginPartition, fillRequest, PACKAGE_NAME) } returns saveInfo
+        every { fillResponseBuilder.build(appInfo, filledData, saveInfo) } returns upstreamResponse
+        every { fillCallback.onSuccess(upstreamResponse) } just runs
+
+        autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { fillCallback.onSuccess(upstreamResponse) }
+        coVerify(exactly = 0) {
+            customFieldFillResponseBuilder.build(any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `unlocked login with zero matches falls through to upstream when contact fallback returns null`() = runTest {
+        val fillRequest: FillRequest = mockk {
+            every { id } returns 83
+            every { fillContexts } returns emptyList()
+        }
+        val loginPartition = AutofillPartition.Login(views = emptyList())
+        val fallbackCustom = mockk<AutofillPartition.CustomField>()
+        val initialRequest = AutofillRequest.Fillable(
+            ignoreAutofillIds = emptyList(),
+            inlinePresentationSpecs = emptyList(),
+            maxInlineSuggestionsCount = 0,
+            packageName = PACKAGE_NAME,
+            partition = loginPartition,
+            uri = "https://formfillerapp.com/tools/test-form/",
+            fallbackCustomFieldPartition = fallbackCustom,
+            fallbackCustomFieldUri = "https://formfillerapp.com/tools/test-form/",
+        )
+        val expectedFallbackRequest = initialRequest.copy(
+            partition = fallbackCustom,
+            fallbackCustomFieldPartition = null,
+            fallbackCustomFieldUri = null,
+        )
+        val filledData = FilledData(
+            filledPartitions = emptyList(),
+            ignoreAutofillIds = emptyList(),
+            originalPartition = loginPartition,
+            uri = "https://formfillerapp.com/tools/test-form/",
+            vaultItemInlinePresentationSpec = null,
+            isVaultLocked = false,
+        )
+        val saveInfo: SaveInfo = mockk()
+        val upstreamResponse: FillResponse = mockk()
+
+        every { cancellationSignal.setOnCancelListener(any()) } just runs
+        every { parser.parse(appInfo, fillRequest) } returns initialRequest
+        coEvery { filledDataBuilder.build(initialRequest) } returns filledData
+        every { saveInfoBuilder.build(loginPartition, fillRequest, PACKAGE_NAME) } returns saveInfo
+        coEvery {
+            customFieldFillResponseBuilder.build(
+                autofillAppInfo = appInfo,
+                autofillRequest = expectedFallbackRequest,
+                customFieldPartition = fallbackCustom,
+                saveInfo = saveInfo,
+                trailingDataset = null,
+            )
+        } returns null
+        every { fillResponseBuilder.build(appInfo, filledData, saveInfo) } returns upstreamResponse
+        every { fillCallback.onSuccess(upstreamResponse) } just runs
+
+        autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        verify(exactly = 1) { fillCallback.onSuccess(upstreamResponse) }
     }
 }
 

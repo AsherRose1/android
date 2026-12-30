@@ -68,6 +68,7 @@ class IdentityFieldResolverTest {
             every { this@mockk.revisionDate } returns revisionDate
             every { this@mockk.reprompt } returns reprompt
             every { this@mockk.deletedDate } returns deletedDate
+            every { this@mockk.archivedDate } returns null
             every { this@mockk.identity } returns identityView
         }
     }

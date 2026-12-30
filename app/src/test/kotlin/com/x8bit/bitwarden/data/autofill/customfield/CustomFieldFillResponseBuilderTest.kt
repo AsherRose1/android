@@ -96,7 +96,7 @@ class CustomFieldFillResponseBuilderTest {
     }
 
     @Test
-    fun `unlocked passive focus skips identity decryption when field is not an identity field and returns null on no custom match`() = runTest {
+    fun `unlocked passive focus loads identity items for non-card-expiry candidate and returns null on no custom match`() = runTest {
         coEvery { vaultGateway.isVaultLocked() } returns false
         coEvery { vaultGateway.loadUriMatchedLoginCustomFields("https://portal.example.com", any(), any()) } returns emptyList()
         coEvery { vaultGateway.loadOrderedIdentityFields(any(), any()) } returns emptyList()
@@ -206,9 +206,13 @@ class CustomFieldFillResponseBuilderTest {
     }
 
     @Test
-    fun `identity multi-field class bindings stay disabled by default (S1 and S5) and use honest class labels when enabled (S2)`() = runTest {
+    fun `identity multi-field class bindings are enabled by default with honest labels and reject unsafe secondaries`() = runTest {
         val firstId = autofillId
         val lastId: AutofillId = mockk()
+        val crossDomainMiddleId: AutofillId = mockk()
+        val hiddenAddressId: AutofillId = mockk()
+        val claimedEmailId: AutofillId = mockk()
+        val duplicateLastId: AutofillId = mockk()
         val focused = AutofillScannedNode(
             autofillId = firstId,
             isFocused = true,
@@ -239,6 +243,26 @@ class CustomFieldFillResponseBuilderTest {
             idEntry = "last_name",
             htmlAttributes = mapOf("autocomplete" to "family-name"),
         )
+        val crossDomainMiddle = focused.copy(
+            autofillId = crossDomainMiddleId,
+            isFocused = false,
+            idEntry = "middle_name",
+            htmlAttributes = mapOf("autocomplete" to "additional-name"),
+            inheritedWebDomain = "tracker.evil.example",
+        )
+        val hiddenAddress = focused.copy(
+            autofillId = hiddenAddressId,
+            isFocused = false,
+            isVisible = false,
+            idEntry = "street_address",
+            htmlAttributes = mapOf("autocomplete" to "street-address"),
+        )
+        val claimedEmail = focused.copy(
+            autofillId = claimedEmailId,
+            isFocused = false,
+            idEntry = "email",
+            htmlAttributes = mapOf("autocomplete" to "email"),
+        )
         val viewData = mockk<AutofillView.Data>(relaxed = true) {
             every { this@mockk.autofillId } returns firstId
         }
@@ -247,8 +271,8 @@ class CustomFieldFillResponseBuilderTest {
                 data = viewData,
                 scannedNode = focused,
                 isManualRequest = false,
-                formNodes = listOf(focused, lastNode),
-                claimedAutofillIds = emptySet(),
+                formNodes = listOf(focused, lastNode, crossDomainMiddle, hiddenAddress, claimedEmail),
+                claimedAutofillIds = setOf(claimedEmailId),
             ),
         )
         val request = mockk<AutofillRequest.Fillable>(relaxed = true) {
@@ -267,38 +291,44 @@ class CustomFieldFillResponseBuilderTest {
             sensitivity = FillFieldSensitivity.PLAIN_TEXT,
             requiresUriMatch = false,
         )
+        val middleField = firstField.copy(
+            key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.MIDDLE_NAME),
+            label = "Middle name",
+            value = "M",
+        )
         val lastField = firstField.copy(
             key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.LAST_NAME),
             label = "Last name",
             value = "Rose",
         )
+        val addressField = firstField.copy(
+            key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.FULL_ADDRESS),
+            label = "Street address",
+            value = "123 Main St",
+        )
+        val emailField = firstField.copy(
+            key = FillFieldKey.IdentityField("id-1", IdentityFieldKind.EMAIL),
+            label = "Email",
+            value = "asher@example.com",
+        )
         coEvery { vaultGateway.isVaultLocked() } returns false
         coEvery { vaultGateway.loadUriMatchedLoginCustomFields(any(), any(), any()) } returns emptyList()
         coEvery { vaultGateway.loadOrderedIdentityFields(any(), any()) } returns listOf(
-            VaultFillItemGroup("id-1", "Personal", "Asher Rose", true, listOf(firstField, lastField)),
+            VaultFillItemGroup(
+                "id-1",
+                "Personal",
+                "Asher Rose",
+                true,
+                listOf(firstField, middleField, lastField, addressField, emailField),
+            ),
         )
         val mockDataset: Dataset = mockk(relaxed = true)
         every {
             datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any(), any())
         } returns mockDataset
 
-        // Default shipping mode: disabled -> single-field fill only.
-        runCatching { builder.build(appInfo, request, partition) }
-        verify(exactly = 1) {
-            datasetFactory.buildAutoOfferDataset(
-                context = any(),
-                descriptor = match { it.title == "First name" && it.subtitle == "Personal" },
-                autofillId = firstId,
-                expectedUri = "https://portal.example.com",
-                iconRes = any(),
-                inlinePresentationSpec = any(),
-                buildMenuPresentation = any(),
-                bindings = emptyList(),
-            )
-        }
-
-        // With class-scoped mode explicitly enabled: Name class binds first+last and labels honestly.
-        builder.enableMultiFieldClassBindings = true
+        // Default shipping mode: enabled -> same-origin visible Name fields bind first+last and
+        // label honestly; cross-origin, hidden, and claimed secondaries are rejected.
         runCatching { builder.build(appInfo, request, partition) }
         verify(exactly = 1) {
             datasetFactory.buildAutoOfferDataset(
@@ -312,6 +342,76 @@ class CustomFieldFillResponseBuilderTest {
                 inlinePresentationSpec = any(),
                 buildMenuPresentation = any(),
                 bindings = match { it.size == 2 && it.map { b -> b.autofillId } == listOf(firstId, lastId) },
+            )
+        }
+
+        // Duplicate/hidden/claimed secondary last_name nodes produce single-field fill only.
+        val dupPartition = AutofillPartition.CustomField(
+            view = AutofillView.CustomField(
+                data = viewData,
+                scannedNode = focused,
+                isManualRequest = false,
+                formNodes = listOf(
+                    focused,
+                    lastNode,
+                    lastNode.copy(autofillId = duplicateLastId),
+                ),
+                claimedAutofillIds = emptySet(),
+            ),
+        )
+        val hiddenLastPartition = AutofillPartition.CustomField(
+            view = AutofillView.CustomField(
+                data = viewData,
+                scannedNode = focused,
+                isManualRequest = false,
+                formNodes = listOf(focused, lastNode.copy(isVisible = false)),
+                claimedAutofillIds = emptySet(),
+            ),
+        )
+        val claimedLastPartition = AutofillPartition.CustomField(
+            view = AutofillView.CustomField(
+                data = viewData,
+                scannedNode = focused,
+                isManualRequest = false,
+                formNodes = listOf(focused, lastNode),
+                claimedAutofillIds = setOf(lastId),
+            ),
+        )
+        listOf(dupPartition, hiddenLastPartition, claimedLastPartition).forEach { rejectedPartition ->
+            val rejectedReq = mockk<AutofillRequest.Fillable>(relaxed = true) {
+                every { uri } returns "https://portal.example.com"
+                every { this@mockk.partition } returns rejectedPartition
+                every { inlinePresentationSpecs } returns emptyList()
+                every { maxInlineSuggestionsCount } returns 0
+            }
+            runCatching { builder.build(appInfo, rejectedReq, rejectedPartition) }
+        }
+        verify(exactly = 3) {
+            datasetFactory.buildAutoOfferDataset(
+                context = any(),
+                descriptor = match { it.title == "First name" && it.subtitle == "Personal" },
+                autofillId = firstId,
+                expectedUri = "https://portal.example.com",
+                iconRes = any(),
+                inlinePresentationSpec = any(),
+                buildMenuPresentation = any(),
+                bindings = emptyList(),
+            )
+        }
+
+        // Toggle off explicitly -> falls back to single-field fill.
+        builder.enableMultiFieldClassBindings = false
+        runCatching { builder.build(appInfo, request, partition) }
+        verify(exactly = 4) {
+            datasetFactory.buildAutoOfferDataset(
+                context = any(),
+                descriptor = match { it.title == "First name" && it.subtitle == "Personal" },
+                autofillId = firstId,
+                expectedUri = "https://portal.example.com",
+                iconRes = any(),
+                inlinePresentationSpec = any(),
+                buildMenuPresentation = any(),
+                bindings = emptyList(),
             )
         }
     }

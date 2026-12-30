@@ -20,7 +20,9 @@ import com.x8bit.bitwarden.data.autofill.parser.AutofillParser
 import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder
 import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
+import com.x8bit.bitwarden.data.autofill.util.buildVaultItemDataset
 import com.x8bit.bitwarden.data.autofill.util.createAutofillSavedItemIntentSender
+import com.x8bit.bitwarden.data.autofill.util.fillableAutofillIds
 import com.x8bit.bitwarden.data.autofill.util.logName
 import com.x8bit.bitwarden.data.autofill.util.toAutofillSaveItem
 import com.x8bit.bitwarden.data.autofill.util.toSaveItemWithEarlierUsername
@@ -355,6 +357,51 @@ class AutofillProcessorImpl(
                     fillRequest = fillRequest,
                     packageName = activeRequest.packageName,
                 )
+
+                // Contact-form email/phone regression fix: when upstream claimed an email/phone
+                // field as Login.Username, the vault is UNLOCKED, and zero saved Login ciphers
+                // matched this URI, offer Identity email/phone while keeping the upstream vault
+                // item dataset and SaveInfo intact. Locked vaults and matched logins stay 100%
+                // untouched on upstream.
+                val fallbackCustom = activeRequest.fallbackCustomFieldPartition
+                if (fallbackCustom != null &&
+                    activeRequest.partition is AutofillPartition.Login &&
+                    !filledData.isVaultLocked &&
+                    filledData.filledPartitions.isEmpty()
+                ) {
+                    val vaultItemDataset = if (filledData.fillableAutofillIds.isNotEmpty()) {
+                        filledData.buildVaultItemDataset(autofillAppInfo = autofillAppInfo)
+                    } else {
+                        null
+                    }
+                    val fallbackRequest = activeRequest.copy(
+                        partition = fallbackCustom,
+                        uri = activeRequest.fallbackCustomFieldUri ?: activeRequest.uri,
+                        fallbackPartition = null,
+                        fallbackUri = null,
+                        fallbackCustomFieldPartition = null,
+                        fallbackCustomFieldUri = null,
+                    )
+                    val customResponse = customFieldFillResponseBuilder.build(
+                        autofillAppInfo = autofillAppInfo,
+                        autofillRequest = fallbackRequest,
+                        customFieldPartition = fallbackCustom,
+                        saveInfo = saveInfo,
+                        trailingDataset = vaultItemDataset,
+                    )
+                    TotpDebugLog.log(
+                        "processor loginEmailPhoneFallbackResponseNull=${customResponse == null}",
+                    )
+                    if (customResponse != null) {
+                        @Suppress("TooGenericExceptionCaught")
+                        try {
+                            fillCallback.onSuccess(customResponse)
+                        } catch (e: RuntimeException) {
+                            Timber.e(e, "Autofill Error")
+                        }
+                        return
+                    }
+                }
 
                 // Load the filledData and saveInfo into a FillResponse.
                 val response = fillResponseBuilder.build(

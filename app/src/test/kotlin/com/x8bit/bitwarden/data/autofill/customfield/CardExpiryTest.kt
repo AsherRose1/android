@@ -158,6 +158,7 @@ class CardExpiryTest {
                 every { this@mockk.name } returns "Visa"
                 every { this@mockk.type } returns CipherType.CARD
                 every { this@mockk.deletedDate } returns null
+                every { this@mockk.archivedDate } returns null
                 every { this@mockk.reprompt } returns reprompt
                 every { this@mockk.card } returns card
             }
