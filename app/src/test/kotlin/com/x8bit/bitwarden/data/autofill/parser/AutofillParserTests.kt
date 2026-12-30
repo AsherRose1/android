@@ -2991,6 +2991,7 @@ class AutofillParserTests {
 
     @Test
     fun `real customFieldParserHelper attaches contact fallback on Login Username email and phone, never on username or card`() {
+        every { autofillAppInfo.isVersionAtLeast(version = any()) } returns true
         val realParser = AutofillParserImpl(
             settingsRepository = settingsRepository,
             fillAssistManager = fillAssistManager,
