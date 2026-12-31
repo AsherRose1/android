@@ -1,11 +1,18 @@
-## 🎟️ Tracking
+## Summary
 
-<!-- Paste the link to the Jira or GitHub issue or otherwise describe / point to where this change is coming from. -->
+<!-- What does this change, and why? Link the Steward issue it addresses, if any. -->
 
-## 📔 Objective
+## Testing
 
-<!-- Describe what the purpose of this PR is, for example what bug you're fixing or new feature you're adding. -->
+<!-- Commands run (build flavor, unit tests, detekt) and results. Note any pre-existing failures. -->
 
-## 📸 Screenshots
+## Screenshots
 
-<!-- Required for any UI changes; delete if not applicable. Use fixed width images for better display. -->
+<!-- Required for UI changes where practical; delete if not applicable. -->
+
+## Checklist
+
+- [ ] Targets the `beta` branch
+- [ ] No keystores, signing passwords, tokens, or other secrets included
+- [ ] Detekt passes, or new findings are explained (baseline not expanded to hide them)
+- [ ] Security-sensitive behavior (autofill/unlock) fails closed and is described above
