@@ -266,6 +266,7 @@ class LandingViewModel @Inject constructor(
             Environment.Type.EU -> Environment.Prod.Eu
             Environment.Type.VAULTWARDEN -> Environment.Prod.Vaultwarden
             Environment.Type.FED_RAMP -> Environment.Prod.FedRamp
+            Environment.Type.VAULTWARDEN -> Environment.Prod.Vaultwarden
             Environment.Type.SELF_HOSTED -> {
                 // Launch the self-hosted screen and select the full environment details there.
                 sendEvent(LandingEvent.NavigateToEnvironment)

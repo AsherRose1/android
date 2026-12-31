@@ -31,6 +31,26 @@ class EnvironmentUrlsDataJsonExtensionsTest {
     }
 
     @Test
+    fun `toEnvironmentUrls should correctly convert Vaultwarden default and self-hosted base urls`() {
+        assertEquals(
+            Environment.Prod.Vaultwarden,
+            EnvironmentUrlDataJson.DEFAULT_VAULTWARDEN.toEnvironmentUrls(),
+        )
+        assertEquals(
+            Environment.Prod.Vaultwarden,
+            EnvironmentUrlDataJson(base = "https://VAULT.VAULTWARDEN.COM/").toEnvironmentUrls(),
+        )
+        val customVaultwarden = EnvironmentUrlDataJson(
+            base = "https://vault.vaultwarden.com",
+            api = "https://api.example.com",
+        )
+        assertEquals(
+            Environment.SelfHosted(environmentUrlData = customVaultwarden),
+            customVaultwarden.toEnvironmentUrls(),
+        )
+    }
+
+    @Test
     fun `toEnvironmentUrls should correctly convert custom urls to the expected type`() {
         assertEquals(
             Environment.SelfHosted(
@@ -97,6 +117,18 @@ class EnvironmentUrlsDataJsonExtensionsTest {
         assertEquals(
             Environment.Prod.Us,
             (null as EnvironmentUrlDataJson?).toEnvironmentUrlsOrDefault(),
+        )
+    }
+
+    @Test
+    fun `legacy vaultwarden base should resolve to the preset`() {
+        assertEquals(
+            Environment.Prod.Vaultwarden,
+            EnvironmentUrlDataJson(base = "https://vaultwarden.com").toEnvironmentUrls(),
+        )
+        assertEquals(
+            Environment.Prod.Vaultwarden,
+            EnvironmentUrlDataJson(base = "https://vaultwarden.com/").toEnvironmentUrls(),
         )
     }
 }

@@ -15,4 +15,5 @@ val Environment.Type.displayLabel: Text
         Environment.Type.VAULTWARDEN -> Environment.Prod.Vaultwarden.label.asText()
         Environment.Type.SELF_HOSTED -> BitwardenString.self_hosted.asText()
         Environment.Type.FED_RAMP -> Environment.Prod.FedRamp.label.asText()
+        Environment.Type.VAULTWARDEN -> Environment.Prod.Vaultwarden.label.asText()
     }

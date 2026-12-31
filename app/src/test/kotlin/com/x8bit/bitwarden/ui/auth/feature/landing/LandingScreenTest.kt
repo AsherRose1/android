@@ -2,6 +2,7 @@ package com.x8bit.bitwarden.ui.auth.feature.landing
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -511,6 +512,23 @@ class LandingScreenTest : BitwardenComposeTest() {
                 LandingAction.ConfirmSwitchToMatchingAccountClick(accountSummary = accountSummary),
             )
         }
+    }
+
+    @Test
+    fun `community server supporting text should show only for that environment`() {
+        mutableStateFlow.update {
+            it.copy(selectedEnvironmentType = Environment.Type.US)
+        }
+        composeTestRule
+            .onNodeWithTag("VaultwardenSupportingText")
+            .assertDoesNotExist()
+
+        mutableStateFlow.update {
+            it.copy(selectedEnvironmentType = Environment.Type.VAULTWARDEN)
+        }
+        composeTestRule
+            .onNodeWithTag("VaultwardenSupportingText")
+            .assertIsDisplayed()
     }
 }
 

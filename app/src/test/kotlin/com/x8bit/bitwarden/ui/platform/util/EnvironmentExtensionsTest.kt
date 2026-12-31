@@ -38,4 +38,12 @@ class EnvironmentExtensionsTest {
             Environment.Type.SELF_HOSTED.displayLabel,
         )
     }
+
+    @Test
+    fun `displayLabel for VAULTWARDEN type should return the exact short label`() {
+        assertEquals(
+            "vaultwarden.com (community)".asText(),
+            Environment.Type.VAULTWARDEN.displayLabel,
+        )
+    }
 }

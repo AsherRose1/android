@@ -36,6 +36,9 @@ class RestrictionManagerImpl(
             // If the baseEnvironmentUrl matches the predefined FedRAMP environment, assume it is
             // the default FedRAMP environment.
             Environment.Prod.FedRamp.environmentUrlData.base -> Environment.Prod.FedRamp
+            // If the baseEnvironmentUrl matches the community Vaultwarden environment, assume it is
+            // the default Vaultwarden environment.
+            Environment.Prod.Vaultwarden.environmentUrlData.base -> Environment.Prod.Vaultwarden
             // Otherwise make a custom self-host environment.
             else -> Environment.SelfHosted(EnvironmentUrlDataJson(baseEnvironmentUrl))
         }
