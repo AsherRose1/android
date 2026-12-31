@@ -13,6 +13,7 @@ import com.x8bit.bitwarden.data.platform.datasource.disk.EnvironmentDiskSource
 import com.x8bit.bitwarden.data.platform.datasource.disk.FeatureFlagOverrideDiskSource
 import com.x8bit.bitwarden.data.platform.datasource.disk.SettingsDiskSource
 import com.x8bit.bitwarden.data.platform.datasource.sdk.EnvironmentSdkSource
+import com.x8bit.bitwarden.data.platform.manager.BiometricsEncryptionManager
 import com.x8bit.bitwarden.data.platform.manager.CertificateManager
 import com.x8bit.bitwarden.data.platform.manager.PolicyManager
 import com.x8bit.bitwarden.data.platform.repository.AuthenticatorBridgeRepository
@@ -74,6 +75,7 @@ object PlatformRepositoryModule {
         autofillManager: AutofillManager,
         autofillEnabledManager: AutofillEnabledManager,
         authDiskSource: AuthDiskSource,
+        biometricsEncryptionManager: BiometricsEncryptionManager,
         duressPinManager: DuressPinManager,
         buildInfoManager: BuildInfoManager,
         settingsDiskSource: SettingsDiskSource,
@@ -87,6 +89,7 @@ object PlatformRepositoryModule {
             autofillManager = autofillManager,
             autofillEnabledManager = autofillEnabledManager,
             authDiskSource = authDiskSource,
+            biometricsEncryptionManager = biometricsEncryptionManager,
             duressPinManager = duressPinManager,
             buildInfoManager = buildInfoManager,
             settingsDiskSource = settingsDiskSource,

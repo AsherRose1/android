@@ -33,6 +33,7 @@ class PinSettingsViewModel @Inject constructor(
         val activeAccount = authRepository.userStateFlow.value?.activeAccount
         PinSettingsState(
             userId = activeAccount?.userId.orEmpty(),
+            failedGateAttempts = settingsRepository.pinSettingsGateAttempts,
             isUnlockWithPasswordEnabled = activeAccount?.hasMasterPassword ?: true,
             isDuressPinEnabled = settingsRepository.isDuressPinEnabled,
             isPasswordOnRestartRequiredWithPin =
@@ -46,6 +47,7 @@ class PinSettingsViewModel @Inject constructor(
 
     override fun handleAction(action: PinSettingsAction) {
         when (action) {
+            PinSettingsAction.AppBackgrounded -> handleAppBackgrounded()
             PinSettingsAction.BackClick -> handleBackClick()
             PinSettingsAction.DismissDialog -> mutableStateFlow.update { it.copy(dialog = null) }
             is PinSettingsAction.GateInputChange -> {
@@ -83,6 +85,19 @@ class PinSettingsViewModel @Inject constructor(
         }
     }
 
+    private fun handleAppBackgrounded() {
+        mutableStateFlow.update {
+            it.copy(
+                isUnlocked = false,
+                gateInput = "",
+                gateError = null,
+                isDuressSetupVisible = false,
+                isRecoveryCodeChecked = false,
+                dialog = null,
+            )
+        }
+    }
+
     private fun handleBackClick() {
         if (state.isDuressSetupVisible) {
             mutableStateFlow.update {
@@ -115,6 +130,7 @@ class PinSettingsViewModel @Inject constructor(
             }
 
             if (isValid) {
+                settingsRepository.pinSettingsGateAttempts = 0
                 mutableStateFlow.update {
                     it.copy(
                         isUnlocked = true,
@@ -126,6 +142,7 @@ class PinSettingsViewModel @Inject constructor(
                 }
             } else {
                 val attempts = state.failedGateAttempts + 1
+                settingsRepository.pinSettingsGateAttempts = attempts
                 if (attempts >= MAX_GATE_ATTEMPTS) {
                     mutableStateFlow.update {
                         it.copy(
@@ -162,10 +179,9 @@ class PinSettingsViewModel @Inject constructor(
                 }
                 return@launch
             }
-            // Enabling/changing Secure PIN disables biometric and system-PIN device logins,
-            // and stores the new PIN directly without calling clearUnlockPin() so the duress PIN
-            // is preserved.
-            authRepository.clearBiometrics(userId = state.userId)
+            // SettingsRepository.storeUnlockPin disables biometric and system-PIN device logins
+            // atomically on enrollment success and preserves the duress PIN when not calling
+            // clearUnlockPin().
             settingsRepository.storeUnlockPin(
                 pin = action.pin,
                 shouldRequireMasterPasswordOnRestart = action.shouldRequireMasterPasswordOnRestart,
@@ -276,6 +292,7 @@ sealed class PinSettingsEvent {
 }
 
 sealed class PinSettingsAction {
+    data object AppBackgrounded : PinSettingsAction()
     data object BackClick : PinSettingsAction()
     data object DismissDialog : PinSettingsAction()
     data class GateInputChange(val input: String) : PinSettingsAction()

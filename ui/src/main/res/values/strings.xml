@@ -169,6 +169,11 @@
     <string name="device_pin_unlock_lockout_fallback">Too many unsuccessful attempts. Enter your master password to unlock your vault.</string>
     <string name="unlock_with_pin">Secure PIN</string>
     <string name="unlock_with_pin_description">Unlock with a PIN</string>
+    <string name="pin_status_on">On</string>
+    <string name="pin_status_off">Off</string>
+    <string name="turn_off_secure_pin_title">Turn off Secure PIN?</string>
+    <string name="confirm_biometrics_disables_secure_pin">Enabling biometric unlock will turn off Secure PIN and any duress PIN.</string>
+    <string name="confirm_device_pin_disables_secure_pin">Enabling system PIN unlock will turn off Secure PIN and any duress PIN.</string>
     <string name="duress_pin">Duress PIN</string>
     <string name="set_duress_pin">Set duress PIN</string>
     <string name="set_duress_pin_description">Enter a separate PIN of at least 4 digits. Entering it at the Secure PIN screen will immediately log out and clear local keys and vault data.</string>

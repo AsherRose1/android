@@ -42,6 +42,7 @@ private const val REMEMBERED_EMAIL_ADDRESS_KEY = "rememberedEmail"
 private const val REMEMBERED_ORG_IDENTIFIER_KEY = "rememberedOrgIdentifier"
 private const val STATE_KEY = "state"
 private const val INVALID_UNLOCK_ATTEMPTS_KEY = "invalidUnlockAttempts"
+private const val PIN_SETTINGS_GATE_ATTEMPTS_KEY = "pinSettingsGateAttempts"
 private const val MASTER_KEY_ENCRYPTION_USER_KEY = "masterKeyEncryptedUserKey"
 private const val LOCAL_USER_DATA_KEY = "localUserDataKey"
 private const val MASTER_KEY_ENCRYPTION_PRIVATE_KEY = "encPrivateKey"
@@ -185,6 +186,7 @@ class AuthDiskSourceImpl(
 
     override fun clearData(userId: String) {
         storeInvalidUnlockAttempts(userId = userId, invalidUnlockAttempts = null)
+        storePinSettingsGateAttempts(userId = userId, attempts = null)
         storeLocalUserDataKey(userId = userId, wrappedKey = null)
         storeUserAutoUnlockKey(userId = userId, userAutoUnlockKey = null)
         storeAccountCryptographicState(userId = userId, accountCryptographicState = null)
@@ -278,6 +280,19 @@ class AuthDiskSourceImpl(
         putInt(
             key = INVALID_UNLOCK_ATTEMPTS_KEY.appendIdentifier(userId),
             value = invalidUnlockAttempts,
+        )
+    }
+
+    override fun getPinSettingsGateAttempts(userId: String): Int? =
+        getInt(key = PIN_SETTINGS_GATE_ATTEMPTS_KEY.appendIdentifier(userId))
+
+    override fun storePinSettingsGateAttempts(
+        userId: String,
+        attempts: Int?,
+    ) {
+        putInt(
+            key = PIN_SETTINGS_GATE_ATTEMPTS_KEY.appendIdentifier(userId),
+            value = attempts,
         )
     }
 

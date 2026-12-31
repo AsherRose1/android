@@ -22,6 +22,7 @@ import com.x8bit.bitwarden.data.autofill.accessibility.manager.AccessibilityEnab
 import com.x8bit.bitwarden.data.autofill.manager.AutofillEnabledManager
 import com.x8bit.bitwarden.data.platform.datasource.disk.SettingsDiskSource
 import com.x8bit.bitwarden.data.platform.error.NoActiveUserException
+import com.x8bit.bitwarden.data.platform.manager.BiometricsEncryptionManager
 import com.x8bit.bitwarden.data.platform.manager.PolicyManager
 import com.x8bit.bitwarden.data.platform.repository.model.BiometricsKeyResult
 import com.x8bit.bitwarden.data.platform.repository.model.ClearClipboardFrequency
@@ -44,10 +45,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import java.security.GeneralSecurityException
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.Cipher
 
 private val DEFAULT_IS_SCREEN_CAPTURE_ALLOWED = BuildConfig.DEBUG
@@ -60,6 +64,7 @@ class SettingsRepositoryImpl(
     private val autofillManager: AutofillManager,
     private val autofillEnabledManager: AutofillEnabledManager,
     private val authDiskSource: AuthDiskSource,
+    private val biometricsEncryptionManager: BiometricsEncryptionManager,
     private val duressPinManager: DuressPinManager,
     private val buildInfoManager: BuildInfoManager,
     private val settingsDiskSource: SettingsDiskSource,
@@ -73,6 +78,10 @@ class SettingsRepositoryImpl(
     private val activeUserId: String? get() = authDiskSource.userState?.activeUserId
 
     private val unconfinedScope = CoroutineScope(dispatcherManager.unconfined)
+
+    private val unlockMethodMutex = Mutex()
+
+    private val unlockMethodGeneration = AtomicLong(0L)
 
     override var appLanguage: AppLanguage
         get() = settingsDiskSource.appLanguage ?: AppLanguage.DEFAULT
@@ -748,49 +757,52 @@ class SettingsRepositoryImpl(
     ): BiometricsKeyResult {
         val userId = activeUserId
             ?: return BiometricsKeyResult.Error(error = NoActiveUserException())
-        return vaultSdkSource
-            .getUserEncryptionKey(userId = userId)
-            .onSuccess { biometricsKey ->
-                val encryptedKey = try {
-                    cipher
-                        .doFinal(biometricsKey.encodeToByteArray())
-                        .toString(Charsets.ISO_8859_1)
-                } catch (e: GeneralSecurityException) {
-                    Timber.w(e, "setupKeystoreUnlockKey failed to encrypt unlock key")
-                    return BiometricsKeyResult.Error(error = e)
+        return unlockMethodMutex.withLock {
+            vaultSdkSource
+                .getUserEncryptionKey(userId = userId)
+                .onSuccess { biometricsKey ->
+                    val encryptedKey = try {
+                        cipher
+                            .doFinal(biometricsKey.encodeToByteArray())
+                            .toString(Charsets.ISO_8859_1)
+                    } catch (e: GeneralSecurityException) {
+                        Timber.w(e, "setupKeystoreUnlockKey failed to encrypt unlock key")
+                        return@withLock BiometricsKeyResult.Error(error = e)
+                    }
+                    unlockMethodGeneration.incrementAndGet()
+                    authDiskSource.storeUserBiometricUnlockKey(
+                        userId = userId,
+                        biometricsKey = encryptedKey,
+                    )
+                    authDiskSource.storeUserBiometricInitVector(userId = userId, iv = cipher.iv)
+                    if (isDeviceCredential) {
+                        val systemBioIntegrityState = settingsDiskSource
+                            .systemBiometricIntegritySource
+                            ?: UUID.randomUUID().toString()
+                        settingsDiskSource.systemBiometricIntegritySource = systemBioIntegrityState
+                        settingsDiskSource.storeAccountBiometricIntegrityValidity(
+                            userId = userId,
+                            systemBioIntegrityState = systemBioIntegrityState,
+                            value = true,
+                        )
+                        settingsDiskSource.storeUnlockWithDeviceCredentialEnabled(
+                            userId = userId,
+                            isEnabled = true,
+                        )
+                    } else {
+                        settingsDiskSource.storeUnlockWithDeviceCredentialEnabled(
+                            userId = userId,
+                            isEnabled = false,
+                        )
+                    }
+                    // Enabling either device login disables Secure PIN and clears any duress PIN.
+                    clearUnlockPinLocked(userId = userId)
                 }
-                authDiskSource.storeUserBiometricUnlockKey(
-                    userId = userId,
-                    biometricsKey = encryptedKey,
+                .fold(
+                    onSuccess = { BiometricsKeyResult.Success },
+                    onFailure = { BiometricsKeyResult.Error(error = it) },
                 )
-                authDiskSource.storeUserBiometricInitVector(userId = userId, iv = cipher.iv)
-                if (isDeviceCredential) {
-                    val systemBioIntegrityState = settingsDiskSource
-                        .systemBiometricIntegritySource
-                        ?: UUID.randomUUID().toString()
-                    settingsDiskSource.systemBiometricIntegritySource = systemBioIntegrityState
-                    settingsDiskSource.storeAccountBiometricIntegrityValidity(
-                        userId = userId,
-                        systemBioIntegrityState = systemBioIntegrityState,
-                        value = true,
-                    )
-                    settingsDiskSource.storeUnlockWithDeviceCredentialEnabled(
-                        userId = userId,
-                        isEnabled = true,
-                    )
-                } else {
-                    settingsDiskSource.storeUnlockWithDeviceCredentialEnabled(
-                        userId = userId,
-                        isEnabled = false,
-                    )
-                }
-                // Enabling either device login disables Secure PIN and clears any duress PIN.
-                clearUnlockPin()
-            }
-            .fold(
-                onSuccess = { BiometricsKeyResult.Success },
-                onFailure = { BiometricsKeyResult.Error(error = it) },
-            )
+        }
     }
 
     override fun storeUnlockPin(
@@ -798,51 +810,73 @@ class SettingsRepositoryImpl(
         shouldRequireMasterPasswordOnRestart: Boolean,
     ) {
         val userId = activeUserId ?: return
+        val pinGeneration = unlockMethodGeneration.incrementAndGet()
         unconfinedScope.launch {
-            // Never allow a newly set Secure PIN to collide with an existing duress PIN.
-            if (duressPinManager.verifyDuressPin(userId = userId, pin = pin)) {
-                duressPinManager.clearDuressPin(userId = userId)
-            }
-            vaultSdkSource
-                .enrollPin(
-                    userId = userId,
-                    pin = pin,
-                )
-                .fold(
-                    onSuccess = { enrollPinResponse ->
-                        authDiskSource.apply {
-                            storeEncryptedPin(
-                                userId = userId,
-                                encryptedPin = enrollPinResponse.userKeyEncryptedPin,
-                            )
-                            if (shouldRequireMasterPasswordOnRestart) {
-                                storeEphemeralPinProtectedUserKeyEnvelope(
+            unlockMethodMutex.withLock {
+                if (unlockMethodGeneration.get() != pinGeneration) return@withLock
+                // Never allow a newly set Secure PIN to collide with an existing duress PIN.
+                if (duressPinManager.verifyDuressPin(userId = userId, pin = pin)) {
+                    duressPinManager.clearDuressPin(userId = userId)
+                }
+                vaultSdkSource
+                    .enrollPin(
+                        userId = userId,
+                        pin = pin,
+                    )
+                    .fold(
+                        onSuccess = { enrollPinResponse ->
+                            if (unlockMethodGeneration.get() != pinGeneration) return@fold
+                            authDiskSource.apply {
+                                storeEncryptedPin(
                                     userId = userId,
-                                    pinProtectedUserKeyEnvelope = enrollPinResponse
-                                        .pinProtectedUserKeyEnvelope,
+                                    encryptedPin = enrollPinResponse.userKeyEncryptedPin,
                                 )
-                            } else {
-                                storePersistentPinProtectedUserKeyEnvelope(
+                                if (shouldRequireMasterPasswordOnRestart) {
+                                    storeEphemeralPinProtectedUserKeyEnvelope(
+                                        userId = userId,
+                                        pinProtectedUserKeyEnvelope = enrollPinResponse
+                                            .pinProtectedUserKeyEnvelope,
+                                    )
+                                } else {
+                                    storePersistentPinProtectedUserKeyEnvelope(
+                                        userId = userId,
+                                        pinProtectedUserKeyEnvelope = enrollPinResponse
+                                            .pinProtectedUserKeyEnvelope,
+                                    )
+                                }
+                                // Remove any legacy pin protected user keys.
+                                storePinProtectedUserKey(
                                     userId = userId,
-                                    pinProtectedUserKeyEnvelope = enrollPinResponse
-                                        .pinProtectedUserKeyEnvelope,
+                                    pinProtectedUserKey = null,
                                 )
                             }
-                            // Remove any legacy pin protected user keys.
-                            storePinProtectedUserKey(userId = userId, pinProtectedUserKey = null)
-                        }
-                    },
-                    onFailure = {
-                        // PIN derivation should only fail when the user's vault is locked. This
-                        // should not be a concern when this method is actually called so we should
-                        // be able to safely ignore this.
-                    },
-                )
+                            // Enabling Secure PIN from any caller disables biometric and
+                            // system-PIN device logins so unlock methods remain mutually exclusive.
+                            biometricsEncryptionManager.clearBiometrics(userId = userId)
+                        },
+                        onFailure = {
+                            // PIN derivation should only fail when the user's vault is locked.
+                            // Preserve existing unlock state on failure.
+                        },
+                    )
+            }
         }
     }
 
     override fun clearUnlockPin() {
         val userId = activeUserId ?: return
+        val clearGeneration = unlockMethodGeneration.incrementAndGet()
+        clearUnlockPinLocked(userId = userId)
+        unconfinedScope.launch {
+            unlockMethodMutex.withLock {
+                if (unlockMethodGeneration.get() == clearGeneration) {
+                    clearUnlockPinLocked(userId = userId)
+                }
+            }
+        }
+    }
+
+    private fun clearUnlockPinLocked(userId: String) {
         authDiskSource.apply {
             storeEncryptedPin(userId = userId, encryptedPin = null)
             storeEphemeralPinProtectedUserKeyEnvelope(
@@ -874,6 +908,18 @@ class SettingsRepositoryImpl(
         val userId = activeUserId ?: return
         duressPinManager.clearDuressPin(userId = userId)
     }
+
+    override var pinSettingsGateAttempts: Int
+        get() = activeUserId
+            ?.let { authDiskSource.getPinSettingsGateAttempts(userId = it) }
+            ?: 0
+        set(value) {
+            val userId = activeUserId ?: return
+            authDiskSource.storePinSettingsGateAttempts(
+                userId = userId,
+                attempts = value.takeIf { it > 0 },
+            )
+        }
 
     override val excludedAutofillCipherIds: Set<String>
         get() = activeUserId

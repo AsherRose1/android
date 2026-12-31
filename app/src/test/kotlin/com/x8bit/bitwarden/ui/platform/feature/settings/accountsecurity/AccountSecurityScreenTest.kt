@@ -2,6 +2,7 @@ package com.x8bit.bitwarden.ui.platform.feature.settings.accountsecurity
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -1803,6 +1804,41 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
         mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = true) }
         composeTestRule.onNodeWithTag("SecurePinRow").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("UnlockWithDuressPinSwitch").assertDoesNotExist()
+    }
+
+    @Test
+    fun `secure PIN row should show On when enabled and Off when disabled`() {
+        mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = false) }
+        composeTestRule
+            .onNodeWithTag("SecurePinStatusText", useUnmergedTree = true)
+            .assertTextEquals("Off")
+
+        mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = true) }
+        composeTestRule
+            .onNodeWithTag("SecurePinStatusText", useUnmergedTree = true)
+            .assertTextEquals("On")
+    }
+
+    @Test
+    fun `confirm disable PIN dialog should send ConfirmEnableDeviceLoginClick on continue`() {
+        mutableStateFlow.update {
+            it.copy(
+                isUnlockWithPinEnabled = true,
+                dialog = AccountSecurityDialog.ConfirmDisablePinForDeviceLogin(
+                    isDeviceCredential = true,
+                ),
+            )
+        }
+        composeTestRule.onNodeWithText("Turn off Secure PIN?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Continue").performClick()
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(
+                AccountSecurityAction.ConfirmEnableDeviceLoginClick(
+                    isDeviceCredential = true,
+                ),
+            )
+        }
     }
 }
 

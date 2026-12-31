@@ -28,8 +28,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitwarden.ui.platform.base.util.EventsEffect
+import com.bitwarden.ui.platform.base.util.LifecycleEventEffect
 import com.bitwarden.ui.platform.base.util.standardHorizontalMargin
 import com.bitwarden.ui.platform.components.appbar.BitwardenTopAppBar
 import com.bitwarden.ui.platform.components.button.BitwardenFilledButton
@@ -78,7 +80,15 @@ fun PinSettingsScreen(
     }
 
     var showChangePinDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingNewPin by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingNewPin by remember { mutableStateOf<String?>(null) }
+
+    LifecycleEventEffect { _, event ->
+        if (event == Lifecycle.Event.ON_STOP) {
+            showChangePinDialog = false
+            pendingNewPin = null
+            viewModel.trySendAction(PinSettingsAction.AppBackgrounded)
+        }
+    }
 
     if (showChangePinDialog) {
         PinInputDialog(
@@ -103,7 +113,7 @@ fun PinSettingsScreen(
 
     pendingNewPin?.let { pin ->
         BitwardenTwoButtonDialog(
-            title = stringResource(id = BitwardenString.unlock_with_pin),
+            title = stringResource(id = BitwardenString.require_master_password_on_app_restart),
             message = stringResource(id = BitwardenString.pin_require_master_password_restart),
             confirmButtonText = stringResource(id = BitwardenString.yes),
             dismissButtonText = stringResource(id = BitwardenString.no),

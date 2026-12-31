@@ -207,7 +207,7 @@ fun VaultUnlockScreen(
         )
     }
 
-    var isActionButtonFocused by remember { mutableStateOf(false) }
+    var isPinFieldFocused by remember { mutableStateOf(false) }
 
     // Content
     BitwardenScaffold(
@@ -218,7 +218,7 @@ fun VaultUnlockScreen(
                     keyEvent = keyEvent,
                     state = state,
                     accountMenuVisible = accountMenuVisible,
-                    isActionButtonFocused = isActionButtonFocused,
+                    isPinFieldFocused = isPinFieldFocused,
                     onInputChanged = { viewModel.trySendAction(VaultUnlockAction.InputChanged(it)) },
                     onUnlockClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
                 )
@@ -313,7 +313,7 @@ fun VaultUnlockScreen(
                     passwordFieldTestTag = state.vaultUnlockType.unlockScreenInputTestTag,
                     cardStyle = CardStyle.Top(),
                     modifier = Modifier
-                        .onFocusChanged { isActionButtonFocused = it.isFocused }
+                        .onFocusChanged { isPinFieldFocused = it.hasFocus }
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -378,7 +378,6 @@ fun VaultUnlockScreen(
                     isEnabled = state.input.isNotEmpty(),
                     modifier = Modifier
                         .testTag("UnlockVaultButton")
-                        .onFocusChanged { isActionButtonFocused = it.isFocused }
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -392,7 +391,7 @@ private fun handlePinHardwareKeyEvent(
     keyEvent: KeyEvent,
     state: VaultUnlockState,
     accountMenuVisible: Boolean,
-    isActionButtonFocused: Boolean,
+    isPinFieldFocused: Boolean,
     onInputChanged: (String) -> Unit,
     onUnlockClick: () -> Unit,
 ): Boolean {
@@ -408,7 +407,7 @@ private fun handlePinHardwareKeyEvent(
     val isDelete = key == Key.Backspace || key == Key.Delete
     val isSubmit = key == Key.Enter ||
         key == Key.NumPadEnter ||
-        (key == Key.DirectionCenter && !isActionButtonFocused)
+        (key == Key.DirectionCenter && isPinFieldFocused)
 
     if (digit == null && !isDelete && !isSubmit) {
         return false

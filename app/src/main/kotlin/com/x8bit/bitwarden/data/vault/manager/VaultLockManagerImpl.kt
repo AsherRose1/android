@@ -353,6 +353,10 @@ internal class VaultLockManagerImpl(
             userId = userId,
             invalidUnlockAttempts = null,
         )
+        authDiskSource.storePinSettingsGateAttempts(
+            userId = userId,
+            attempts = null,
+        )
     }
 
     private fun setVaultToUnlocked(userId: String) {

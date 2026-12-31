@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -164,6 +165,13 @@ fun AccountSecurityScreen(
         onConfirmLogoutClick = {
             viewModel.trySendAction(AccountSecurityAction.ConfirmLogoutClick)
         },
+        onConfirmEnableDeviceLoginClick = { isDeviceCredential ->
+            viewModel.trySendAction(
+                AccountSecurityAction.ConfirmEnableDeviceLoginClick(
+                    isDeviceCredential = isDeviceCredential,
+                ),
+            )
+        },
         onFingerprintLearnMore = {
             viewModel.trySendAction(AccountSecurityAction.FingerPrintLearnMoreClick)
         },
@@ -306,7 +314,7 @@ fun AccountSecurityScreen(
             }
             if (!state.removeUnlockWithPinPolicyEnabled || state.isUnlockWithPinEnabled) {
                 var showSetPinDialog by rememberSaveable { mutableStateOf(false) }
-                var pendingSetPin by rememberSaveable { mutableStateOf<String?>(null) }
+                var pendingSetPin by remember { mutableStateOf<String?>(null) }
                 Spacer(modifier = Modifier.height(height = 8.dp))
                 BitwardenTextRow(
                     text = stringResource(id = BitwardenString.unlock_with_pin),
@@ -323,7 +331,20 @@ fun AccountSecurityScreen(
                         .testTag("SecurePinRow")
                         .fillMaxWidth()
                         .standardHorizontalMargin(),
-                )
+                ) {
+                    Text(
+                        text = stringResource(
+                            id = if (state.isUnlockWithPinEnabled) {
+                                BitwardenString.pin_status_on
+                            } else {
+                                BitwardenString.pin_status_off
+                            },
+                        ),
+                        style = BitwardenTheme.typography.bodyMedium,
+                        color = BitwardenTheme.colorScheme.text.secondary,
+                        modifier = Modifier.testTag("SecurePinStatusText"),
+                    )
+                }
                 if (showSetPinDialog) {
                     PinInputDialog(
                         onCancelClick = { showSetPinDialog = false },
@@ -557,12 +578,31 @@ private fun AccountSecurityDialogs(
     state: AccountSecurityState,
     onDismissRequest: () -> Unit,
     onConfirmLogoutClick: () -> Unit,
+    onConfirmEnableDeviceLoginClick: (isDeviceCredential: Boolean) -> Unit,
     onFingerprintLearnMore: () -> Unit,
 ) {
     when (val dialogState = state.dialog) {
         AccountSecurityDialog.ConfirmLogout -> BitwardenLogoutConfirmationDialog(
             onDismissRequest = onDismissRequest,
             onConfirmClick = onConfirmLogoutClick,
+        )
+
+        is AccountSecurityDialog.ConfirmDisablePinForDeviceLogin -> BitwardenTwoButtonDialog(
+            title = stringResource(id = BitwardenString.turn_off_secure_pin_title),
+            message = stringResource(
+                id = if (dialogState.isDeviceCredential) {
+                    BitwardenString.confirm_device_pin_disables_secure_pin
+                } else {
+                    BitwardenString.confirm_biometrics_disables_secure_pin
+                },
+            ),
+            confirmButtonText = stringResource(id = BitwardenString.continue_text),
+            dismissButtonText = stringResource(id = BitwardenString.cancel),
+            onConfirmClick = {
+                onConfirmEnableDeviceLoginClick(dialogState.isDeviceCredential)
+            },
+            onDismissClick = onDismissRequest,
+            onDismissRequest = onDismissRequest,
         )
 
         AccountSecurityDialog.FingerprintPhrase -> FingerPrintPhraseDialog(

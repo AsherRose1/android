@@ -283,6 +283,63 @@ class SetupUnlockViewModelTest : BaseViewModelTest() {
     }
 
     @Test
+    fun `on UnlockWithPinToggle Enabled should clear biometrics state and store PIN`() {
+        val initialState = DEFAULT_STATE.copy(
+            isUnlockWithBiometricsEnabled = true,
+            isUnlockWithPinEnabled = false,
+        )
+        every { settingsRepository.storeUnlockPin(any(), any()) } just runs
+
+        val viewModel = createViewModel(state = initialState)
+        viewModel.trySendAction(
+            SetupUnlockAction.UnlockWithPinToggle(
+                UnlockWithPinState.Enabled(
+                    pin = "1234",
+                    shouldRequireMasterPasswordOnRestart = false,
+                ),
+            ),
+        )
+
+        assertEquals(
+            initialState.copy(
+                isUnlockWithPinEnabled = true,
+                isUnlockWithBiometricsEnabled = false,
+            ),
+            viewModel.stateFlow.value,
+        )
+        verify(exactly = 1) {
+            settingsRepository.storeUnlockPin(
+                pin = "1234",
+                shouldRequireMasterPasswordOnRestart = false,
+            )
+        }
+    }
+
+    @Test
+    fun `on BiometricsKeyResultReceive Success should clear PIN state`() {
+        val initialState = DEFAULT_STATE.copy(
+            isUnlockWithPinEnabled = true,
+            isUnlockWithBiometricsEnabled = false,
+        )
+        val viewModel = createViewModel(state = initialState)
+
+        viewModel.trySendAction(
+            SetupUnlockAction.Internal.BiometricsKeyResultReceive(
+                result = BiometricsKeyResult.Success,
+            ),
+        )
+
+        assertEquals(
+            initialState.copy(
+                dialogState = null,
+                isUnlockWithBiometricsEnabled = true,
+                isUnlockWithPinEnabled = false,
+            ),
+            viewModel.stateFlow.value,
+        )
+    }
+
+    @Test
     fun `on DismissDialog should hide dialog`() {
         val viewModel = createViewModel()
 

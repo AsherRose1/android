@@ -116,6 +116,19 @@ interface AuthDiskSource : AppIdProvider {
     )
 
     /**
+     * Retrieves the number of consecutive failed PIN Settings gate attempts for the given [userId].
+     */
+    fun getPinSettingsGateAttempts(userId: String): Int?
+
+    /**
+     * Stores the number of consecutive failed PIN Settings gate attempts for the given [userId].
+     */
+    fun storePinSettingsGateAttempts(
+        userId: String,
+        attempts: Int?,
+    )
+
+    /**
      * Retrieves the local user data key for the given [userId].
      */
     fun getLocalUserDataKey(userId: String): String?
