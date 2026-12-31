@@ -46,6 +46,8 @@ private const val MINIMUM_DURESS_PIN_LENGTH: Int = 4
 @Suppress("LongMethod")
 @Composable
 fun DuressPinInputDialog(
+    showRestartWarning: Boolean = false,
+    showBiometricsWarning: Boolean = false,
     onCancelClick: () -> Unit,
     onSubmitClick: (String) -> Unit,
     onDismissRequest: () -> Unit,
@@ -109,6 +111,33 @@ fun DuressPinInputDialog(
                     color = BitwardenTheme.colorScheme.text.primary,
                     style = BitwardenTheme.typography.bodyMedium,
                 )
+                Spacer(modifier = Modifier.height(height = 8.dp))
+                Text(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(id = BitwardenString.duress_pin_warning_pin_screen_only),
+                    color = BitwardenTheme.colorScheme.text.secondary,
+                    style = BitwardenTheme.typography.bodySmall,
+                )
+                if (showRestartWarning) {
+                    Spacer(modifier = Modifier.height(height = 4.dp))
+                    Text(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(
+                            id = BitwardenString.duress_pin_warning_restart_master_password,
+                        ),
+                        color = BitwardenTheme.colorScheme.text.secondary,
+                        style = BitwardenTheme.typography.bodySmall,
+                    )
+                }
+                if (showBiometricsWarning) {
+                    Spacer(modifier = Modifier.height(height = 4.dp))
+                    Text(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(id = BitwardenString.duress_pin_warning_biometrics),
+                        color = BitwardenTheme.colorScheme.text.secondary,
+                        style = BitwardenTheme.typography.bodySmall,
+                    )
+                }
                 Spacer(modifier = Modifier.height(height = 16.dp))
                 BitwardenPasswordField(
                     label = stringResource(id = BitwardenString.duress_pin),

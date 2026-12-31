@@ -1638,6 +1638,20 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
         }
     }
 
+    @Test
+    fun `PIN input longer than stored pin length should not trigger unlock`() {
+        val viewModel = createViewModel(
+            state = DEFAULT_STATE.copy(vaultUnlockType = VaultUnlockType.PIN),
+        )
+
+        viewModel.trySendAction(VaultUnlockAction.InputChanged(input = "12345678"))
+
+        assertEquals("12345678", viewModel.stateFlow.value.input)
+        coVerify(exactly = 0) {
+            vaultRepository.unlockVaultWithPin(pin = any())
+        }
+    }
+
     private fun createViewModel(
         state: VaultUnlockState? = null,
         unlockType: UnlockType = UnlockType.STANDARD,

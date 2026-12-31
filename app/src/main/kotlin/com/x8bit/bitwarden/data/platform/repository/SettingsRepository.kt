@@ -404,6 +404,11 @@ interface SettingsRepository : FlightRecorderManager {
     suspend fun storeDuressPin(pin: String)
 
     /**
+     * Returns `true` if [pin] matches the active user's configured duress PIN.
+     */
+    suspend fun isDuressPin(pin: String): Boolean
+
+    /**
      * Clears any previously set duress PIN for the current user.
      */
     fun clearDuressPin()

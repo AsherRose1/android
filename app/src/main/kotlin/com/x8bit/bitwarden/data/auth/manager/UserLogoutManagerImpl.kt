@@ -53,9 +53,7 @@ internal class UserLogoutManagerImpl(
 
     override fun logout(userId: String, reason: LogoutReason) {
         authDiskSource.userState ?: return
-        if (reason is LogoutReason.Duress) {
-            Timber.d("logout")
-        } else {
+        if (reason !is LogoutReason.Duress) {
             Timber.d("logout reason=$reason")
         }
         val isSecurityStamp = reason == LogoutReason.SecurityStamp

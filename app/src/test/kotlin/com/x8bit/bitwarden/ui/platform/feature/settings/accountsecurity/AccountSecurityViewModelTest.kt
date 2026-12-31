@@ -76,6 +76,8 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
         every { isUnlockWithDeviceCredentialEnabled } returns false
         every { isUnlockWithPinEnabled } returns false
         every { isDuressPinEnabled } returns false
+        every { isPasswordOnRestartRequiredWithPin } returns false
+        coEvery { isDuressPin(pin = any()) } returns false
         every { vaultTimeout } returns VaultTimeout.ThirtyMinutes
         every { vaultTimeoutAction } returns VaultTimeoutAction.LOCK
         coEvery { getUserFingerprint() } returns UserFingerprintResult.Success(FINGERPRINT)
@@ -1090,6 +1092,82 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
     }
 
     @Suppress("LongParameterList")
+    @Test
+    fun `on UnlockWithPinToggle with the duress PIN should reject and keep both PINs`() = runTest {
+        every { settingsRepository.isUnlockWithPinEnabled } returns true
+        every { settingsRepository.isDuressPinEnabled } returns true
+        coEvery { settingsRepository.isDuressPin(pin = "9999") } returns true
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(
+            AccountSecurityAction.UnlockWithPinToggle(
+                UnlockWithPinState.Enabled(
+                    pin = "9999",
+                    shouldRequireMasterPasswordOnRestart = false,
+                ),
+            ),
+        )
+
+        assertEquals(
+            AccountSecurityDialog.Error(
+                title = BitwardenString.an_error_has_occurred.asText(),
+                message = BitwardenString.choose_a_different_pin.asText(),
+            ),
+            viewModel.stateFlow.value.dialog,
+        )
+        assertEquals(true, viewModel.stateFlow.value.isUnlockWithPinEnabled)
+        verify(exactly = 0) {
+            settingsRepository.storeUnlockPin(
+                pin = any(),
+                shouldRequireMasterPasswordOnRestart = any(),
+            )
+            authRepository.clearBiometrics(userId = any())
+        }
+    }
+
+    @Test
+    fun `enabling Secure PIN should disable biometrics and device credential unlock`() = runTest {
+        every { settingsRepository.isUnlockWithBiometricsEnabled } returns true
+        every { settingsRepository.isUnlockWithDeviceCredentialEnabled } returns true
+        every {
+            settingsRepository.storeUnlockPin(
+                pin = any(),
+                shouldRequireMasterPasswordOnRestart = any(),
+            )
+        } just runs
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(
+            AccountSecurityAction.UnlockWithPinToggle(
+                UnlockWithPinState.Enabled(
+                    pin = "1234",
+                    shouldRequireMasterPasswordOnRestart = false,
+                ),
+            ),
+        )
+
+        verify(exactly = 1) {
+            authRepository.clearBiometrics(userId = DEFAULT_USER_STATE.activeUserId)
+            settingsRepository.storeUnlockPin(
+                pin = "1234",
+                shouldRequireMasterPasswordOnRestart = false,
+            )
+        }
+        assertEquals(false, viewModel.stateFlow.value.isUnlockWithBiometricsEnabled)
+        assertEquals(false, viewModel.stateFlow.value.isUnlockWithDeviceCredentialEnabled)
+        assertEquals(true, viewModel.stateFlow.value.isUnlockWithPinEnabled)
+    }
+
+    @Test
+    fun `duress setup should expose restart and biometric warnings when applicable`() {
+        every { settingsRepository.isPasswordOnRestartRequiredWithPin } returns true
+        every { settingsRepository.isUnlockWithBiometricsEnabled } returns true
+        val viewModel = createViewModel()
+
+        assertEquals(true, viewModel.stateFlow.value.isPasswordOnRestartRequiredWithPin)
+        assertEquals(true, viewModel.stateFlow.value.isUnlockWithBiometricsEnabled)
+    }
+
     private fun createViewModel(
         initialState: AccountSecurityState? = DEFAULT_STATE,
         authRepository: AuthRepository = this.authRepository,

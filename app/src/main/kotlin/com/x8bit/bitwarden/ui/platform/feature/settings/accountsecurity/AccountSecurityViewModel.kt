@@ -74,6 +74,8 @@ class AccountSecurityViewModel @Inject constructor(
             isUnlockWithPasswordEnabled = userState.activeAccount.hasMasterPassword,
             isUnlockWithPinEnabled = settingsRepository.isUnlockWithPinEnabled,
             isDuressPinEnabled = settingsRepository.isDuressPinEnabled,
+            isPasswordOnRestartRequiredWithPin =
+                settingsRepository.isPasswordOnRestartRequiredWithPin,
             isManageDevicesEnabled = featureFlagManager.getFeatureFlag(FlagKey.ManageDevices),
             shouldShowEnableAuthenticatorSync = isBuildVersionAtLeast(Build.VERSION_CODES.S),
             userId = userId,
@@ -427,26 +429,60 @@ class AccountSecurityViewModel @Inject constructor(
     }
 
     private fun handleUnlockWithPinToggle(action: AccountSecurityAction.UnlockWithPinToggle) {
-        mutableStateFlow.update {
-            it.copy(isUnlockWithPinEnabled = action.unlockWithPinState.isUnlockWithPinEnabled)
-        }
+        when (val pinState = action.unlockWithPinState) {
+            UnlockWithPinState.PendingEnabled -> {
+                mutableStateFlow.update {
+                    it.copy(isUnlockWithPinEnabled = true)
+                }
+            }
 
-        when (val state = action.unlockWithPinState) {
-            UnlockWithPinState.PendingEnabled -> Unit
             UnlockWithPinState.Disabled -> {
+                mutableStateFlow.update {
+                    it.copy(
+                        isUnlockWithPinEnabled = false,
+                        isDuressPinEnabled = false,
+                        isPasswordOnRestartRequiredWithPin = false,
+                    )
+                }
                 settingsRepository.clearUnlockPin()
                 validateVaultTimeoutAction()
+                dismissUnlockNotificationBadge()
             }
 
             is UnlockWithPinState.Enabled -> {
-                settingsRepository.storeUnlockPin(
-                    pin = state.pin,
-                    shouldRequireMasterPasswordOnRestart =
-                        state.shouldRequireMasterPasswordOnRestart,
-                )
+                viewModelScope.launch {
+                    if (settingsRepository.isDuressPin(pin = pinState.pin)) {
+                        mutableStateFlow.update {
+                            it.copy(
+                                isUnlockWithPinEnabled = settingsRepository.isUnlockWithPinEnabled,
+                                dialog = AccountSecurityDialog.Error(
+                                    title = BitwardenString.an_error_has_occurred.asText(),
+                                    message = BitwardenString.choose_a_different_pin.asText(),
+                                ),
+                            )
+                        }
+                        return@launch
+                    }
+                    // Enabling Secure PIN disables biometric and system-PIN device logins.
+                    authRepository.clearBiometrics(userId = state.userId)
+                    settingsRepository.storeUnlockPin(
+                        pin = pinState.pin,
+                        shouldRequireMasterPasswordOnRestart =
+                            pinState.shouldRequireMasterPasswordOnRestart,
+                    )
+                    mutableStateFlow.update {
+                        it.copy(
+                            isUnlockWithPinEnabled = true,
+                            isUnlockWithBiometricsEnabled = false,
+                            isUnlockWithDeviceCredentialEnabled = false,
+                            isPasswordOnRestartRequiredWithPin =
+                                pinState.shouldRequireMasterPasswordOnRestart,
+                        )
+                    }
+                    dismissUnlockNotificationBadge()
+                }
             }
         }
-        dismissUnlockNotificationBadge()
     }
 
     private fun handleDuressPinToggleDisabled() {
@@ -658,6 +694,9 @@ class AccountSecurityViewModel @Inject constructor(
                         dialog = null,
                         isUnlockWithBiometricsEnabled = true,
                         isUnlockWithDeviceCredentialEnabled = false,
+                        isUnlockWithPinEnabled = false,
+                        isDuressPinEnabled = false,
+                        isPasswordOnRestartRequiredWithPin = false,
                     )
                 }
             }
@@ -683,6 +722,9 @@ class AccountSecurityViewModel @Inject constructor(
                         dialog = null,
                         isUnlockWithBiometricsEnabled = false,
                         isUnlockWithDeviceCredentialEnabled = true,
+                        isUnlockWithPinEnabled = false,
+                        isDuressPinEnabled = false,
+                        isPasswordOnRestartRequiredWithPin = false,
                     )
                 }
             }
@@ -761,6 +803,7 @@ data class AccountSecurityState(
     val isUnlockWithPasswordEnabled: Boolean,
     val isUnlockWithPinEnabled: Boolean,
     val isDuressPinEnabled: Boolean = false,
+    val isPasswordOnRestartRequiredWithPin: Boolean = false,
     val isManageDevicesEnabled: Boolean,
     val shouldShowEnableAuthenticatorSync: Boolean,
     val userId: String,

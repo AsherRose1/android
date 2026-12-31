@@ -344,6 +344,9 @@ fun AccountSecurityScreen(
                 }
                 if (showDuressPinDialog) {
                     DuressPinInputDialog(
+                        showRestartWarning = state.isPasswordOnRestartRequiredWithPin,
+                        showBiometricsWarning = state.isUnlockWithBiometricsEnabled ||
+                            state.isUnlockWithDeviceCredentialEnabled,
                         onCancelClick = { showDuressPinDialog = false },
                         onDismissRequest = { showDuressPinDialog = false },
                         onSubmitClick = { submittedPin ->

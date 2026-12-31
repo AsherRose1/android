@@ -1,8 +1,11 @@
 package com.x8bit.bitwarden.data.vault.repository.di
 
 import com.bitwarden.core.data.manager.dispatcher.DispatcherManager
+import com.bitwarden.data.repository.EnvironmentRepository
 import com.x8bit.bitwarden.data.auth.datasource.disk.AuthDiskSource
 import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
+import com.x8bit.bitwarden.data.auth.manager.DuressWipeManager
+import com.x8bit.bitwarden.data.auth.manager.DuressWipeManagerImpl
 import com.x8bit.bitwarden.data.auth.manager.UserLogoutManager
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.keyrotation.KeyRotationManager
@@ -33,12 +36,26 @@ object VaultRepositoryModule {
 
     @Provides
     @Singleton
+    fun provideDuressWipeManager(
+        authDiskSource: AuthDiskSource,
+        userLogoutManager: UserLogoutManager,
+        vaultLockManager: VaultLockManager,
+        environmentRepository: EnvironmentRepository,
+    ): DuressWipeManager = DuressWipeManagerImpl(
+        authDiskSource = authDiskSource,
+        duressWipeManager = duressWipeManager,
+        vaultLockManager = vaultLockManager,
+        environmentRepository = environmentRepository,
+    )
+
+    @Provides
+    @Singleton
     fun providesVaultRepository(
         vaultDiskSource: VaultDiskSource,
         vaultSdkSource: VaultSdkSource,
         authDiskSource: AuthDiskSource,
         duressPinManager: DuressPinManager,
-        userLogoutManager: UserLogoutManager,
+        duressWipeManager: DuressWipeManager,
         cipherManager: CipherManager,
         folderManager: FolderManager,
         sendManager: SendManager,

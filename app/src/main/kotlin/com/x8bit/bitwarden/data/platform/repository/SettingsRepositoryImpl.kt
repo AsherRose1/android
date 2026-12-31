@@ -784,6 +784,8 @@ class SettingsRepositoryImpl(
                         isEnabled = false,
                     )
                 }
+                // Enabling either device login disables Secure PIN and clears any duress PIN.
+                clearUnlockPin()
             }
             .fold(
                 onSuccess = { BiometricsKeyResult.Success },
@@ -863,6 +865,10 @@ class SettingsRepositoryImpl(
         val userId = activeUserId ?: return
         duressPinManager.storeDuressPin(userId = userId, pin = pin)
     }
+
+    override suspend fun isDuressPin(pin: String): Boolean = activeUserId
+        ?.let { duressPinManager.verifyDuressPin(userId = it, pin = pin) }
+        ?: false
 
     override fun clearDuressPin() {
         val userId = activeUserId ?: return

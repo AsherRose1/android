@@ -36,7 +36,7 @@ import com.x8bit.bitwarden.data.auth.datasource.disk.model.AccountTokensJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.model.UserStateJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.util.FakeAuthDiskSource
 import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
-import com.x8bit.bitwarden.data.auth.manager.UserLogoutManager
+import com.x8bit.bitwarden.data.auth.manager.DuressWipeManager
 import com.x8bit.bitwarden.data.auth.repository.model.LogoutReason
 import com.x8bit.bitwarden.data.auth.datasource.sdk.util.toKdfRequestModel
 import com.x8bit.bitwarden.data.auth.repository.model.createMockWrappedAccountCryptographicState
@@ -144,14 +144,14 @@ class VaultRepositoryTest {
     private val duressPinManager: DuressPinManager = mockk {
         coEvery { verifyDuressPin(userId = any(), pin = any()) } returns false
     }
-    private val userLogoutManager: UserLogoutManager = mockk(relaxed = true)
+    private val duressWipeManager: DuressWipeManager = mockk(relaxed = true)
 
     private val vaultRepository: VaultRepository = VaultRepositoryImpl(
         vaultDiskSource = vaultDiskSource,
         vaultSdkSource = vaultSdkSource,
         authDiskSource = fakeAuthDiskSource,
         duressPinManager = duressPinManager,
-        userLogoutManager = userLogoutManager,
+        duressWipeManager = duressWipeManager,
         vaultLockManager = vaultLockManager,
         dispatcherManager = dispatcherManager,
         totpCodeManager = totpCodeManager,
@@ -861,7 +861,7 @@ class VaultRepositoryTest {
 
             assertEquals(VaultUnlockResult.AuthenticationError(error = null), result)
             verify(exactly = 1) {
-                userLogoutManager.logout(userId = userId, reason = LogoutReason.Duress)
+                duressWipeManager.handleDuress(triggeringUserId = userId)
             }
             coVerify(exactly = 0) {
                 vaultLockManager.unlockVault(
