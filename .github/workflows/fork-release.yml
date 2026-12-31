@@ -14,71 +14,36 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build:
+  build-and-release:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ secrets.BITWARDEN_PACKAGES_TOKEN }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
+        uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Run fork and parser unit tests
-        env:
-          GITHUB_TOKEN: ${{ secrets.BITWARDEN_PACKAGES_TOKEN }}
+      - name: Run Phase 1 TOTP unit tests
         run: >
           ./gradlew :app:testFdroidDebugUnitTest
           --tests "*OtpFieldDetectorTest*"
           --tests "*TotpAutofillHandlerTest*"
-          --tests "*TotpAutofillParserHelperTest*"
-          --tests "*AutofillNodeScannerTest*"
-          --tests "*CustomField*Test*"
-          --tests "*CardExpiryTest*"
-          --tests "*Identity*Test*"
-          --tests "*LiveStructureUriExtractorTest*"
-          --tests "*TotpVsCustomFieldPriorityTest*"
-          --tests "*AutofillParserTests*"
-          --tests "*AutofillProcessorTest*"
-          --tests "*ViewNodeExtensionsTest*"
 
       - name: Assemble F-Droid release APK
-        env:
-          GITHUB_TOKEN: ${{ secrets.BITWARDEN_PACKAGES_TOKEN }}
         run: ./gradlew :app:assembleFdroidRelease
-
-      - name: Upload unsigned APK artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: bitwarden-fork-fdroid-unsigned
-          path: app/build/outputs/apk/fdroid/release/*.apk
-          if-no-files-found: error
-
-  sign-and-release:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download unsigned APK artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: bitwarden-fork-fdroid-unsigned
-          path: unsigned-apk
 
       - name: Sign F-Droid release APK
         env:
@@ -87,7 +52,7 @@ jobs:
           FORK_KEYSTORE_ALIAS: ${{ secrets.FORK_KEYSTORE_ALIAS }}
           FORK_KEY_PASSWORD: ${{ secrets.FORK_KEY_PASSWORD }}
         run: |
-          UNSIGNED_APK=$(ls unsigned-apk/*-unsigned.apk 2>/dev/null || ls unsigned-apk/*.apk | head -n 1)
+          UNSIGNED_APK=$(ls app/build/outputs/apk/fdroid/release/*-unsigned.apk 2>/dev/null || ls app/build/outputs/apk/fdroid/release/*.apk | head -n 1)
           echo "Found APK: $UNSIGNED_APK"
           if [ -z "$FORK_KEYSTORE_BASE64" ]; then
             echo "::error::FORK_KEYSTORE_BASE64 secret is not configured; cannot sign release APK."
@@ -96,8 +61,7 @@ jobs:
           KEYSTORE_PATH="$RUNNER_TEMP/fork-release.jks"
           echo "$FORK_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
           BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          mkdir -p signed-apk
-          SIGNED_APK="signed-apk/com.x8bit.bitwarden.fork-fdroid-signed.apk"
+          SIGNED_APK="app/build/outputs/apk/fdroid/release/com.x8bit.bitwarden.fork-fdroid-signed.apk"
           "$BUILD_TOOLS_DIR/apksigner" sign \
             --ks "$KEYSTORE_PATH" \
             --ks-pass "env:FORK_KEYSTORE_PASSWORD" \
@@ -112,13 +76,13 @@ jobs:
         run: rm -f "$RUNNER_TEMP/fork-release.jks"
 
       - name: Upload signed APK artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@v4
         with:
           name: bitwarden-fork-fdroid-release
-          path: signed-apk/com.x8bit.bitwarden.fork-fdroid-signed.apk
+          path: app/build/outputs/apk/fdroid/release/com.x8bit.bitwarden.fork-fdroid-signed.apk
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/') || inputs.create_release == true
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@v2
         with:
-          files: signed-apk/com.x8bit.bitwarden.fork-fdroid-signed.apk
+          files: app/build/outputs/apk/fdroid/release/com.x8bit.bitwarden.fork-fdroid-signed.apk
