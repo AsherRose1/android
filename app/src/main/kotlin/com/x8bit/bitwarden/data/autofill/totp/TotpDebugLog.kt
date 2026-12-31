@@ -29,7 +29,8 @@ object TotpDebugLog {
     private const val KEY_ENABLED = "totp_debug_logging_enabled"
     private const val LOG_FILE = "fork_totp_debug.log"
     private const val EXPORT_DIR = "debug_log_exports"
-    private const val EXPORT_FILE_PREFIX = "bitwarden-fork-debug-log-"
+    private const val EXPORT_FILE_PREFIX = "steward-debug-log-"
+    private const val LEGACY_EXPORT_FILE_PREFIX = "bitwarden-fork-debug-log-"
     private const val MAX_LOG_BYTES = 100_000
 
     @Volatile
@@ -151,7 +152,10 @@ object TotpDebugLog {
                 exportDir(context).deleteRecursively()
                 // Also remove legacy exports from earlier builds written directly in cacheDir.
                 context.cacheDir
-                    ?.listFiles { file -> file.name.startsWith(EXPORT_FILE_PREFIX) }
+                    ?.listFiles { file ->
+                        file.name.startsWith(EXPORT_FILE_PREFIX) ||
+                            file.name.startsWith(LEGACY_EXPORT_FILE_PREFIX)
+                    }
                     ?.forEach { it.delete() }
             } catch (_: Exception) {
                 // Ignore: clearing debug logs is best-effort.

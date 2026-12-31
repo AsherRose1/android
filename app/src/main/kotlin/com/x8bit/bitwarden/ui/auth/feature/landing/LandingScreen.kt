@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -197,13 +200,25 @@ private fun LandingScreenContent(
         Spacer(modifier = Modifier.height(height = 12.dp))
         Spacer(modifier = Modifier.weight(1f))
 
-        Image(
-            painter = rememberVectorPainter(id = BitwardenDrawable.logo_bitwarden),
-            contentDescription = null,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             modifier = Modifier
                 .standardHorizontalMargin()
                 .fillMaxWidth(),
-        )
+        ) {
+            Image(
+                painter = painterResource(id = BitwardenDrawable.logo_bitwarden_icon),
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = stringResource(id = BitwardenString.bitwarden),
+                style = BitwardenTheme.typography.displaySmall,
+                color = BitwardenTheme.colorScheme.text.primary,
+            )
+        }
 
         Spacer(modifier = Modifier.weight(1f))
         Spacer(modifier = Modifier.height(height = 12.dp))

@@ -69,7 +69,10 @@ class AboutViewModel @Inject constructor(
             flightRecorderSubtext = settingsRepository
                 .flightRecorderData
                 .getStopsLoggingStringForActiveLog(clock = clock),
-            copyrightInfo = "© Bitwarden Inc. 2015-${Year.now(clock).value}".asText(),
+            copyrightInfo = (
+                "Steward — independent fork of Bitwarden Android\n" +
+                    "Upstream © Bitwarden Inc. 2015-${Year.now(clock).value} (GPL-3.0)"
+                ).asText(),
         )
     },
 ) {
