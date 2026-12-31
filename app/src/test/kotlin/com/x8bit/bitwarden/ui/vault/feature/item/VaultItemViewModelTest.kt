@@ -4194,9 +4194,9 @@ class VaultItemViewModelTest : BaseViewModelTest() {
         @Test
     fun `toggling exclusion should update state without a snackbar`() = runTest {
         every {
-            settingsRepository.toggleCipherExcludedFromAutofill(cipherId = any())
+            mockSettingsRepository.toggleCipherExcludedFromAutofill(cipherId = any())
         } returns true
-        val viewModel = createViewModel()
+        val viewModel = createViewModel(state = createViewState())
 
         viewModel.eventFlow.test {
             viewModel.trySendAction(VaultItemAction.Common.ToggleExcludeFromAutofillClick)

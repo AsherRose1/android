@@ -1630,7 +1630,7 @@ class VaultSyncManagerTest {
         fakeAuthDiskSource.userState = MOCK_USER_STATE
         coEvery { syncService.sync() } coAnswers {
             fakeAuthDiskSource.userState = null
-            createMockSyncResponseJson(number = 1).asSuccess()
+            createMockSyncResponse(number = 1).asSuccess()
         }
 
         val result = vaultSyncManager.syncForResult(forced = true)
@@ -1646,7 +1646,7 @@ class VaultSyncManagerTest {
         fakeAuthDiskSource.userState = MOCK_USER_STATE
         coEvery { syncService.sync() } coAnswers {
             fakeAuthDiskSource.userState = null
-            createMockSyncResponseJson(number = 1).asSuccess()
+            createMockSyncResponse(number = 1).asSuccess()
         }
 
         vaultSyncManager.syncForResult(forced = true)
@@ -1670,7 +1670,7 @@ class VaultSyncManagerTest {
                 "mockId-2" to otherAccount,
             ),
         )
-        val syncResponse = createMockSyncResponseJson(number = 1)
+        val syncResponse = createMockSyncResponse(number = 1)
         coEvery { syncService.sync() } coAnswers {
             // Active user switches to mockId-2 while mockId-1's sync is in flight,
             // with mockId-1 still present and its stamp matching syncResponse.
@@ -1690,7 +1690,7 @@ class VaultSyncManagerTest {
     @Test
     fun `user removed during replaceVaultData should have vault data deleted`() = runTest {
         fakeAuthDiskSource.userState = MOCK_USER_STATE
-        coEvery { syncService.sync() } returns createMockSyncResponseJson(number = 1).asSuccess()
+        coEvery { syncService.sync() } returns createMockSyncResponse(number = 1).asSuccess()
         coEvery {
             vaultDiskSource.replaceVaultData(userId = "mockId-1", vault = any())
         } coAnswers {

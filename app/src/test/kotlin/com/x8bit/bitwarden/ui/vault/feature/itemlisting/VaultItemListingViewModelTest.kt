@@ -6899,8 +6899,14 @@ class VaultItemListingViewModelTest : BaseViewModelTest() {
             )
         } returns listOf(includedCipher)
         mutableVaultDataStateFlow.value = DataState.Loaded(
-            createMockVaultData(
-                cipherListViews = listOf(includedCipher, excludedCipher),
+            VaultData(
+                decryptCipherListResult = createMockDecryptCipherListResult(
+                    number = 1,
+                    successes = listOf(includedCipher, excludedCipher),
+                ),
+                folderViewList = emptyList(),
+                collectionViewList = emptyList(),
+                sendViewList = emptyList(),
             ),
         )
 
