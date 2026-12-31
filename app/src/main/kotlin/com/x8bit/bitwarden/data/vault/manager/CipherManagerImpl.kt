@@ -1176,7 +1176,9 @@ class CipherManagerImpl(
                         }
 
                         is GetCipherResponse.Success -> {
-                            vaultDiskSource.saveCipher(userId = userId, cipher = response.cipher)
+                            if (authDiskSource.userState?.accounts?.containsKey(userId) == true) {
+                                vaultDiskSource.saveCipher(userId = userId, cipher = response.cipher)
+                            }
                         }
                     }
                 },

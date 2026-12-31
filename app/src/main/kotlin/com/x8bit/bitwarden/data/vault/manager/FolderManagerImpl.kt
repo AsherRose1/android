@@ -174,6 +174,10 @@ class FolderManagerImpl(
 
         folderService
             .getFolder(folderId = folderId)
-            .onSuccess { vaultDiskSource.saveFolder(userId = userId, folder = it) }
+            .onSuccess {
+                if (authDiskSource.userState?.accounts?.containsKey(userId) == true) {
+                    vaultDiskSource.saveFolder(userId = userId, folder = it)
+                }
+            }
     }
 }
