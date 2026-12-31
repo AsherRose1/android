@@ -21,11 +21,13 @@ import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.FirstTimeActionManager
 import com.x8bit.bitwarden.data.platform.manager.model.FirstTimeState
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
+import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import com.x8bit.bitwarden.data.platform.repository.model.UriMatchType
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.browser.model.BrowserAutofillSettingsOption
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.browser.util.toBrowserAutoFillSettingsOptions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -49,6 +51,7 @@ class AutoFillViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val settingsRepository: SettingsRepository,
     private val firstTimeActionManager: FirstTimeActionManager,
+    vaultRepository: VaultRepository,
 ) : BaseViewModel<AutoFillState, AutoFillEvent, AutoFillAction>(
     initialState = savedStateHandle[KEY_STATE]
         ?: run {
@@ -90,6 +93,19 @@ class AutoFillViewModel @Inject constructor(
     init {
         stateFlow
             .onEach { savedStateHandle[KEY_STATE] = it }
+            .launchIn(viewModelScope)
+
+        combine(
+            settingsRepository.excludedAutofillCipherIdsFlow,
+            vaultRepository.decryptCipherListResultStateFlow,
+        ) { excludedIds, decryptState ->
+            decryptState.data?.successes.orEmpty().count { cipher ->
+                cipher.deletedDate == null && cipher.id != null && cipher.id in excludedIds
+            }
+        }
+            .onEach { count ->
+                sendAction(AutoFillAction.Internal.ExcludedAutofillCountReceive(count = count))
+            }
             .launchIn(viewModelScope)
 
         settingsRepository
@@ -192,6 +208,10 @@ class AutoFillViewModel @Inject constructor(
 
     private fun handleInternalAction(action: AutoFillAction.Internal) {
         when (action) {
+            is AutoFillAction.Internal.ExcludedAutofillCountReceive -> {
+                mutableStateFlow.update { it.copy(excludedAutofillCount = action.count) }
+            }
+
             is AutoFillAction.Internal.AccessibilityEnabledUpdateReceive -> {
                 handleAccessibilityEnabledUpdateReceive(action)
             }
@@ -401,6 +421,7 @@ data class AutoFillState(
     val isAutofillOffBannerEnabled: Boolean,
     val autofillPromptStatus: AutofillPromptStatus,
     val activeUserId: String,
+    val excludedAutofillCount: Int = 0,
     val browserAutofillSettingsOptions: ImmutableList<BrowserAutofillSettingsOption>,
 ) : Parcelable {
     /**
@@ -649,6 +670,10 @@ sealed class AutoFillAction {
         /**
          * An update for changes in the [isAccessibilityEnabled] value.
          */
+        data class ExcludedAutofillCountReceive(
+            val count: Int,
+        ) : Internal()
+
         data class AccessibilityEnabledUpdateReceive(
             val isAccessibilityEnabled: Boolean,
         ) : Internal()

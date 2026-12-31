@@ -40,6 +40,12 @@ sealed class SettingsGraph : NavKey {
     data object BlockAutofillRoute : SettingsGraph()
 
     /**
+     * The type-safe route for the excluded autofill items screen.
+     */
+    @Serializable
+    data object ExcludedAutofillRoute : SettingsGraph()
+
+    /**
      * The type-safe route for the privileged apps list screen.
      */
     @Serializable

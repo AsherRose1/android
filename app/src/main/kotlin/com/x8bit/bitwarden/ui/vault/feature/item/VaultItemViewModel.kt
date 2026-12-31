@@ -792,17 +792,6 @@ class VaultItemViewModel @AssistedInject constructor(
             cipherId = state.vaultItemId,
         )
         mutableStateFlow.update { it.copy(isExcludedFromAutofill = nowExcluded) }
-        sendEvent(
-            VaultItemEvent.ShowSnackbar(
-                data = BitwardenSnackbarData(
-                    message = if (nowExcluded) {
-                        BitwardenString.excluded_from_autofill_snackbar.asText()
-                    } else {
-                        BitwardenString.included_in_autofill_snackbar.asText()
-                    },
-                ),
-            ),
-        )
     }
 
     private fun handleArchiveClick() {

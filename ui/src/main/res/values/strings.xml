@@ -1514,10 +1514,14 @@ Do you want to switch to this account?</string>
     <string name="custom_theme_seed_hex_invalid">Enter a valid hex color (e.g. #14B8A6).</string>
     <string name="oled_true_black">OLED true black</string>
     <string name="oled_true_black_description">Uses pure #000000 backgrounds in dark theme. No effect in light theme.</string>
-    <string name="exclude_from_autofill">Exclude from autofill</string>
-    <string name="include_in_autofill">Include in autofill</string>
+    <string name="exclude_from_autofill">Don\'t autofill</string>
+    <string name="include_in_autofill">Allow autofill</string>
     <string name="excluded_from_autofill">Excluded from autofill</string>
-    <string name="excluded_from_autofill_banner">Excluded from autofill on this device</string>
+    <string name="excluded_from_autofill_banner">Autofill off on this phone</string>
+    <string name="turn_on">Turn on</string>
+    <string name="not_autofilled">Not autofilled</string>
+    <string name="not_autofilled_count">Not autofilled (%1$d)</string>
+    <string name="no_excluded_autofill_items">No items are excluded from autofill on this phone.</string>
     <string name="excluded_from_autofill_snackbar">Excluded from autofill on this device</string>
     <string name="included_in_autofill_snackbar">Included in autofill</string>
 </resources>

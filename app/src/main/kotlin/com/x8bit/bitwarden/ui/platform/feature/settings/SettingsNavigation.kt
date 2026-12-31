@@ -30,6 +30,8 @@ import com.x8bit.bitwarden.ui.platform.feature.settings.appearance.preAuthAppear
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.autoFillDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.blockautofill.blockAutoFillDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.blockautofill.navigateToBlockAutoFillScreen
+import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.excluded.excludedAutofillDestination
+import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.excluded.navigateToExcludedAutofill
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.navigateToAutoFill
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.privilegedapps.list.navigateToPrivilegedAppsList
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.privilegedapps.list.privilegedAppsListDestination
@@ -106,6 +108,10 @@ fun EntryProviderScope<SettingsGraph>.settingsDestinations(
         onNavigateToSetupBrowserAutofill = onNavigateToSetupBrowserAutofill,
         onNavigateToAboutPrivilegedAppsScreen = onNavigateToAboutPrivilegedApps,
         onNavigateToPrivilegedAppsList = { navigationController.navigateToPrivilegedAppsList() },
+        onNavigateToExcludedAutofill = { navigationController.navigateToExcludedAutofill() },
+    )
+    excludedAutofillDestination(
+        onNavigateBack = { navigationController.navigateBack() },
     )
     otherDestination(
         onNavigateBack = { navigationController.navigateBack() },

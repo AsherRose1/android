@@ -6,6 +6,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
+import com.bitwarden.ui.platform.theme.BitwardenTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -300,14 +305,30 @@ fun VaultItemScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (state.isExcludedFromAutofill && state.canToggleExcludeFromAutofill) {
-                BitwardenInfoCalloutCard(
-                    text = stringResource(id = BitwardenString.excluded_from_autofill_banner),
-                    startIcon = IconData.Local(iconRes = BitwardenDrawable.ic_minus_circle),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
                         .testTag(tag = "AutofillExcludedBanner"),
-                )
+                ) {
+                    Text(
+                        text = stringResource(id = BitwardenString.excluded_from_autofill_banner),
+                        style = BitwardenTheme.typography.bodyMedium,
+                        color = BitwardenTheme.colorScheme.text.secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    BitwardenTextButton(
+                        label = stringResource(id = BitwardenString.turn_on),
+                        onClick = {
+                            viewModel.trySendAction(
+                                VaultItemAction.Common.ToggleExcludeFromAutofillClick,
+                            )
+                        },
+                        modifier = Modifier.testTag(tag = "AutofillExcludedTurnOnButton"),
+                    )
+                }
             }
             VaultItemContent(
                 viewState = state.viewState,
