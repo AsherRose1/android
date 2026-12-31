@@ -22,6 +22,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -52,6 +59,7 @@ import com.bitwarden.ui.platform.manager.biometrics.BiometricsManager
 import com.bitwarden.ui.platform.resource.BitwardenString
 import com.bitwarden.ui.platform.theme.BitwardenTheme
 import com.x8bit.bitwarden.MainViewModel
+import com.x8bit.bitwarden.data.auth.repository.model.VaultUnlockType
 import com.x8bit.bitwarden.ui.auth.feature.vaultunlock.util.inputFieldVisibilityToggleTestTag
 import com.x8bit.bitwarden.ui.auth.feature.vaultunlock.util.unlockScreenInputLabel
 import com.x8bit.bitwarden.ui.auth.feature.vaultunlock.util.unlockScreenInputTestTag
@@ -199,10 +207,22 @@ fun VaultUnlockScreen(
         )
     }
 
+    var isActionButtonFocused by remember { mutableStateOf(false) }
+
     // Content
     BitwardenScaffold(
         modifier = Modifier
             .fillMaxSize()
+            .onPreviewKeyEvent { keyEvent ->
+                handlePinHardwareKeyEvent(
+                    keyEvent = keyEvent,
+                    state = state,
+                    accountMenuVisible = accountMenuVisible,
+                    isActionButtonFocused = isActionButtonFocused,
+                    onInputChanged = { viewModel.trySendAction(VaultUnlockAction.InputChanged(it)) },
+                    onUnlockClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
+                )
+            }
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -283,7 +303,9 @@ fun VaultUnlockScreen(
                     showPasswordTestTag = state
                         .vaultUnlockType
                         .inputFieldVisibilityToggleTestTag,
-                    autoFocus = state.showKeyboard && autoFocusDelayCompleted,
+                    autoFocus = (state.showKeyboard ||
+                        (state.vaultUnlockType == VaultUnlockType.PIN &&
+                            !state.showBiometricLogin)) && autoFocusDelayCompleted,
                     imeAction = ImeAction.Done,
                     keyboardActions = KeyboardActions(
                         onDone = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
@@ -291,6 +313,7 @@ fun VaultUnlockScreen(
                     passwordFieldTestTag = state.vaultUnlockType.unlockScreenInputTestTag,
                     cardStyle = CardStyle.Top(),
                     modifier = Modifier
+                        .onFocusChanged { isActionButtonFocused = it.isFocused }
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -355,6 +378,7 @@ fun VaultUnlockScreen(
                     isEnabled = state.input.isNotEmpty(),
                     modifier = Modifier
                         .testTag("UnlockVaultButton")
+                        .onFocusChanged { isActionButtonFocused = it.isFocused }
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -362,4 +386,66 @@ fun VaultUnlockScreen(
             Spacer(modifier = Modifier.navigationBarsPadding())
         }
     }
+}
+
+private fun handlePinHardwareKeyEvent(
+    keyEvent: KeyEvent,
+    state: VaultUnlockState,
+    accountMenuVisible: Boolean,
+    isActionButtonFocused: Boolean,
+    onInputChanged: (String) -> Unit,
+    onUnlockClick: () -> Unit,
+): Boolean {
+    if (state.hideInput ||
+        state.vaultUnlockType != VaultUnlockType.PIN ||
+        state.dialog != null ||
+        accountMenuVisible
+    ) {
+        return false
+    }
+    val key = keyEvent.key
+    val digit = key.toDigitCharOrNull()
+    val isDelete = key == Key.Backspace || key == Key.Delete
+    val isSubmit = key == Key.Enter ||
+        key == Key.NumPadEnter ||
+        (key == Key.DirectionCenter && !isActionButtonFocused)
+
+    if (digit == null && !isDelete && !isSubmit) {
+        return false
+    }
+
+    // Consume both KeyUp and repeated KeyDown for handled keys so the TextField does not
+    // duplicate digits or fire submit twice; dispatch the action once on initial KeyDown.
+    if (keyEvent.type != KeyEventType.KeyDown) {
+        return true
+    }
+    if (keyEvent.nativeKeyEvent.repeatCount > 0) {
+        return true
+    }
+
+    when {
+        digit != null -> onInputChanged(state.input + digit)
+        isDelete -> if (state.input.isNotEmpty()) {
+            onInputChanged(state.input.dropLast(1))
+        }
+
+        isSubmit -> if (state.input.isNotEmpty()) {
+            onUnlockClick()
+        }
+    }
+    return true
+}
+
+private fun Key.toDigitCharOrNull(): Char? = when (this) {
+    Key.Zero, Key.NumPad0 -> '0'
+    Key.One, Key.NumPad1 -> '1'
+    Key.Two, Key.NumPad2 -> '2'
+    Key.Three, Key.NumPad3 -> '3'
+    Key.Four, Key.NumPad4 -> '4'
+    Key.Five, Key.NumPad5 -> '5'
+    Key.Six, Key.NumPad6 -> '6'
+    Key.Seven, Key.NumPad7 -> '7'
+    Key.Eight, Key.NumPad8 -> '8'
+    Key.Nine, Key.NumPad9 -> '9'
+    else -> null
 }
