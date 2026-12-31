@@ -43,7 +43,6 @@ import com.x8bit.bitwarden.ui.tools.feature.generator.model.GeneratorMode
 import com.x8bit.bitwarden.ui.vault.model.VaultAddEditType
 import io.mockk.every
 import io.mockk.just
-import io.mockk.match
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
@@ -214,7 +213,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
 
         verify(exactly = 0) {
             viewModel.trySendAction(
-                match { it is GeneratorAction.MainType.Password.CustomSpecialCharsChange },
+                any<GeneratorAction.MainType.Password.CustomSpecialCharsChange>(),
             )
         }
 
@@ -526,8 +525,8 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             .performScrollTo()
             .assertIsOff()
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule
-            composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
             .onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "1")
             .onChildren()
@@ -940,8 +939,8 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule
-            composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
             .onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "7")
             .onChildren()
