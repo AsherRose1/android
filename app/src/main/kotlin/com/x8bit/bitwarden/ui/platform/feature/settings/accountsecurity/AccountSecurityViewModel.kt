@@ -464,8 +464,6 @@ class AccountSecurityViewModel @Inject constructor(
         }
     }
 
-
-
     private fun handleManageDevicesClick() {
         sendEvent(AccountSecurityEvent.NavigateToManageDevices)
     }
@@ -533,8 +531,6 @@ class AccountSecurityViewModel @Inject constructor(
             )
         }
     }
-
-
 
     private fun hanleBiometricUnlockUpdate(
         action: AccountSecurityAction.Internal.BiometricLockUpdate,
@@ -1023,8 +1019,6 @@ sealed class AccountSecurityAction {
         val unlockWithPinState: UnlockWithPinState,
     ) : AccountSecurityAction()
 
-
-
     /**
      * User has dismissed the unlock action card.
      */
@@ -1101,8 +1095,6 @@ sealed class AccountSecurityAction {
             val isPinProtected: Boolean,
         ) : Internal()
 
-
-
         /**
          * The manage devices feature flag has been updated.
          */
@@ -1111,4 +1103,3 @@ sealed class AccountSecurityAction {
         ) : Internal()
     }
 }
-

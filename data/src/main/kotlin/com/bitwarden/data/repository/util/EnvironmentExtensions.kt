@@ -31,7 +31,8 @@ val Environment.baseApiUrl: String
         is Environment.Prod.Eu -> DEFAULT_EU_API_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_API_URL
         is Environment.Prod.Vaultwarden,
-        is Environment.SelfHosted -> {
+        is Environment.SelfHosted,
+        -> {
             this.environmentUrlData.api.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/api" }
                 ?: DEFAULT_US_API_URL
@@ -47,7 +48,8 @@ val Environment.baseEventsUrl: String
         is Environment.Prod.Eu -> DEFAULT_EU_EVENTS_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_EVENTS_URL
         is Environment.Prod.Vaultwarden,
-        is Environment.SelfHosted -> {
+        is Environment.SelfHosted,
+        -> {
             this.environmentUrlData.events.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/events" }
                 ?: DEFAULT_US_EVENTS_URL
@@ -63,7 +65,8 @@ val Environment.baseIdentityUrl: String
         is Environment.Prod.Eu -> DEFAULT_EU_IDENTITY_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_IDENTITY_URL
         is Environment.Prod.Vaultwarden,
-        is Environment.SelfHosted -> {
+        is Environment.SelfHosted,
+        -> {
             this.environmentUrlData.identity.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/identity" }
                 ?: DEFAULT_US_IDENTITY_URL
@@ -81,7 +84,8 @@ val Environment.baseWebVaultUrlOrNull: String?
         is Environment.Prod.Eu -> DEFAULT_EU_WEB_VAULT_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_WEB_VAULT_URL
         is Environment.Prod.Vaultwarden,
-        is Environment.SelfHosted -> {
+        is Environment.SelfHosted,
+        -> {
             this.environmentUrlData.webVault.sanitizeUrl ?: this.environmentUrlData.base.sanitizeUrl
         }
     }
@@ -124,7 +128,8 @@ val Environment.baseIconUrl: String
         is Environment.Prod.Eu -> DEFAULT_EU_ICON_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_ICON_URL
         is Environment.Prod.Vaultwarden,
-        is Environment.SelfHosted -> {
+        is Environment.SelfHosted,
+        -> {
             this.environmentUrlData.icon.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/icons" }
                 ?: DEFAULT_US_ICON_URL

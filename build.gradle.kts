@@ -52,6 +52,7 @@ dependencies {
 
 detekt {
     autoCorrect = true
+    baseline = file("detekt-baseline.xml")
     config.from(files("detekt-config.yml"))
     source.from(
         "annotation/src",

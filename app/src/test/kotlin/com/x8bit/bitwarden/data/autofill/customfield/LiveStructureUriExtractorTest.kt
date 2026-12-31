@@ -89,7 +89,11 @@ class LiveStructureUriExtractorTest {
             every { applicationContext } returns this
             every { packageName } returns "com.x8bit.bitwarden.fork"
         }
-        fun webNode(domain: String, focused: Boolean, children: List<AssistStructure.ViewNode> = emptyList()): AssistStructure.ViewNode = mockk {
+        fun webNode(
+            domain: String,
+            focused: Boolean,
+            children: List<AssistStructure.ViewNode> = emptyList(),
+        ): AssistStructure.ViewNode = mockk {
             every { webDomain } returns domain
             every { webScheme } returns "https"
             every { isFocused } returns focused

@@ -42,7 +42,6 @@ data class AutofillScannedNode(
      */
     fun htmlAttribute(key: String): String? =
         htmlAttributes.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
-
 }
 
 /**

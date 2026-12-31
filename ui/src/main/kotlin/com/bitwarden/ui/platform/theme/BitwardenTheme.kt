@@ -93,7 +93,11 @@ fun BitwardenTheme(
     // Reuse the existing dynamic-color Material -> BitwardenColorScheme pipeline for both
     // wallpaper dynamic colors and manual seed colors.
     val darkMaterialColorScheme = when (effectiveSource) {
-        ThemeColorSource.WALLPAPER -> dynamicDarkColorScheme(context = context)
+        ThemeColorSource.WALLPAPER -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dynamicDarkColorScheme(context = context)
+        } else {
+            darkColorScheme()
+        }
         ThemeColorSource.MANUAL_SEED -> CustomThemeColorHelper.seedMaterialColorScheme(
             seedArgb = seedArgb,
             isDarkTheme = true,
@@ -101,7 +105,11 @@ fun BitwardenTheme(
         ThemeColorSource.DEFAULT -> darkColorScheme()
     }
     val lightMaterialColorScheme = when (effectiveSource) {
-        ThemeColorSource.WALLPAPER -> dynamicLightColorScheme(context = context)
+        ThemeColorSource.WALLPAPER -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dynamicLightColorScheme(context = context)
+        } else {
+            lightColorScheme()
+        }
         ThemeColorSource.MANUAL_SEED -> CustomThemeColorHelper.seedMaterialColorScheme(
             seedArgb = seedArgb,
             isDarkTheme = false,

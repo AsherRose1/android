@@ -737,10 +737,6 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
             }
         }
 
-
-
-
-
     @Suppress("MaxLineLength")
     @Test
     fun `on UnlockWithPinToggle Disabled should set pin unlock to false and clear the PIN in settings`() {
@@ -1072,7 +1068,6 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
         assertEquals(false, viewModel.stateFlow.value.isUnlockWithDeviceCredentialEnabled)
         assertEquals(true, viewModel.stateFlow.value.isUnlockWithPinEnabled)
     }
-
 
     private fun createViewModel(
         initialState: AccountSecurityState? = DEFAULT_STATE,
