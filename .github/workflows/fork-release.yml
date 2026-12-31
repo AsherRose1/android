@@ -1,40 +1,71 @@
-name: Fork F-Droid Release
+name: Steward F-Droid Release (manual)
 
+# Manual only: this workflow never runs on push or tag, and it never
+# publishes a release automatically. A maintainer must dispatch it by hand,
+# and publishing additionally requires create_release=true plus an explicit
+# release_tag. Tagging a commit by itself does nothing.
 on:
-  push:
-    tags:
-      - "fork-*"
-      - "v*-fork*"
   workflow_dispatch:
     inputs:
       create_release:
-        description: "Publish GitHub Release artifact"
+        description: "Publish a GitHub Release with the signed APK (requires release_tag)"
         required: false
         default: false
         type: boolean
+      release_tag:
+        description: "Tag for the GitHub Release, e.g. 2026.11.0-steward.2 (required if create_release)"
+        required: false
+        default: ""
+        type: string
 
-permissions:
-  contents: write
+# No permissions by default; contents:write is granted only to the job below
+# (needed to create the manually requested GitHub Release).
+permissions: {}
 
 jobs:
   build-and-release:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      GITHUB_TOKEN: ${{ secrets.BITWARDEN_PACKAGES_TOKEN }}
-
+    permissions:
+      contents: write
     steps:
+      - name: Validate inputs and signing secrets
+        env:
+          CREATE_RELEASE: ${{ inputs.create_release }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          FORK_KEYSTORE_BASE64: ${{ secrets.FORK_KEYSTORE_BASE64 }}
+          FORK_KEYSTORE_PASSWORD: ${{ secrets.FORK_KEYSTORE_PASSWORD }}
+          FORK_KEYSTORE_ALIAS: ${{ secrets.FORK_KEYSTORE_ALIAS }}
+          FORK_KEY_PASSWORD: ${{ secrets.FORK_KEY_PASSWORD }}
+        run: |
+          if [ "$CREATE_RELEASE" = "true" ] && [ -z "$RELEASE_TAG" ]; then
+            echo "::error::create_release=true requires an explicit release_tag."
+            exit 1
+          fi
+          # Signing secrets are required; release keys are not in this repo.
+          missing=""
+          [ -z "$FORK_KEYSTORE_BASE64" ] && missing="$missing FORK_KEYSTORE_BASE64"
+          [ -z "$FORK_KEYSTORE_PASSWORD" ] && missing="$missing FORK_KEYSTORE_PASSWORD"
+          [ -z "$FORK_KEYSTORE_ALIAS" ] && missing="$missing FORK_KEYSTORE_ALIAS"
+          [ -z "$FORK_KEY_PASSWORD" ] && missing="$missing FORK_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Required signing secret(s) not configured:$missing"
+            exit 1
+          fi
+
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
 
       - name: Run Phase 1 TOTP unit tests
         run: >
@@ -54,8 +85,8 @@ jobs:
         run: |
           UNSIGNED_APK=$(ls app/build/outputs/apk/fdroid/release/*-unsigned.apk 2>/dev/null || ls app/build/outputs/apk/fdroid/release/*.apk | head -n 1)
           echo "Found APK: $UNSIGNED_APK"
-          if [ -z "$FORK_KEYSTORE_BASE64" ]; then
-            echo "::error::FORK_KEYSTORE_BASE64 secret is not configured; cannot sign release APK."
+          if [ -z "$UNSIGNED_APK" ]; then
+            echo "::error::No F-Droid release APK found to sign."
             exit 1
           fi
           KEYSTORE_PATH="$RUNNER_TEMP/fork-release.jks"
@@ -76,13 +107,20 @@ jobs:
         run: rm -f "$RUNNER_TEMP/fork-release.jks"
 
       - name: Upload signed APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: bitwarden-fork-fdroid-release
+          name: steward-fdroid-release
           path: app/build/outputs/apk/fdroid/release/com.x8bit.bitwarden.fork-fdroid-signed.apk
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/') || inputs.create_release == true
-        uses: softprops/action-gh-release@v2
-        with:
-          files: app/build/outputs/apk/fdroid/release/com.x8bit.bitwarden.fork-fdroid-signed.apk
+      - name: Create GitHub Release (manual request only)
+        if: inputs.create_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            "app/build/outputs/apk/fdroid/release/com.x8bit.bitwarden.fork-fdroid-signed.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Steward $RELEASE_TAG" \
+            --notes "Manually dispatched Steward F-Droid build from $GITHUB_SHA. The fdroid flavor builds without Google Play Services. See README.md for status and SECURITY.md for reporting."

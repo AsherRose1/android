@@ -1,0 +1,9 @@
+Steward is an independent fork of the Bitwarden Android password manager, focused on better Android autofill and on working well with self-hosted and community servers. It is not affiliated with, endorsed by, or supported by Bitwarden Inc.
+
+Steward changes include TOTP autofill, custom-field autofill, class-scoped multi-field fill for name/contact/address/card fields (always user-initiated from the picker, never silent), per-item exclude-from-autofill, optional system PIN unlock, an optional Secure PIN (duress) that logs the active account out and deletes its local encrypted vault data instead of unlocking, custom themes including OLED true-black and dynamic color, generator polish, and server choices including bitwarden.com, bitwarden.eu, the community vaultwarden.com server, and self-hosted.
+
+The fdroid flavor builds without Google Play Services.
+
+Steward is an early, actively developed fork. It has not had a formal third-party security audit. Keep your master password known and keep backups of your vault.
+
+Upstream code remains (c) Bitwarden Inc. and contributors, licensed under GPL-3.0.
