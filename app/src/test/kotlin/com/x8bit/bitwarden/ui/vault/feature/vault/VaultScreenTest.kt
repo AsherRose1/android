@@ -662,7 +662,7 @@ class VaultScreenTest : BitwardenComposeTest() {
     fun `cipher decryption error dialog should be shown or hidden according to the state`() {
         val errorTitle = "Decryption error"
         val errorMessage =
-            "Bitwarden could not decrypt this vault item. Copy and share this error report with customer success to avoid additional data loss."
+            "Steward could not decrypt this vault item. Copy this error report to troubleshoot and avoid additional data loss."
         composeTestRule.assertNoDialogExists()
         composeTestRule
             .onNodeWithText(errorTitle)
@@ -696,7 +696,7 @@ class VaultScreenTest : BitwardenComposeTest() {
     fun `share and copy button click on the CipherDecryptionError screen should send ShareCipherDecryptionErrorClick`() {
         val errorTitle = "Decryption error"
         val errorMessage =
-            "Bitwarden could not decrypt this vault item. Copy and share this error report with customer success to avoid additional data loss."
+            "Steward could not decrypt this vault item. Copy this error report to troubleshoot and avoid additional data loss."
         val shareAndCopyText = "Copy error report"
         mutableStateFlow.update {
             it.copy(
@@ -724,7 +724,7 @@ class VaultScreenTest : BitwardenComposeTest() {
     fun `close button click on the CipherDecryptionError screen should send DialogDismiss`() {
         val errorTitle = "Decryption error"
         val errorMessage =
-            "Bitwarden could not decrypt this vault item. Copy and share this error report with customer success to avoid additional data loss."
+            "Steward could not decrypt this vault item. Copy this error report to troubleshoot and avoid additional data loss."
         val closeText = "Close"
         mutableStateFlow.update {
             it.copy(
@@ -752,7 +752,7 @@ class VaultScreenTest : BitwardenComposeTest() {
     fun `vault load cipher decryption error dialog should be shown or hidden according to the state`() {
         val errorTitle = "Decryption error"
         val errorMessage =
-            "Bitwarden could not decrypt 1 vault item. Copy and share this error report with customer success to avoid additional data loss."
+            "Steward could not decrypt 1 vault item. Copy this error report to troubleshoot and avoid additional data loss."
         composeTestRule.assertNoDialogExists()
         composeTestRule
             .onNodeWithText(errorTitle)
@@ -785,7 +785,7 @@ class VaultScreenTest : BitwardenComposeTest() {
     fun `vault load cipher decryption error dialog should show plural when error is more than one`() {
         val errorTitle = "Decryption error"
         val errorMessage =
-            "Bitwarden could not decrypt 3 vault items. Copy and share this error report with customer success to avoid additional data loss."
+            "Steward could not decrypt 3 vault items. Copy this error report to troubleshoot and avoid additional data loss."
         composeTestRule.assertNoDialogExists()
         composeTestRule
             .onNodeWithText(errorTitle)
@@ -1813,7 +1813,7 @@ class VaultScreenTest : BitwardenComposeTest() {
         composeTestRule.onNodeWithText(text = "Set up autofill").assertIsDisplayed()
         composeTestRule
             .onNodeWithText(
-                text = "Bitwarden can suggest your passwords and other credentials when you " +
+                text = "Steward can suggest your passwords and other credentials when you " +
                     "sign in to apps and websites.",
             )
             .assertIsDisplayed()
@@ -1879,7 +1879,7 @@ class VaultScreenTest : BitwardenComposeTest() {
         composeTestRule.onNodeWithText(text = "Turn on autofill in Brave").assertIsDisplayed()
         composeTestRule
             .onNodeWithText(
-                text = "Brave needs one more setting before Bitwarden can fill your passwords.",
+                text = "Brave needs one more setting before Steward can fill your passwords.",
             )
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(text = "Turn on in Brave").assertIsDisplayed()
@@ -2817,7 +2817,7 @@ class VaultScreenTest : BitwardenComposeTest() {
 
     @Test
     fun `trial welcome bottom sheet should show based on state`() {
-        val headline = "Welcome to your free Bitwarden vault"
+        val headline = "Welcome to your free Steward vault"
         composeTestRule.onNodeWithText(headline).assertDoesNotExist()
 
         mutableStateFlow.update {
@@ -2864,7 +2864,7 @@ class VaultScreenTest : BitwardenComposeTest() {
             )
         }
 
-        composeTestRule.onNodeWithText("Welcome to your free Bitwarden vault").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Welcome to your free Steward vault").assertDoesNotExist()
     }
 
     @Test

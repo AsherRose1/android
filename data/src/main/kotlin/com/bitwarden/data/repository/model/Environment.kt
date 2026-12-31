@@ -55,6 +55,19 @@ sealed class Environment {
         }
 
         /**
+         * The community Vaultwarden server (premium features, not Bitwarden cloud).
+         * URLs derive from the base like a self-hosted server.
+         */
+        data object Vaultwarden : Prod() {
+            override val type: Type get() = Type.VAULTWARDEN
+            override val label: String
+                get() = "vaultwarden.com (community premium features server)"
+            override val isFedRamp: Boolean get() = false
+            override val environmentUrlData: EnvironmentUrlDataJson
+                get() = EnvironmentUrlDataJson.DEFAULT_VAULTWARDEN
+        }
+
+        /**
          * The production FedRamp environment.
          */
         data object FedRamp : Prod() {
@@ -84,6 +97,7 @@ sealed class Environment {
     enum class Type {
         US,
         EU,
+        VAULTWARDEN,
         FED_RAMP,
         SELF_HOSTED,
     }

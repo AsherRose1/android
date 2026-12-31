@@ -1,5 +1,6 @@
 package com.x8bit.bitwarden
 
+import android.app.Activity
 import android.app.ComponentCaller
 import android.content.Intent
 import android.os.Build
@@ -20,6 +21,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.os.LocaleListCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.entryProvider
 import com.bitwarden.annotation.OmitFromCoverage
 import com.bitwarden.ui.platform.base.util.EventsEffect
@@ -31,9 +33,12 @@ import com.bitwarden.ui.platform.theme.BitwardenTheme
 import com.bitwarden.ui.platform.util.setHorizonOSAppLayout
 import com.bitwarden.ui.platform.util.setupEdgeToEdge
 import com.bitwarden.ui.platform.util.validate
+import com.x8bit.bitwarden.data.auth.repository.AuthRepository
 import com.x8bit.bitwarden.data.autofill.accessibility.manager.AccessibilityCompletionManager
 import com.x8bit.bitwarden.data.autofill.manager.AutofillActivityManager
 import com.x8bit.bitwarden.data.autofill.manager.AutofillCompletionManager
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldPickerActivity
+import com.x8bit.bitwarden.data.autofill.totp.TotpAutofillTrampolineActivity
 import com.x8bit.bitwarden.data.platform.manager.util.ObserveScreenDataEffect
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.ui.platform.composition.LocalManagerProvider
@@ -45,7 +50,9 @@ import com.x8bit.bitwarden.ui.platform.feature.overlaynav.overlayNavDestination
 import com.x8bit.bitwarden.ui.platform.model.AuthTabLaunchers
 import com.x8bit.bitwarden.ui.platform.util.appLanguage
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -57,6 +64,9 @@ import javax.inject.Inject
 class MainActivity : AppCompatActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
+
+    @Inject
+    lateinit var authRepository: AuthRepository
 
     @Inject
     lateinit var autofillActivityManager: AutofillActivityManager
@@ -95,6 +105,8 @@ class MainActivity : AppCompatActivity() {
         mainViewModel.trySendAction(MainAction.StripePortalResult(it))
     }
 
+    private var isAwaitingTotpUnlockReturn: Boolean = false
+
     private val authTabLaunchers by lazy {
         AuthTabLaunchers(
             duo = duoLauncher,
@@ -115,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             mainViewModel.trySendAction(MainAction.ReceiveFirstIntent(intent = intent))
         }
+        handleTotpUnlockReturnIfNeeded(intent = intent)
 
         // Within the app the theme will change dynamically and will be managed by the
         // OS, but we need to ensure we properly set the values when upgrading from older versions
@@ -142,12 +155,33 @@ class MainActivity : AppCompatActivity() {
         val newIntent = intent.validate()
         super.onNewIntent(newIntent)
         mainViewModel.trySendAction(action = MainAction.ReceiveNewIntent(intent = newIntent))
+        handleTotpUnlockReturnIfNeeded(intent = newIntent)
     }
 
     override fun onNewIntent(intent: Intent, caller: ComponentCaller) {
         val newIntent = intent.validate()
         super.onNewIntent(newIntent, caller)
         mainViewModel.trySendAction(action = MainAction.ReceiveNewIntent(intent = newIntent))
+        handleTotpUnlockReturnIfNeeded(intent = newIntent)
+    }
+
+    private fun handleTotpUnlockReturnIfNeeded(intent: Intent?) {
+        if (isAwaitingTotpUnlockReturn) return
+        // S8: MainActivity is exported; only internal autofill trampolines may observe unlock.
+        if (callingActivity?.packageName != packageName) return
+        val shouldReturn = intent
+            ?.getBooleanExtra(TotpAutofillTrampolineActivity.EXTRA_TOTP_UNLOCK_RETURN, false) == true ||
+            intent
+                ?.getBooleanExtra(CustomFieldPickerActivity.EXTRA_CUSTOM_FIELD_UNLOCK_RETURN, false) == true
+        if (!shouldReturn) return
+        isAwaitingTotpUnlockReturn = true
+        lifecycleScope.launch {
+            authRepository.userStateFlow
+                .map { it?.activeAccount?.isVaultUnlocked == true }
+                .first { unlocked -> unlocked }
+            setResult(Activity.RESULT_OK)
+            finish()
+        }
     }
 
     override fun onResume() {

@@ -184,12 +184,12 @@ class PremiumStateManagerImpl(
             environmentRepository.environmentStateFlow,
             featureFlagManager.getFeatureFlagFlow(FlagKey.DebugDisableSelfHostPremiumCheck),
         ) { environment, isDebugBypassEnabled ->
-            environment is Environment.SelfHosted && !isDebugBypassEnabled
+            (environment is Environment.SelfHosted || environment is Environment.Prod.Vaultwarden) && !isDebugBypassEnabled
         }
             .stateIn(
                 scope = unconfinedScope,
                 started = SharingStarted.Eagerly,
-                initialValue = environmentRepository.environment is Environment.SelfHosted &&
+                initialValue = (environmentRepository.environment is Environment.SelfHosted || environmentRepository.environment is Environment.Prod.Vaultwarden) &&
                     !featureFlagManager.getFeatureFlag(FlagKey.DebugDisableSelfHostPremiumCheck),
             )
 

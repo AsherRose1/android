@@ -31,4 +31,17 @@ interface AutofillParser {
         autofillAppInfo: AutofillAppInfo,
         assistStructure: AssistStructure,
     ): AutofillRequest
+
+    /**
+     * Parse [assistStructure] strictly for save-request handling, skipping fork-only TOTP and
+     * custom/identity partitions so submit with focus on an OTP or custom field never suppresses
+     * upstream's save prompt (B3).
+     */
+    fun parseForSave(
+        autofillAppInfo: AutofillAppInfo,
+        assistStructure: AssistStructure,
+    ): AutofillRequest = parse(
+        autofillAppInfo = autofillAppInfo,
+        assistStructure = assistStructure,
+    )
 }

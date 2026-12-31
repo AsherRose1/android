@@ -85,6 +85,7 @@ class FakeSettingsDiskSource(
     private val storedPremiumUpgradePending = mutableMapOf<String, Boolean?>()
     private val storedShouldShowPlanBadge = mutableMapOf<String, Boolean?>()
     private val storedShouldOfferBiometricsRestore = mutableMapOf<String, Boolean?>()
+    private val storedUnlockWithDeviceCredentialEnabled = mutableMapOf<String, Boolean?>()
     private val storedInlineAutofillEnabled = mutableMapOf<String, Boolean?>()
     private val storedFillAssistEnabled = mutableMapOf<String, Boolean?>()
     private val storedBlockedAutofillUris = mutableMapOf<String, List<String>?>()
@@ -160,6 +161,8 @@ class FakeSettingsDiskSource(
     private val mutableShouldShowPlanBadgeFlow = mutableMapOf<String, MutableSharedFlow<Boolean?>>()
 
     private val mutableShouldOfferBiometricsRestoreFlow =
+        mutableMapOf<String, MutableSharedFlow<Boolean?>>()
+    private val mutableUnlockWithDeviceCredentialEnabledFlow =
         mutableMapOf<String, MutableSharedFlow<Boolean?>>()
 
     override var appLanguage: AppLanguage?
@@ -546,6 +549,19 @@ class FakeSettingsDiskSource(
         getMutableShouldOfferBiometricsRestoreFlow(userId = userId)
             .onSubscription { emit(getShouldOfferBiometricsRestore(userId = userId)) }
 
+    override fun getUnlockWithDeviceCredentialEnabled(
+        userId: String,
+    ): Boolean? = storedUnlockWithDeviceCredentialEnabled[userId]
+
+    override fun storeUnlockWithDeviceCredentialEnabled(userId: String, isEnabled: Boolean?) {
+        storedUnlockWithDeviceCredentialEnabled[userId] = isEnabled
+        getMutableUnlockWithDeviceCredentialEnabledFlow(userId = userId).tryEmit(isEnabled)
+    }
+
+    override fun getUnlockWithDeviceCredentialEnabledFlow(userId: String): Flow<Boolean?> =
+        getMutableUnlockWithDeviceCredentialEnabledFlow(userId = userId)
+            .onSubscription { emit(getUnlockWithDeviceCredentialEnabled(userId = userId)) }
+
     override fun getInlineAutofillEnabled(userId: String): Boolean? =
         storedInlineAutofillEnabled[userId]
 
@@ -902,6 +918,13 @@ class FakeSettingsDiskSource(
         userId: String,
     ): MutableSharedFlow<Boolean?> =
         mutableShouldOfferBiometricsRestoreFlow.getOrPut(userId) {
+            bufferedMutableSharedFlow(replay = 1)
+        }
+
+    private fun getMutableUnlockWithDeviceCredentialEnabledFlow(
+        userId: String,
+    ): MutableSharedFlow<Boolean?> =
+        mutableUnlockWithDeviceCredentialEnabledFlow.getOrPut(userId) {
             bufferedMutableSharedFlow(replay = 1)
         }
 

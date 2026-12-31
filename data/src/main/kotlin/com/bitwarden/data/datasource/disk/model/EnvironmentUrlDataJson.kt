@@ -130,5 +130,11 @@ data class EnvironmentUrlDataJson(
          */
         val DEFAULT_FED_RAMP: EnvironmentUrlDataJson =
             EnvironmentUrlDataJson(base = "https://vault.bitwarden-gov.com")
+
+        /**
+         * Default [EnvironmentUrlDataJson] for the community Vaultwarden server.
+         */
+        val DEFAULT_VAULTWARDEN: EnvironmentUrlDataJson =
+            EnvironmentUrlDataJson(base = "https://vault.vaultwarden.com")
     }
 }

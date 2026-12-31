@@ -12,6 +12,7 @@ val Environment.Type.displayLabel: Text
     get() = when (this) {
         Environment.Type.US -> Environment.Prod.Us.label.asText()
         Environment.Type.EU -> Environment.Prod.Eu.label.asText()
+        Environment.Type.VAULTWARDEN -> Environment.Prod.Vaultwarden.label.asText()
         Environment.Type.SELF_HOSTED -> BitwardenString.self_hosted.asText()
         Environment.Type.FED_RAMP -> Environment.Prod.FedRamp.label.asText()
     }

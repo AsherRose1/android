@@ -24,6 +24,10 @@ internal class BiometricsSupportManagerImpl(
             authenticators = Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL,
         )
 
+    override val isDeviceCredentialUnlockSupported: Boolean
+        get() = isBuildVersionAtLeast(version = Build.VERSION_CODES.R) &&
+            canAuthenticate(authenticators = Authenticators.DEVICE_CREDENTIAL)
+
     override val biometricSupportStatus: BiometricSupportStatus
         get() = when {
             canAuthenticate(authenticators = Authenticators.BIOMETRIC_STRONG) -> {

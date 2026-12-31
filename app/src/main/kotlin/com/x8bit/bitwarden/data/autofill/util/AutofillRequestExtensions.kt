@@ -41,4 +41,11 @@ fun AutofillRequest.Fillable.toAutofillSaveItem(): AutofillSaveItem? =
             // SaveInfo (and therefore a save callback) is never built for it.
             null
         }
+
+        is AutofillPartition.Totp -> {
+            // Capturing TOTP codes from a filled form is out of scope.
+            null
+        }
+
+        is AutofillPartition.CustomField -> null
     }

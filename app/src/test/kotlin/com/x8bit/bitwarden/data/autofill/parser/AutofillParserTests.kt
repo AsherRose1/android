@@ -94,6 +94,7 @@ class AutofillParserTests {
     }
     private val fillRequest: FillRequest = mockk {
         every { id } returns 55
+        every { flags } returns 0
         every { this@mockk.fillContexts } returns listOf(fillContext)
     }
     private val inlinePresentationSpecs: List<InlinePresentationSpec> = mockk()
@@ -208,6 +209,35 @@ class AutofillParserTests {
             settingsRepository = settingsRepository,
             fillAssistManager = fillAssistManager,
             featureFlagManager = featureFlagManager,
+            totpAutofillParserHelper = mockk {
+                every {
+                    parseFocusedTotpPartition(any(), any(), any(), any())
+                } returns null
+            },
+            customFieldParserHelper = mockk {
+                every {
+                    parseFocusedCustomFieldPartition(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                    )
+                } returns null
+                every {
+                    parseFocusedIdentityEmailOrPhonePartition(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                    )
+                } returns null
+            },
         )
 
         mockkStatic(Uri::parse)
@@ -2909,6 +2939,193 @@ class AutofillParserTests {
         windowNodes.forEachIndexed { index, node ->
             every { assistStructure.getWindowNodeAt(index) } returns node
         }
+    }
+
+    @Test
+    fun `real customFieldParserHelper routes identity-only email to CustomField with Identity fallback`() {
+        mutableIdentityAutofillFlagFlow.value = true
+        val realParser = AutofillParserImpl(
+            settingsRepository = settingsRepository,
+            fillAssistManager = fillAssistManager,
+            featureFlagManager = featureFlagManager,
+            totpAutofillParserHelper = mockk {
+                every { parseFocusedTotpPartition(any(), any(), any(), any()) } returns null
+            },
+            customFieldParserHelper = com.x8bit.bitwarden.data.autofill.customfield.CustomFieldParserHelper(),
+        )
+        val emailId: AutofillId = mockk()
+        val emailData = AutofillView.Data(
+            autofillId = emailId,
+            autofillOptions = emptyList(),
+            autofillType = AUTOFILL_TYPE,
+            isFocused = true,
+            textValue = null,
+            hasPasswordTerms = false,
+            website = WEBSITE,
+        )
+        val identityEmailView = AutofillView.Identity.Email(data = emailData)
+        val node = mockk<AssistStructure.ViewNode>(relaxed = true) {
+            every { autofillId } returns emailId
+            every { isFocused } returns true
+            every { autofillType } returns AUTOFILL_TYPE
+            every { visibility } returns View.VISIBLE
+            every { isEnabled } returns true
+            every { className } returns "android.widget.EditText"
+            every { idEntry } returns "email"
+            every { idPackage } returns ID_PACKAGE
+            every { autofillHints } returns arrayOf(View.AUTOFILL_HINT_EMAIL_ADDRESS)
+            every { htmlInfo } returns mockk(relaxed = true) {
+                every { tag } returns ""
+                every { attributes } returns emptyList()
+            }
+            every { childCount } returns 0
+            every { website } returns WEBSITE
+            every { webDomain } returns "formfillerapp.com"
+            every { webScheme } returns "https"
+            every { width } returns 200
+            every { height } returns 48
+            every { alpha } returns 1f
+            every {
+                toAutofillView(
+                    parentWebsite = any(),
+                    isIdentityAutofillEnabled = true,
+                    isAutofillImprovementsEnabled = false,
+                )
+            } returns identityEmailView
+        }
+        val windowNode: AssistStructure.WindowNode = mockk {
+            every { rootViewNode } returns node
+        }
+        every { assistStructure.activityComponent } returns null
+        every { assistStructure.windowNodeCount } returns 1
+        every { assistStructure.getWindowNodeAt(0) } returns windowNode
+
+        val actual = realParser.parse(autofillAppInfo, fillRequest) as AutofillRequest.Fillable
+        org.junit.jupiter.api.Assertions.assertTrue(actual.partition is AutofillPartition.CustomField)
+        org.junit.jupiter.api.Assertions.assertTrue(actual.fallbackPartition is AutofillPartition.Identity)
+    }
+
+    @Test
+    fun `real customFieldParserHelper attaches contact fallback on Login Username email and phone, never on username or card`() {
+        every { autofillAppInfo.isVersionAtLeast(version = any()) } returns true
+        val realParser = AutofillParserImpl(
+            settingsRepository = settingsRepository,
+            fillAssistManager = fillAssistManager,
+            featureFlagManager = featureFlagManager,
+            totpAutofillParserHelper = mockk {
+                every { parseFocusedTotpPartition(any(), any(), any(), any()) } returns null
+            },
+            customFieldParserHelper = com.x8bit.bitwarden.data.autofill.customfield.CustomFieldParserHelper(),
+        )
+        fun runForField(
+            idEntryValue: String,
+            hints: Array<String>,
+            upstreamView: (AutofillView.Data) -> AutofillView,
+            forSave: Boolean = false,
+        ): AutofillRequest.Fillable {
+            val id: AutofillId = mockk()
+            val data = AutofillView.Data(
+                autofillId = id,
+                autofillOptions = emptyList(),
+                autofillType = AUTOFILL_TYPE,
+                isFocused = true,
+                textValue = null,
+                hasPasswordTerms = false,
+                website = WEBSITE,
+            )
+            val node = mockk<AssistStructure.ViewNode>(relaxed = true) {
+                every { autofillId } returns id
+                every { isFocused } returns true
+                every { autofillType } returns AUTOFILL_TYPE
+                every { visibility } returns View.VISIBLE
+                every { isEnabled } returns true
+                every { className } returns "android.widget.EditText"
+                every { idEntry } returns idEntryValue
+                every { idPackage } returns ID_PACKAGE
+                every { autofillHints } returns hints
+                every { htmlInfo } returns mockk(relaxed = true) {
+                    every { tag } returns ""
+                    every { attributes } returns emptyList()
+                }
+                every { childCount } returns 0
+                every { website } returns WEBSITE
+                every { webDomain } returns "formfillerapp.com"
+                every { webScheme } returns "https"
+                every { width } returns 200
+                every { height } returns 48
+                every { alpha } returns 1f
+                every {
+                    toAutofillView(
+                        parentWebsite = any(),
+                        isIdentityAutofillEnabled = false,
+                        isAutofillImprovementsEnabled = false,
+                    )
+                } returns upstreamView(data)
+            }
+            val windowNode: AssistStructure.WindowNode = mockk {
+                every { rootViewNode } returns node
+            }
+            every { assistStructure.activityComponent } returns null
+            every { assistStructure.windowNodeCount } returns 1
+            every { assistStructure.getWindowNodeAt(0) } returns windowNode
+            return if (forSave) {
+                realParser.parseForSave(autofillAppInfo, assistStructure) as AutofillRequest.Fillable
+            } else {
+                realParser.parse(autofillAppInfo, fillRequest) as AutofillRequest.Fillable
+            }
+        }
+
+        val emailRes = runForField(
+            idEntryValue = "email",
+            hints = arrayOf(View.AUTOFILL_HINT_EMAIL_ADDRESS),
+            upstreamView = { AutofillView.Login.Username(it) },
+        )
+        org.junit.jupiter.api.Assertions.assertTrue(emailRes.partition is AutofillPartition.Login)
+        org.junit.jupiter.api.Assertions.assertNotNull(emailRes.fallbackCustomFieldPartition)
+        org.junit.jupiter.api.Assertions.assertEquals(
+            1,
+            emailRes.fallbackCustomFieldPartition!!.view.loginUsernameAutofillIds.size,
+        )
+        org.junit.jupiter.api.Assertions.assertTrue(
+            emailRes.fallbackCustomFieldPartition!!.view.blockedSecondaryAutofillIds.isEmpty(),
+        )
+
+        val phoneRes = runForField(
+            idEntryValue = "phone",
+            hints = arrayOf(View.AUTOFILL_HINT_PHONE),
+            upstreamView = { AutofillView.Login.Username(it) },
+        )
+        org.junit.jupiter.api.Assertions.assertTrue(phoneRes.partition is AutofillPartition.Login)
+        org.junit.jupiter.api.Assertions.assertNotNull(phoneRes.fallbackCustomFieldPartition)
+        org.junit.jupiter.api.Assertions.assertEquals(
+            1,
+            phoneRes.fallbackCustomFieldPartition!!.view.loginUsernameAutofillIds.size,
+        )
+
+        val usernameRes = runForField(
+            idEntryValue = "username",
+            hints = arrayOf(View.AUTOFILL_HINT_USERNAME),
+            upstreamView = { AutofillView.Login.Username(it) },
+        )
+        org.junit.jupiter.api.Assertions.assertTrue(usernameRes.partition is AutofillPartition.Login)
+        org.junit.jupiter.api.Assertions.assertNull(usernameRes.fallbackCustomFieldPartition)
+
+        val cardRes = runForField(
+            idEntryValue = "cc_exp",
+            hints = arrayOf("cc-exp"),
+            upstreamView = { AutofillView.Card.ExpirationDate(it) },
+        )
+        org.junit.jupiter.api.Assertions.assertTrue(cardRes.partition is AutofillPartition.Card)
+        org.junit.jupiter.api.Assertions.assertNull(cardRes.fallbackCustomFieldPartition)
+
+        val saveRes = runForField(
+            idEntryValue = "email",
+            hints = arrayOf(View.AUTOFILL_HINT_EMAIL_ADDRESS),
+            upstreamView = { AutofillView.Login.Username(it) },
+            forSave = true,
+        )
+        org.junit.jupiter.api.Assertions.assertTrue(saveRes.partition is AutofillPartition.Login)
+        org.junit.jupiter.api.Assertions.assertNull(saveRes.fallbackCustomFieldPartition)
     }
 }
 

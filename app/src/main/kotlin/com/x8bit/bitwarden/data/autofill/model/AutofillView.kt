@@ -1,6 +1,8 @@
 package com.x8bit.bitwarden.data.autofill.model
 
 import android.view.autofill.AutofillId
+import com.x8bit.bitwarden.data.autofill.parser.AutofillScannedNode
+import com.x8bit.bitwarden.data.autofill.parser.OtpDetectionTier
 
 /**
  * The processed, relevant data from an autofill view node.
@@ -264,6 +266,26 @@ sealed class AutofillView {
             override val data: Data,
         ) : Identity()
     }
+
+    /**
+     * A view that is a single-field TOTP/OTP input.
+     */
+    data class Totp(
+        override val data: Data,
+        val detectionTier: OtpDetectionTier,
+    ) : AutofillView()
+
+    /**
+     * A single generic text field eligible for custom/identity field fill (Phase 2 fork).
+     */
+    data class CustomField(
+        override val data: Data,
+        val scannedNode: AutofillScannedNode,
+        val isManualRequest: Boolean,
+        val formNodes: List<AutofillScannedNode> = emptyList(),
+        val blockedSecondaryAutofillIds: Set<AutofillId> = emptySet(),
+        val loginUsernameAutofillIds: Set<AutofillId> = emptySet(),
+    ) : AutofillView()
 
     /**
      * A view that is an input field but does not correspond to any known autofill field.

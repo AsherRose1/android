@@ -26,6 +26,12 @@ interface BiometricsManager {
     val isUserVerificationSupported: Boolean
 
     /**
+     * Returns `true` if the device supports crypto-bound unlock using the system device credential
+     * (PIN, pattern, or password) on API 30+, `false` otherwise.
+     */
+    val isDeviceCredentialSupported: Boolean
+
+    /**
      * Returns the status of biometric support available on the device.
      */
     val biometricSupportStatus: BiometricSupportStatus
@@ -34,6 +40,18 @@ interface BiometricsManager {
      * Display a prompt for setting up or verifying biometrics.
      */
     fun promptBiometrics(
+        onSuccess: (cipher: Cipher) -> Unit,
+        onCancel: () -> Unit,
+        onLockOut: () -> Unit,
+        onError: () -> Unit,
+        cipher: Cipher,
+    )
+
+    /**
+     * Display a crypto-bound prompt for setting up or verifying system device credential
+     * (PIN, pattern, or password) unlock. Fails closed via [onError] if unsupported.
+     */
+    fun promptDeviceCredential(
         onSuccess: (cipher: Cipher) -> Unit,
         onCancel: () -> Unit,
         onLockOut: () -> Unit,

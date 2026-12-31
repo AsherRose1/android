@@ -18,11 +18,14 @@ import com.x8bit.bitwarden.data.autofill.parser.util.logWindowNodeStart
 import com.x8bit.bitwarden.data.autofill.util.buildFillAssistViews
 import com.x8bit.bitwarden.data.autofill.util.buildPackageNameOrNull
 import com.x8bit.bitwarden.data.autofill.util.buildUriOrNull
+import com.x8bit.bitwarden.data.autofill.util.extractTextValue
 import com.x8bit.bitwarden.data.autofill.util.getInlinePresentationSpecs
 import com.x8bit.bitwarden.data.autofill.util.getMaxInlineSuggestionsCount
 import com.x8bit.bitwarden.data.autofill.util.isEmailField
 import com.x8bit.bitwarden.data.autofill.util.isPhoneField
 import com.x8bit.bitwarden.data.autofill.util.toAutofillView
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldParserHelper
+import com.x8bit.bitwarden.data.autofill.totp.TotpDebugLog
 import com.x8bit.bitwarden.data.autofill.util.website
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
@@ -37,6 +40,8 @@ private val BLOCK_LISTED_URIS: List<String> = listOf(
     "androidapp://com.x8bit.bitwarden",
     "androidapp://com.x8bit.bitwarden.beta",
     "androidapp://com.x8bit.bitwarden.dev",
+    "androidapp://com.x8bit.bitwarden.fork",
+    "androidapp://com.x8bit.bitwarden.fork.dev",
     "androidapp://com.oneplus.applocker",
 )
 
@@ -106,6 +111,8 @@ internal class AutofillParserImpl(
     private val settingsRepository: SettingsRepository,
     private val fillAssistManager: FillAssistManager,
     private val featureFlagManager: FeatureFlagManager,
+    private val totpAutofillParserHelper: TotpAutofillParserHelper = TotpAutofillParserHelper(),
+    private val customFieldParserHelper: CustomFieldParserHelper = CustomFieldParserHelper(),
 ) : AutofillParser {
     override fun parse(
         autofillAppInfo: AutofillAppInfo,
@@ -133,6 +140,18 @@ internal class AutofillParserImpl(
             assistStructure = assistStructure,
             autofillAppInfo = autofillAppInfo,
             fillRequest = null,
+            forSave = false,
+        )
+
+    override fun parseForSave(
+        autofillAppInfo: AutofillAppInfo,
+        assistStructure: AssistStructure,
+    ): AutofillRequest =
+        parseInternal(
+            assistStructure = assistStructure,
+            autofillAppInfo = autofillAppInfo,
+            fillRequest = null,
+            forSave = true,
         )
 
     /**
@@ -202,6 +221,7 @@ internal class AutofillParserImpl(
         assistStructure: AssistStructure,
         autofillAppInfo: AutofillAppInfo,
         fillRequest: FillRequest?,
+        forSave: Boolean = false,
     ): AutofillRequest {
         Timber.d("Parsing AssistStructure -- ${fillRequest?.id}")
         // Identity classification/fulfillment ship together: until this flag is on, every node
@@ -234,7 +254,10 @@ internal class AutofillParserImpl(
         // Find the focused view, or fallback to the first fillable item on the screen (so
         // we at least have something to hook into). If heuristics found nothing at all, only
         // give fill-assist a chance to rescue the page when it's actually enabled -- otherwise
-        // the view is unfillable since there are no focused views.
+        // try single-field TOTP fallback before returning Unfillable.
+        val packageName = traversalDataList.buildPackageNameOrNull(
+            assistStructure = assistStructure,
+        )
         val focusedView = autofillViews.firstFocusedOrNull()
             ?: if (isFillAssistEnabled) {
                 traversalDataList
@@ -243,100 +266,332 @@ internal class AutofillParserImpl(
             } else {
                 null
             }
-            ?: return unfillable(
+        TotpDebugLog.log(
+            "parser focusedView=${focusedView?.let { it::class.simpleName }} " +
+                "autofillViews=${autofillViews.size} fillAssist=$isFillAssistEnabled " +
+                "hasUrlBar=${urlBarWebsite != null} hasPackage=${packageName != null} " +
+                "hasFillRequest=${fillRequest != null} forSave=$forSave",
+        )
+        var fallbackPartition: AutofillPartition? = null
+        var fallbackUri: String? = null
+        var fallbackCustomFieldPartition: AutofillPartition.CustomField? = null
+        var fallbackCustomFieldUri: String? = null
+        val (partition, uri) = if (focusedView == null) {
+            if (forSave) {
+                return unfillable(
+                    reason = UnfillableReason.NO_CANDIDATE_VIEWS,
+                    requestId = fillRequest?.id,
+                    context = "views=${traversalDataList.sumOf { it.autofillViews.size }} " +
+                        "fillableViews=${autofillViews.size} " +
+                        "fillAssist=$isFillAssistEnabled",
+                )
+            }
+            val isManualRequest = fillRequest != null &&
+                (fillRequest.flags and FillRequest.FLAG_MANUAL_REQUEST) != 0
+            val totpPartition = totpAutofillParserHelper.parseFocusedTotpPartition(
+                structure = assistStructure,
+                claimedAutofillIds = emptySet(),
+                toAutofillViewData = { node, parentWebsite ->
+                    node.toTotpAutofillViewData(
+                        parentWebsite = parentWebsite,
+                        urlBarWebsite = urlBarWebsite,
+                    )
+                },
+            ) ?: customFieldParserHelper.parseFocusedCustomFieldPartition(
+                structure = assistStructure,
+                claimedAutofillIds = emptySet(),
+                isManualRequest = isManualRequest,
+                toAutofillViewData = { node, parentWebsite ->
+                    node.toTotpAutofillViewData(
+                        parentWebsite = parentWebsite,
+                        urlBarWebsite = urlBarWebsite,
+                    )
+                },
+                identityOnlyClaimedAutofillIds = emptySet(),
+                blockedSecondaryAutofillIds = emptySet(),
+                loginUsernameAutofillIds = emptySet(),
+            ) ?: return unfillable(
                 reason = UnfillableReason.NO_CANDIDATE_VIEWS,
                 requestId = fillRequest?.id,
                 context = "views=${traversalDataList.sumOf { it.autofillViews.size }} " +
                     "fillableViews=${autofillViews.size} " +
                     "fillAssist=$isFillAssistEnabled",
             )
+            val totpUri = totpPartition.views.first().buildUriOrNull(packageName = packageName)
+            if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(totpUri)) {
+                return unfillable(
+                    reason = UnfillableReason.BLOCKED_URI,
+                    requestId = fillRequest?.id,
+                    context = blockedUriContext(
+                        focusedView = totpPartition.views.first(),
+                        urlBarWebsite = urlBarWebsite,
+                        uri = totpUri,
+                    ),
+                )
+            }
+            totpPartition to totpUri
+        } else {
+            val initialUri = focusedView.buildUriOrNull(packageName = packageName)
 
-        val packageName = traversalDataList.buildPackageNameOrNull(
-            assistStructure = assistStructure,
-        )
-        val uri = focusedView.buildUriOrNull(packageName = packageName)
+            // The view is unfillable if the URI is block listed.
+            if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(initialUri)) {
+                return unfillable(
+                    reason = UnfillableReason.BLOCKED_URI,
+                    requestId = fillRequest?.id,
+                    context = blockedUriContext(
+                        focusedView = focusedView,
+                        urlBarWebsite = urlBarWebsite,
+                        uri = initialUri,
+                    ),
+                )
+            }
 
-        // The view is unfillable if the URI is block listed.
-        if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(uri)) {
-            return unfillable(
-                reason = UnfillableReason.BLOCKED_URI,
-                requestId = fillRequest?.id,
-                context = blockedUriContext(
+            // Looked up once: reading the rules decodes them from disk.
+            val hostRules = if (isFillAssistEnabled) {
+                getFillAssistHostRulesOrNull(uri = initialUri)
+            } else {
+                null
+            }
+            val effectiveViews = if (hostRules != null) {
+                autofillViews.toEffectiveViews(
+                    assistStructure = assistStructure,
+                    hostRules = hostRules,
                     focusedView = focusedView,
                     urlBarWebsite = urlBarWebsite,
-                    uri = uri,
-                ),
-            )
-        }
+                    isIdentityAutofillEnabled = isIdentityAutofillEnabled,
+                )
+            } else {
+                autofillViews
+            }
 
-        // Looked up once: reading the rules decodes them from disk.
-        val hostRules = if (isFillAssistEnabled) getFillAssistHostRulesOrNull(uri = uri) else null
-        val effectiveViews = if (hostRules != null) {
-            autofillViews.toEffectiveViews(
-                assistStructure = assistStructure,
-                hostRules = hostRules,
-                focusedView = focusedView,
-                urlBarWebsite = urlBarWebsite,
+            // Hard-reject any focused node already claimed by Fill Assist, Login, Card, or
+            // Identity parsers. TOTP may override only Login.Username claims (Google totpPin case);
+            // Card, Password, Email, and Identity claims are never overridden (S3).
+            val claimedAutofillIds = effectiveViews.map { it.data.autofillId }.toSet()
+            val hardClaimedAutofillIds = effectiveViews
+                .filterNot { it is AutofillView.Login.Username }
+                .map { it.data.autofillId }
+                .toSet()
+            val loginOrCardClaimedAutofillIds = effectiveViews
+                .filter { it is AutofillView.Login || it is AutofillView.Card }
+                .map { it.data.autofillId }
+                .toSet()
+            val blockedSecondaryAutofillIds = effectiveViews
+                .filter { view ->
+                    view is AutofillView.Card ||
+                        view is AutofillView.Login.Password ||
+                        view is AutofillView.Totp
+                }
+                .map { it.data.autofillId }
+                .toSet()
+            val loginUsernameClaimedAutofillIds = effectiveViews
+                .filter { view ->
+                    view is AutofillView.Login.Username || view is AutofillView.Login.Email
+                }
+                .map { it.data.autofillId }
+                .filterNot { it in blockedSecondaryAutofillIds }
+                .toSet()
+            val identityOnlyClaimedAutofillIds = effectiveViews
+                .filterIsInstance<AutofillView.Identity>()
+                .map { it.data.autofillId }
+                .filterNot { it in loginOrCardClaimedAutofillIds }
+                .toSet()
+            val focusedTotpPartition = if (!forSave) {
+                totpAutofillParserHelper.parseFocusedTotpPartition(
+                    structure = assistStructure,
+                    claimedAutofillIds = claimedAutofillIds,
+                    hardClaimedAutofillIds = hardClaimedAutofillIds,
+                    toAutofillViewData = { node, parentWebsite ->
+                        node.toTotpAutofillViewData(
+                            parentWebsite = parentWebsite,
+                            urlBarWebsite = urlBarWebsite,
+                        )
+                    },
+                )
+            } else {
+                null
+            }
+
+            TotpDebugLog.log(
+                "parser claimedCount=${claimedAutofillIds.size} " +
+                    "hardClaimedCount=${hardClaimedAutofillIds.size} " +
+                    "focusedTotpPartition=${focusedTotpPartition != null} " +
+                    "hasInitialUri=${initialUri != null} forSave=$forSave",
+            )
+            // Custom/identity auto-offer: upstream may claim sibling fields (email/password)
+            // while the actually-focused field (first_name, account number, ...) is unclaimed.
+            // Only on a real fill request -- save-request parsing must keep the upstream
+            // partition so save info is not lost. Login/Card claimed focused fields return null
+            // (B1); Identity-only claimed email/phone fields may offer fork Identity suggestions.
+            val focusedCustomPartition = if (focusedTotpPartition == null &&
+                !forSave &&
+                fillRequest != null
+            ) {
+                customFieldParserHelper.parseFocusedCustomFieldPartition(
+                    structure = assistStructure,
+                    claimedAutofillIds = claimedAutofillIds,
+                    isManualRequest = (fillRequest.flags and FillRequest.FLAG_MANUAL_REQUEST) != 0,
+                    toAutofillViewData = { node, parentWebsite ->
+                        node.toTotpAutofillViewData(
+                            parentWebsite = parentWebsite,
+                            urlBarWebsite = urlBarWebsite,
+                        )
+                    },
+                    identityOnlyClaimedAutofillIds = identityOnlyClaimedAutofillIds,
+                    blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+                    loginUsernameAutofillIds = loginUsernameClaimedAutofillIds,
+                )
+            } else {
+                null
+            }
+            TotpDebugLog.log(
+                "parser customPartition=${focusedCustomPartition != null} " +
+                    "upstreamFocused=${focusedView::class.simpleName} " +
+                    "claimedCount=${claimedAutofillIds.size} " +
+                    "hasFillRequest=${fillRequest != null} forSave=$forSave",
+            )
+            // B2: compute the upstream partition up front so AutofillProcessorImpl can fall
+            // through to upstream datasets + SaveInfo whenever a fork builder returns null.
+            val upstreamPartition = resolveUpstreamPartition(
+                effectiveViews = effectiveViews,
                 isIdentityAutofillEnabled = isIdentityAutofillEnabled,
             )
-        } else {
-            autofillViews
-        }
-
-        val effectiveFocusedView = effectiveViews.firstFocusedOrNull()
-            ?: return unfillable(
-                reason = UnfillableReason.NO_FOCUSED_VIEW_AFTER_FILL_ASSIST,
-                requestId = fillRequest?.id,
-                context = noFocusedViewContext(
-                    effectiveViews = effectiveViews,
-                    heuristicViews = autofillViews,
-                    traversalDataList = traversalDataList,
-                    hasHostRules = hostRules != null,
-                ),
-            )
-
-        // Choose the first focused partition of data for fulfillment.
-        val partition = when (effectiveFocusedView) {
-            is AutofillView.Card -> {
-                AutofillPartition.Card(
-                    views = effectiveViews.filterIsInstance<AutofillView.Card>(),
-                )
-            }
-
-            is AutofillView.Login -> {
-                AutofillPartition.Login(
-                    views = effectiveViews.filterIsInstance<AutofillView.Login>(),
-                )
-            }
-
-            is AutofillView.Identity -> {
-                // Gated behind FlagKey.IdentityAutofill until the feature is ready for
-                // production; disabled matches this partition's pre-feature behavior.
-                if (!isIdentityAutofillEnabled) {
-                    return unfillable(
-                        reason = UnfillableReason.IDENTITY_FLAG_OFF,
+            if (focusedCustomPartition != null) {
+                val customUri = focusedCustomPartition.view
+                    .buildUriOrNull(packageName = packageName)
+                    ?: return unfillable(
+                        reason = UnfillableReason.BLOCKED_URI,
                         requestId = fillRequest?.id,
+                        context = blockedUriContext(
+                            focusedView = focusedCustomPartition.view,
+                            urlBarWebsite = urlBarWebsite,
+                            uri = null,
+                        ),
+                    )
+                if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
+                        .contains(customUri)
+                ) {
+                    return unfillable(
+                        reason = UnfillableReason.BLOCKED_URI,
+                        requestId = fillRequest?.id,
+                        context = blockedUriContext(
+                            focusedView = focusedCustomPartition.view,
+                            urlBarWebsite = urlBarWebsite,
+                            uri = customUri,
+                        ),
                     )
                 }
-                AutofillPartition.Identity(
-                    views = effectiveViews.filterIsInstance<AutofillView.Identity>(),
-                )
-            }
+                fallbackPartition = upstreamPartition
+                fallbackUri = initialUri
+                focusedCustomPartition to customUri
+            } else if (focusedTotpPartition != null) {
+                val totpUri = focusedTotpPartition.view.buildUriOrNull(packageName = packageName)
+                if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
+                        .contains(totpUri)
+                ) {
+                    return unfillable(
+                        reason = UnfillableReason.BLOCKED_URI,
+                        requestId = fillRequest?.id,
+                        context = blockedUriContext(
+                            focusedView = focusedTotpPartition.view,
+                            urlBarWebsite = urlBarWebsite,
+                            uri = totpUri,
+                        ),
+                    )
+                }
+                fallbackPartition = upstreamPartition
+                fallbackUri = initialUri
+                focusedTotpPartition to totpUri
+            } else {
+                val effectiveFocusedView = effectiveViews.firstFocusedOrNull()
+                    ?: return unfillable(
+                        reason = UnfillableReason.NO_FOCUSED_VIEW_AFTER_FILL_ASSIST,
+                        requestId = fillRequest?.id,
+                        context = noFocusedViewContext(
+                            effectiveViews = effectiveViews,
+                            heuristicViews = autofillViews,
+                            traversalDataList = traversalDataList,
+                            hasHostRules = hostRules != null,
+                        ),
+                    )
 
-            is AutofillView.Unused -> {
-                // This will never happen: the heuristic path filters out Unused views, and the
-                // fill-assist path never constructs one (toAutofillViewForFieldKey has no Unused
-                // case).
-                return unfillable(
-                    reason = UnfillableReason.UNEXPECTED_UNUSED_VIEW,
-                    requestId = fillRequest?.id,
-                )
+                val resolvedPartition = upstreamPartition
+                    ?: return unfillable(
+                        reason = when (effectiveFocusedView) {
+                            is AutofillView.Identity -> UnfillableReason.IDENTITY_FLAG_OFF
+                            else -> UnfillableReason.UNEXPECTED_UNUSED_VIEW
+                        },
+                        requestId = fillRequest?.id,
+                    )
+                // Contact-form email/phone regression fix: upstream maps email/phone fields to
+                // Login.Username even on non-login forms. Attach a narrow fallback partition used
+                // by AutofillProcessorImpl ONLY when the vault is unlocked and upstream matched
+                // zero saved Login ciphers (preserving login datasets, locked Unlock, and Card).
+                if (!forSave &&
+                    fillRequest != null &&
+                    resolvedPartition is AutofillPartition.Login &&
+                    (effectiveFocusedView is AutofillView.Login.Username ||
+                        effectiveFocusedView is AutofillView.Login.Email)
+                ) {
+                    val cardOrPasswordIds = effectiveViews
+                        .filter { it is AutofillView.Card || it is AutofillView.Login.Password }
+                        .map { it.data.autofillId }
+                        .toSet()
+                    val loginUsernameIds = effectiveViews
+                        .filter { view ->
+                            view is AutofillView.Login.Username ||
+                                view is AutofillView.Login.Email
+                        }
+                        .map { it.data.autofillId }
+                        .filterNot { it in cardOrPasswordIds }
+                        .toSet()
+                    val emailPhoneFallback = customFieldParserHelper
+                        .parseFocusedIdentityEmailOrPhonePartition(
+                            structure = assistStructure,
+                            claimedAutofillIds = claimedAutofillIds,
+                            allowedUsernameAutofillIds = loginUsernameIds,
+                            isManualRequest =
+                                (fillRequest.flags and FillRequest.FLAG_MANUAL_REQUEST) != 0,
+                            toAutofillViewData = { node, parentWebsite ->
+                                node.toTotpAutofillViewData(
+                                    parentWebsite = parentWebsite,
+                                    urlBarWebsite = urlBarWebsite,
+                                )
+                            },
+                            blockedSecondaryAutofillIds = blockedSecondaryAutofillIds,
+                            loginUsernameAutofillIds = loginUsernameClaimedAutofillIds,
+                        )
+                    if (emailPhoneFallback != null) {
+                        val candidateUri = emailPhoneFallback.view
+                            .buildUriOrNull(packageName = packageName)
+                        if (candidateUri != null &&
+                            !(settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS)
+                                .contains(candidateUri)
+                        ) {
+                            fallbackCustomFieldPartition = emailPhoneFallback
+                            fallbackCustomFieldUri = candidateUri
+                        }
+                    }
+                    TotpDebugLog.log(
+                        "parser loginFallback focused=${effectiveFocusedView::class.simpleName} " +
+                            "created=${fallbackCustomFieldPartition != null} " +
+                            "allowedCount=${loginUsernameIds.size}",
+                    )
+                }
+                resolvedPartition to initialUri
             }
         }
-        // Flatten the ignorable autofill ids.
+        // Flatten the ignorable autofill ids, excluding the active TOTP target if rescued.
         val ignoreAutofillIds = traversalDataList
             .map { it.ignoreAutofillIds }
             .flatten()
+            .let { ids ->
+                if (partition is AutofillPartition.Totp || partition is AutofillPartition.CustomField) {
+                    ids.filterNot { it == partition.views.first().data.autofillId }
+                } else {
+                    ids
+                }
+            }
 
         // Get inline information if available
         val isInlineAutofillEnabled = settingsRepository.isInlineAutofillEnabled
@@ -357,7 +612,38 @@ internal class AutofillParserImpl(
             packageName = packageName,
             partition = partition,
             uri = uri,
+            fallbackPartition = fallbackPartition,
+            fallbackUri = fallbackUri,
+            fallbackCustomFieldPartition = fallbackCustomFieldPartition,
+            fallbackCustomFieldUri = fallbackCustomFieldUri,
         )
+    }
+
+    private fun resolveUpstreamPartition(
+        effectiveViews: List<AutofillView>,
+        isIdentityAutofillEnabled: Boolean,
+    ): AutofillPartition? {
+        val effectiveFocusedView = effectiveViews.firstFocusedOrNull() ?: return null
+        return when (effectiveFocusedView) {
+            is AutofillView.Card -> AutofillPartition.Card(
+                views = effectiveViews.filterIsInstance<AutofillView.Card>(),
+            )
+
+            is AutofillView.Login -> AutofillPartition.Login(
+                views = effectiveViews.filterIsInstance<AutofillView.Login>(),
+            )
+
+            is AutofillView.Identity -> {
+                if (!isIdentityAutofillEnabled) return null
+                AutofillPartition.Identity(
+                    views = effectiveViews.filterIsInstance<AutofillView.Identity>(),
+                )
+            }
+
+            is AutofillView.Totp -> AutofillPartition.Totp(view = effectiveFocusedView)
+            is AutofillView.CustomField -> AutofillPartition.CustomField(view = effectiveFocusedView)
+            is AutofillView.Unused -> null
+        }
     }
 
     /**
@@ -385,6 +671,8 @@ internal class AutofillParserImpl(
                 is AutofillView.Card -> rule.category in CARD_FILL_ASSIST_CATEGORIES
                 is AutofillView.Login -> rule.category in fillAssistCategories
                 is AutofillView.Identity -> rule.category in IDENTITY_FILL_ASSIST_CATEGORIES
+                is AutofillView.Totp -> false
+                is AutofillView.CustomField -> false
                 is AutofillView.Unused -> {
                     val identityCoversRule = isIdentityAutofillEnabled &&
                         rule.category in IDENTITY_FILL_ASSIST_CATEGORIES
@@ -710,6 +998,24 @@ private fun AutofillView.updateWebsiteIfNecessary(website: String?): AutofillVie
 
         is AutofillView.Identity.PostalCode -> this.copy(data = this.data.copy(website = site))
         is AutofillView.Identity.Ssn -> this.copy(data = this.data.copy(website = site))
+        is AutofillView.Totp -> this.copy(data = this.data.copy(website = site))
+        is AutofillView.CustomField -> this.copy(data = this.data.copy(website = site))
         is AutofillView.Unused -> this.copy(data = this.data.copy(website = site))
     }
+}
+
+private fun AssistStructure.ViewNode.toTotpAutofillViewData(
+    parentWebsite: String?,
+    urlBarWebsite: String?,
+): AutofillView.Data? {
+    val nodeAutofillId = autofillId ?: return null
+    return AutofillView.Data(
+        autofillId = nodeAutofillId,
+        autofillOptions = autofillOptions.orEmpty().map { it.toString() },
+        autofillType = autofillType,
+        isFocused = isFocused,
+        textValue = autofillValue?.extractTextValue(),
+        hasPasswordTerms = false,
+        website = website ?: parentWebsite ?: urlBarWebsite,
+    )
 }

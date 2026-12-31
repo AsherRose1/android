@@ -44,6 +44,9 @@ internal class BiometricsManagerImpl(
     override val isUserVerificationSupported: Boolean
         get() = biometricsSupportManager.isUserVerificationSupported
 
+    override val isDeviceCredentialSupported: Boolean
+        get() = biometricsSupportManager.isDeviceCredentialUnlockSupported
+
     override val biometricSupportStatus: BiometricSupportStatus
         get() = biometricsSupportManager.biometricSupportStatus
 
@@ -60,6 +63,60 @@ internal class BiometricsManagerImpl(
             onLockOut = onLockOut,
             onError = onError,
             cipher = cipher,
+        )
+    }
+
+    override fun promptDeviceCredential(
+        onSuccess: (cipher: Cipher) -> Unit,
+        onCancel: () -> Unit,
+        onLockOut: () -> Unit,
+        onError: () -> Unit,
+        cipher: Cipher,
+    ) {
+        if (!isDeviceCredentialSupported) {
+            onError()
+            return
+        }
+        val biometricPrompt = BiometricPrompt(
+            fragmentActivity,
+            ContextCompat.getMainExecutor(fragmentActivity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(
+                    result: BiometricPrompt.AuthenticationResult,
+                ) {
+                    result.cryptoObject?.cipher?.let(block = onSuccess) ?: onError()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    when (errorCode) {
+                        BiometricPrompt.ERROR_USER_CANCELED,
+                        BiometricPrompt.ERROR_CANCELED,
+                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                            -> onCancel()
+
+                        BiometricPrompt.ERROR_LOCKOUT,
+                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT,
+                            -> onLockOut()
+
+                        else -> onError()
+                    }
+                }
+
+                override fun onAuthenticationFailed() {
+                    // System PIN prompt handles retries until success, cancel, or lockout.
+                }
+            },
+        )
+        // Negative button text is forbidden when DEVICE_CREDENTIAL is allowed.
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(getString(resId = config.promptTitleRes))
+            .setDescription(getString(resId = BitwardenString.unlock_with_device_pin_direction))
+            .setConfirmationRequired(false)
+            .setAllowedAuthenticators(Authenticators.DEVICE_CREDENTIAL)
+            .build()
+        biometricPrompt.authenticate(
+            promptInfo,
+            BiometricPrompt.CryptoObject(cipher),
         )
     }
 

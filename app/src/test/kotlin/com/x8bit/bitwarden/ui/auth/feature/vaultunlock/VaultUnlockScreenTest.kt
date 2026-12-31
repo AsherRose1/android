@@ -69,6 +69,7 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
     private val captureBiometricsLockOut = slot<() -> Unit>()
     private val biometricsManager: BiometricsManager = mockk {
         every { isBiometricsSupported } returns true
+        every { isDeviceCredentialSupported } returns false
         every {
             promptBiometrics(
                 onSuccess = capture(captureBiometricsSuccess),

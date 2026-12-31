@@ -30,6 +30,14 @@ import com.x8bit.bitwarden.data.autofill.processor.AutofillProcessor
 import com.x8bit.bitwarden.data.autofill.processor.AutofillProcessorImpl
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProvider
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProviderImpl
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldVaultGateway
+import com.x8bit.bitwarden.data.autofill.customfield.CustomFieldVaultGatewayImpl
+import com.x8bit.bitwarden.data.autofill.totp.TotpDatasetFactory
+import com.x8bit.bitwarden.data.autofill.totp.TotpFillResponseBuilder
+import com.x8bit.bitwarden.data.autofill.totp.TotpPendingFillStore
+import com.x8bit.bitwarden.data.autofill.totp.TotpVaultGateway
+import com.x8bit.bitwarden.data.autofill.totp.TotpVaultGatewayImpl
 import com.x8bit.bitwarden.data.platform.datasource.disk.SettingsDiskSource
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.FirstTimeActionManager
@@ -175,6 +183,8 @@ object AutofillModule {
         policyManager: PolicyManager,
         saveInfoBuilder: SaveInfoBuilder,
         settingsRepository: SettingsRepository,
+        totpFillResponseBuilder: TotpFillResponseBuilder,
+        customFieldFillResponseBuilder: CustomFieldFillResponseBuilder,
     ): AutofillProcessor =
         AutofillProcessorImpl(
             dispatcherManager = dispatcherManager,
@@ -185,7 +195,47 @@ object AutofillModule {
             policyManager = policyManager,
             saveInfoBuilder = saveInfoBuilder,
             settingsRepository = settingsRepository,
+            totpFillResponseBuilder = totpFillResponseBuilder,
+            customFieldFillResponseBuilder = customFieldFillResponseBuilder,
         )
+
+    @Singleton
+    @Provides
+    fun providesTotpPendingFillStore(
+        clock: Clock,
+    ): TotpPendingFillStore = TotpPendingFillStore(clock = clock)
+
+    @Singleton
+    @Provides
+    fun providesTotpDatasetFactory(
+        pendingFillStore: TotpPendingFillStore,
+    ): TotpDatasetFactory = TotpDatasetFactory(pendingFillStore = pendingFillStore)
+
+    @Singleton
+    @Provides
+    fun providesTotpFillResponseBuilder(
+        autofillCipherProvider: AutofillCipherProvider,
+        totpDatasetFactory: TotpDatasetFactory,
+    ): TotpFillResponseBuilder = TotpFillResponseBuilder(
+        autofillCipherProvider = autofillCipherProvider,
+        totpDatasetFactory = totpDatasetFactory,
+    )
+
+    @Singleton
+    @Provides
+    fun providesTotpVaultGateway(
+        autofillCipherProvider: AutofillCipherProvider,
+        vaultRepository: VaultRepository,
+    ): TotpVaultGateway = TotpVaultGatewayImpl(
+        autofillCipherProvider = autofillCipherProvider,
+        vaultRepository = vaultRepository,
+    )
+
+    @Singleton
+    @Provides
+    fun providesCustomFieldVaultGateway(
+        impl: CustomFieldVaultGatewayImpl,
+    ): CustomFieldVaultGateway = impl
 
     @Singleton
     @Provides

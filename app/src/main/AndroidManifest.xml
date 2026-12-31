@@ -28,7 +28,7 @@
     <permission
         android:name="${applicationId}.permission.AUTHENTICATOR_BRIDGE_SERVICE"
         android:knownCerts="@array/known_authenticator_app_certs"
-        android:label="Bitwarden Bridge"
+        android:label="Steward Bridge"
         android:protectionLevel="signature|knownSigner"
         tools:targetApi="s" />
 
@@ -149,6 +149,23 @@
             android:launchMode="singleTop"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Non-exported translucent trampoline for fill-time TOTP autofill.
+             Mirrors CredentialProviderActivity (no noHistory="true") so ActivityResult from
+             MainActivity is delivered after vault unlock. -->
+        <activity
+            android:name=".data.autofill.totp.TotpAutofillTrampolineActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".data.autofill.customfield.CustomFieldPickerActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".AutofillCallbackActivity"
