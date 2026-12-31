@@ -4196,7 +4196,7 @@ class VaultItemViewModelTest : BaseViewModelTest() {
         every {
             mockSettingsRepository.toggleCipherExcludedFromAutofill(cipherId = any())
         } returns true
-        val viewModel = createViewModel(state = createViewState())
+        val viewModel = createViewModel(state = DEFAULT_STATE)
 
         viewModel.eventFlow.test {
             viewModel.trySendAction(VaultItemAction.Common.ToggleExcludeFromAutofillClick)
