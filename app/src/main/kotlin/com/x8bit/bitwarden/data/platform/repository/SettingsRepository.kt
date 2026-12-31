@@ -431,7 +431,7 @@ interface SettingsRepository : FlightRecorderManager {
     /**
      * Sets whether [cipherId] is locally excluded from autofill for the active user.
      */
-    fun setCipherExcludedFromAutofill(cipherId: String, isExcluded: Boolean)
+    fun setCipherExcludedFromAutofill(cipherId: String, excluded: Boolean)
 
     /**
      * Toggles whether [cipherId] is locally excluded from autofill for the active user and returns

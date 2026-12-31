@@ -894,10 +894,10 @@ class SettingsRepositoryImpl(
     override fun isCipherExcludedFromAutofill(cipherId: String): Boolean =
         cipherId in excludedAutofillCipherIds
 
-    override fun setCipherExcludedFromAutofill(cipherId: String, isExcluded: Boolean) {
+    override fun setCipherExcludedFromAutofill(cipherId: String, excluded: Boolean) {
         val userId = activeUserId ?: return
         val current = authDiskSource.getExcludedAutofillCipherIds(userId = userId)
-        val updated = if (isExcluded) current + cipherId else current - cipherId
+        val updated = if (excluded) current + cipherId else current - cipherId
         authDiskSource.storeExcludedAutofillCipherIds(
             userId = userId,
             cipherIds = updated,
@@ -906,7 +906,7 @@ class SettingsRepositoryImpl(
 
     override fun toggleCipherExcludedFromAutofill(cipherId: String): Boolean {
         val nextExcluded = !isCipherExcludedFromAutofill(cipherId = cipherId)
-        setCipherExcludedFromAutofill(cipherId = cipherId, isExcluded = nextExcluded)
+        setCipherExcludedFromAutofill(cipherId = cipherId, excluded = nextExcluded)
         return nextExcluded
     }
 

@@ -1935,7 +1935,7 @@ class SettingsRepositoryTest {
         assertEquals(emptySet<String>(), settingsRepository.excludedAutofillCipherIds)
         assertEquals(false, settingsRepository.isCipherExcludedFromAutofill("cipher-a"))
 
-        settingsRepository.setCipherExcludedFromAutofill("cipher-a", isExcluded = true)
+        settingsRepository.setCipherExcludedFromAutofill("cipher-a", excluded = true)
         assertEquals(setOf("cipher-a"), settingsRepository.excludedAutofillCipherIds)
         assertEquals(true, settingsRepository.isCipherExcludedFromAutofill("cipher-a"))
 
@@ -1948,10 +1948,29 @@ class SettingsRepositoryTest {
         assertEquals(emptySet<String>(), settingsRepository.excludedAutofillCipherIds)
 
         // Re-exclude and verify logout/duress clearData wipes local exclusions.
-        settingsRepository.setCipherExcludedFromAutofill("cipher-b", isExcluded = true)
+        settingsRepository.setCipherExcludedFromAutofill("cipher-b", excluded = true)
         assertEquals(setOf("cipher-b"), settingsRepository.getExcludedAutofillCipherIds(user1))
         fakeAuthDiskSource.clearData(user1)
         assertEquals(emptySet<String>(), settingsRepository.getExcludedAutofillCipherIds(user1))
+    }
+
+    @Test
+    fun `setCipherExcludedFromAutofill should add and remove the id for the active user`() {
+        val user1 = "user-1"
+        val user2 = "user-2"
+        fakeAuthDiskSource.storeExcludedAutofillCipherIds(
+            userId = user2,
+            cipherIds = setOf("user2-cipher"),
+        )
+        fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(activeUserId = user1)
+
+        settingsRepository.setCipherExcludedFromAutofill(cipherId = "cipher-1", excluded = true)
+        assertEquals(setOf("cipher-1"), settingsRepository.excludedAutofillCipherIds)
+        assertEquals(setOf("user2-cipher"), settingsRepository.getExcludedAutofillCipherIds(user2))
+
+        settingsRepository.setCipherExcludedFromAutofill(cipherId = "cipher-1", excluded = false)
+        assertEquals(emptySet<String>(), settingsRepository.excludedAutofillCipherIds)
+        assertEquals(setOf("user2-cipher"), settingsRepository.getExcludedAutofillCipherIds(user2))
     }
 }
 

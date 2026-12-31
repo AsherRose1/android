@@ -1205,7 +1205,7 @@ class VaultViewModel @Inject constructor(
     ) {
         settingsRepository.setCipherExcludedFromAutofill(
             cipherId = cipherId,
-            isExcluded = excluded,
+            excluded = excluded,
         )
         updateViewState(
             vaultData = vaultRepository.vaultDataStateFlow.value,

@@ -541,7 +541,7 @@ class SearchViewModel @AssistedInject constructor(
     ) {
         settingsRepo.setCipherExcludedFromAutofill(
             cipherId = cipherId,
-            isExcluded = excluded,
+            excluded = excluded,
         )
         recalculateViewState()
         sendEvent(

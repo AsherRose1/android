@@ -1515,7 +1515,7 @@ class VaultItemListingViewModel @AssistedInject constructor(
     ) {
         settingsRepository.setCipherExcludedFromAutofill(
             cipherId = cipherId,
-            isExcluded = excluded,
+            excluded = excluded,
         )
         refreshVaultDataForAutofillExclusion()
         sendEvent(
