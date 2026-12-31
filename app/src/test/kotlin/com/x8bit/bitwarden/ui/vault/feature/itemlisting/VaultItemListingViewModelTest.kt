@@ -212,6 +212,8 @@ class VaultItemListingViewModelTest : BaseViewModelTest() {
         every { isIconLoadingDisabledFlow } returns mutableIsIconLoadingDisabledFlow
         every { getPullToRefreshEnabledFlow() } returns mutablePullToRefreshEnabledFlow
         every { isUnlockWithPinEnabled } returns false
+        every { excludedAutofillCipherIds } returns emptySet()
+        every { excludedAutofillCipherIdsFlow } returns MutableStateFlow(emptySet())
     }
 
     private val mockAuthRepository = mockk<AuthRepository>(relaxed = true)

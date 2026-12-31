@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -21,6 +23,8 @@ import com.bitwarden.core.util.persistentListOfNotNull
 import com.bitwarden.ui.platform.base.util.EventsEffect
 import com.bitwarden.ui.platform.components.appbar.BitwardenTopAppBar
 import com.bitwarden.ui.platform.components.appbar.action.BitwardenOverflowActionItem
+import com.bitwarden.ui.platform.components.card.BitwardenInfoCalloutCard
+import com.bitwarden.ui.platform.components.icon.model.IconData
 import com.bitwarden.ui.platform.components.appbar.model.OverflowMenuItemData
 import com.bitwarden.ui.platform.components.button.BitwardenTextButton
 import com.bitwarden.ui.platform.components.button.model.BitwardenButtonData
@@ -234,6 +238,21 @@ fun VaultItemScreen(
                                         state.canAssignToCollections
                                 },
                             OverflowMenuItemData(
+                                text = stringResource(
+                                    id = if (state.isExcludedFromAutofill) {
+                                        BitwardenString.include_in_autofill
+                                    } else {
+                                        BitwardenString.exclude_from_autofill
+                                    },
+                                ),
+                                onClick = {
+                                    viewModel.trySendAction(
+                                        VaultItemAction.Common.ToggleExcludeFromAutofillClick,
+                                    )
+                                },
+                            )
+                                .takeIf { state.canToggleExcludeFromAutofill },
+                            OverflowMenuItemData(
                                 text = stringResource(id = BitwardenString.archive_verb),
                                 onClick = {
                                     viewModel.trySendAction(VaultItemAction.Common.ArchiveClick)
@@ -279,10 +298,22 @@ fun VaultItemScreen(
             BitwardenSnackbarHost(bitwardenHostState = snackbarHostState)
         },
     ) {
-        VaultItemContent(
-            viewState = state.viewState,
-            modifier = Modifier
-                .fillMaxSize(),
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (state.isExcludedFromAutofill && state.canToggleExcludeFromAutofill) {
+                BitwardenInfoCalloutCard(
+                    text = stringResource(id = BitwardenString.excluded_from_autofill_banner),
+                    startIcon = IconData.Local(iconRes = BitwardenDrawable.ic_minus_circle),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .testTag(tag = "AutofillExcludedBanner"),
+                )
+            }
+            VaultItemContent(
+                viewState = state.viewState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
             vaultCommonItemTypeHandlers = remember(viewModel) {
                 VaultCommonItemTypeHandlers.create(viewModel = viewModel)
             },
@@ -304,10 +335,11 @@ fun VaultItemScreen(
             vaultDriversLicenseItemTypeHandlers = remember(viewModel) {
                 VaultDriversLicenseItemTypeHandlers.create(viewModel = viewModel)
             },
-            vaultPassportItemTypeHandlers = rememberVaultPassportItemTypeHandlers(
-                viewModel = viewModel,
-            ),
-        )
+                vaultPassportItemTypeHandlers = rememberVaultPassportItemTypeHandlers(
+                    viewModel = viewModel,
+                ),
+            )
+        }
     }
 }
 

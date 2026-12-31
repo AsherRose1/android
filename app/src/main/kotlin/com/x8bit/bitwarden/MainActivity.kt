@@ -310,6 +310,9 @@ private fun MainActivityContent(
         BitwardenTheme(
             theme = state.theme,
             dynamicColor = state.isDynamicColorsEnabled,
+            themeColorSource = state.themeColorSource,
+            customThemeSeedColor = state.customThemeSeedColor,
+            isOledBlackEnabled = state.isOledBlackEnabled,
         ) {
             BitwardenNavDisplay(
                 modifier = Modifier.background(BitwardenTheme.colorScheme.background.primary),

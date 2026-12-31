@@ -256,6 +256,21 @@ interface AuthDiskSource : AppIdProvider {
     fun getDuressPinHashFlow(userId: String): Flow<String?>
 
     /**
+     * Retrieves the local set of cipher IDs excluded from autofill for the given [userId].
+     */
+    fun getExcludedAutofillCipherIds(userId: String): Set<String>
+
+    /**
+     * Stores or clears the local set of cipher IDs excluded from autofill for the given [userId].
+     */
+    fun storeExcludedAutofillCipherIds(userId: String, cipherIds: Set<String>?)
+
+    /**
+     * Emits updates whenever the excluded autofill cipher IDs change for the given [userId].
+     */
+    fun getExcludedAutofillCipherIdsFlow(userId: String): Flow<Set<String>>
+
+    /**
      * Retrieves the pin-protected user key envelope for the given [userId].
      *
      * This will return either the in-memory or persistent pin-protected user key, whichever is

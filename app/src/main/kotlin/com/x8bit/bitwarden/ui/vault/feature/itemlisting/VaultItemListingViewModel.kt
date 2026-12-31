@@ -122,6 +122,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -229,6 +230,12 @@ class VaultItemListingViewModel @AssistedInject constructor(
         settingsRepository
             .isIconLoadingDisabledFlow
             .onEach { sendAction(VaultItemListingsAction.Internal.IconLoadingSettingReceive(it)) }
+            .launchIn(viewModelScope)
+
+        settingsRepository
+            .excludedAutofillCipherIdsFlow
+            .drop(1)
+            .onEach { sendAction(VaultItemListingsAction.Internal.AutofillExclusionUpdateReceive) }
             .launchIn(viewModelScope)
 
         policyManager
@@ -1502,6 +1509,40 @@ class VaultItemListingViewModel @AssistedInject constructor(
         }
     }
 
+    private fun handleExcludeFromAutofillClick(
+        cipherId: String,
+        excluded: Boolean,
+    ) {
+        settingsRepository.setCipherExcludedFromAutofill(
+            cipherId = cipherId,
+            isExcluded = excluded,
+        )
+        refreshVaultDataForAutofillExclusion()
+        sendEvent(
+            VaultItemListingEvent.ShowSnackbar(
+                message = if (excluded) {
+                    BitwardenString.excluded_from_autofill_snackbar.asText()
+                } else {
+                    BitwardenString.included_in_autofill_snackbar.asText()
+                },
+            ),
+        )
+    }
+
+    private fun refreshVaultDataForAutofillExclusion() {
+        viewModelScope.launch {
+            val filtered = vaultRepository
+                .vaultDataStateFlow
+                .value
+                .filterForAutofillIfNecessary()
+                .filterForCredentialCreationIfNecessary()
+                .filterForTotpIfNecessary()
+            filtered.data?.let { vaultData ->
+                updateStateWithVaultData(vaultData, clearDialogState = false)
+            }
+        }
+    }
+
     private fun handleUnarchiveClick(
         action: ListingItemOverflowAction.VaultAction.UnarchiveClick,
     ) {
@@ -1722,6 +1763,14 @@ class VaultItemListingViewModel @AssistedInject constructor(
             is ListingItemOverflowAction.VaultAction.UnarchiveClick -> {
                 handleUnarchiveClick(overflowAction)
             }
+
+            is ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick -> {
+                handleExcludeFromAutofillClick(cipherId = overflowAction.cipherId, excluded = true)
+            }
+
+            is ListingItemOverflowAction.VaultAction.IncludeInAutofillClick -> {
+                handleExcludeFromAutofillClick(cipherId = overflowAction.cipherId, excluded = false)
+            }
         }
     }
 
@@ -1743,6 +1792,10 @@ class VaultItemListingViewModel @AssistedInject constructor(
             is VaultItemListingsAction.Internal.VaultDataReceive -> handleVaultDataReceive(action)
             is VaultItemListingsAction.Internal.IconLoadingSettingReceive -> {
                 handleIconsSettingReceived(action)
+            }
+
+            VaultItemListingsAction.Internal.AutofillExclusionUpdateReceive -> {
+                refreshVaultDataForAutofillExclusion()
             }
 
             is VaultItemListingsAction.Internal.GenerateTotpResultReceive -> {
@@ -2800,6 +2853,7 @@ class VaultItemListingViewModel @AssistedInject constructor(
                             isPremiumUser = state.isPremium,
                             restrictItemTypesPolicyOrgIds = state.restrictItemTypesPolicyOrgIds,
                             isVfo1FoundationEnabled = state.isVfo1FoundationEnabled,
+                            excludedAutofillCipherIds = settingsRepository.excludedAutofillCipherIds,
                         )
                     }
 
@@ -2875,9 +2929,22 @@ class VaultItemListingViewModel @AssistedInject constructor(
      */
     private suspend fun DataState<VaultData>.filterForAutofillIfNecessary(): DataState<VaultData> {
         val autofillSelectionData = state.autofillSelectionData ?: return this
+        val excludedIds = settingsRepository.excludedAutofillCipherIds
+        val eligibleData = if (excludedIds.isEmpty()) {
+            this
+        } else {
+            this.map { vaultData ->
+                vaultData.copy(
+                    decryptCipherListResult = vaultData.decryptCipherListResult.copy(
+                        successes = vaultData.decryptCipherListResult.successes
+                            .filterNot { it.id != null && it.id in excludedIds },
+                    ),
+                )
+            }
+        }
         return when (autofillSelectionData.type) {
             AutofillSelectionData.Type.CARD -> {
-                this.map { vaultData ->
+                eligibleData.map { vaultData ->
                     vaultData.copy(
                         decryptCipherListResult = vaultData.decryptCipherListResult.copy(
                             successes = vaultData.decryptCipherListResult.successes
@@ -2892,8 +2959,8 @@ class VaultItemListingViewModel @AssistedInject constructor(
                 val matchUri = state
                     .autofillSelectionData
                     ?.uri
-                    ?: return this
-                this.map { vaultData ->
+                    ?: return eligibleData
+                eligibleData.map { vaultData ->
                     vaultData.copy(
                         decryptCipherListResult = vaultData.decryptCipherListResult.copy(
                             successes = cipherMatchingManager.filterCiphersForMatches(
@@ -2907,7 +2974,7 @@ class VaultItemListingViewModel @AssistedInject constructor(
             }
 
             AutofillSelectionData.Type.IDENTITY -> {
-                this.map { vaultData ->
+                eligibleData.map { vaultData ->
                     vaultData.copy(
                         decryptCipherListResult = vaultData.decryptCipherListResult.copy(
                             successes = vaultData
@@ -4059,6 +4126,11 @@ sealed class VaultItemListingsAction {
         data class IconLoadingSettingReceive(
             val isIconLoadingDisabled: Boolean,
         ) : Internal()
+
+        /**
+         * Indicates that the local excluded-from-autofill cipher set has changed.
+         */
+        data object AutofillExclusionUpdateReceive : Internal()
 
         /**
          * Indicates vault data was received.

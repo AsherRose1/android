@@ -35,4 +35,9 @@ enum class VaultTrailingIcon(
         contentDescription = BitwardenString.attachments.asText(),
         testTag = "CipherWithAttachmentsIcon",
     ),
+    AUTOFILL_EXCLUDED(
+        iconRes = BitwardenDrawable.ic_minus_circle,
+        contentDescription = BitwardenString.excluded_from_autofill.asText(),
+        testTag = "CipherAutofillExcludedIcon",
+    ),
 }

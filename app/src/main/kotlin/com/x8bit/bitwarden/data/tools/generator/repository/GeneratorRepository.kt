@@ -50,6 +50,19 @@ interface GeneratorRepository {
     ): GeneratedPasswordResult
 
     /**
+     * Attempt to generate a password based on specifications in [passwordGeneratorRequest],
+     * optionally substituting SDK special characters with symbols from [customSpecialChars].
+     */
+    suspend fun generatePassword(
+        passwordGeneratorRequest: PasswordGeneratorRequest,
+        shouldSave: Boolean,
+        customSpecialChars: String,
+    ): GeneratedPasswordResult = generatePassword(
+        passwordGeneratorRequest = passwordGeneratorRequest,
+        shouldSave = shouldSave,
+    )
+
+    /**
      * Attempt to generate a passphrase.
      */
     suspend fun generatePassphrase(

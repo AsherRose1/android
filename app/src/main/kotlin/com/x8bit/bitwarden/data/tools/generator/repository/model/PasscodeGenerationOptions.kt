@@ -61,6 +61,9 @@ data class PasscodeGenerationOptions(
     @SerialName("minSpecial")
     val minSpecial: Int,
 
+    @SerialName("customSpecialChars")
+    val customSpecialChars: String = "",
+
     // Passphrase-specific options
 
     @SerialName("numWords")

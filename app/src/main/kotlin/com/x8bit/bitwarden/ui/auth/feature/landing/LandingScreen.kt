@@ -262,6 +262,19 @@ private fun LandingScreenContent(
             },
         )
 
+        if (state.selectedEnvironmentType == Environment.Type.VAULTWARDEN) {
+            Spacer(modifier = Modifier.height(height = 8.dp))
+            Text(
+                text = stringResource(id = BitwardenString.vaultwarden_community_supporting_text),
+                style = BitwardenTheme.typography.bodySmall,
+                color = BitwardenTheme.colorScheme.text.secondary,
+                modifier = Modifier
+                    .testTag("VaultwardenSupportingText")
+                    .standardHorizontalMargin()
+                    .fillMaxWidth(),
+            )
+        }
+
         Spacer(modifier = Modifier.height(height = 8.dp))
 
         BitwardenSwitch(

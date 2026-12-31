@@ -80,11 +80,24 @@ class FakeGeneratorRepository : GeneratorRepository {
         mutableGeneratorResultFlow.tryEmit(generatorResult)
     }
 
+    var lastCustomSpecialChars: String = ""
+
     override suspend fun generatePassword(
         passwordGeneratorRequest: PasswordGeneratorRequest,
         shouldSave: Boolean,
+    ): GeneratedPasswordResult = generatePassword(
+        passwordGeneratorRequest = passwordGeneratorRequest,
+        shouldSave = shouldSave,
+        customSpecialChars = "",
+    )
+
+    override suspend fun generatePassword(
+        passwordGeneratorRequest: PasswordGeneratorRequest,
+        shouldSave: Boolean,
+        customSpecialChars: String,
     ): GeneratedPasswordResult {
         this.passwordGeneratorRequest = passwordGeneratorRequest
+        this.lastCustomSpecialChars = customSpecialChars
         return generatePasswordResult
     }
 

@@ -315,5 +315,27 @@ sealed class ListingItemOverflowAction : Parcelable {
             override val contentDescription: Text get() = title
             override val speedBump: BitwardenTwoButtonDialogData? get() = null
         }
+
+        /**
+         * Click on the exclude from autofill overflow option.
+         */
+        @Parcelize
+        data class ExcludeFromAutofillClick(val cipherId: String) : VaultAction() {
+            override val title: Text get() = BitwardenString.exclude_from_autofill.asText()
+            override val requiresPasswordReprompt: Boolean get() = false
+            override val contentDescription: Text get() = title
+            override val speedBump: BitwardenTwoButtonDialogData? get() = null
+        }
+
+        /**
+         * Click on the include in autofill overflow option.
+         */
+        @Parcelize
+        data class IncludeInAutofillClick(val cipherId: String) : VaultAction() {
+            override val title: Text get() = BitwardenString.include_in_autofill.asText()
+            override val requiresPasswordReprompt: Boolean get() = false
+            override val contentDescription: Text get() = title
+            override val speedBump: BitwardenTwoButtonDialogData? get() = null
+        }
     }
 }

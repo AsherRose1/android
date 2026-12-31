@@ -35,6 +35,7 @@ import com.x8bit.bitwarden.data.tools.generator.repository.model.GeneratedRandom
 import com.x8bit.bitwarden.data.tools.generator.repository.model.GeneratorResult
 import com.x8bit.bitwarden.data.tools.generator.repository.model.PasscodeGenerationOptions
 import com.x8bit.bitwarden.data.tools.generator.repository.model.UsernameGenerationOptions
+import com.x8bit.bitwarden.data.tools.generator.util.CustomSpecialCharsHelper
 import com.x8bit.bitwarden.ui.tools.feature.generator.GeneratorState.MainType.Username.UsernameType.CatchAllEmail
 import com.x8bit.bitwarden.ui.tools.feature.generator.GeneratorState.MainType.Username.UsernameType.ForwardedEmailAlias
 import com.x8bit.bitwarden.ui.tools.feature.generator.GeneratorState.MainType.Username.UsernameType.ForwardedEmailAlias.ServiceType.AddyIo
@@ -471,6 +472,9 @@ class GeneratorViewModel @AssistedInject constructor(
                         minSpecial = max(options.minSpecial, policy.minSpecial ?: 0),
                         minSpecialAllowed = policy.minSpecial ?: 0,
                         avoidAmbiguousChars = options.allowAmbiguousChar,
+                        customSpecialChars = CustomSpecialCharsHelper.sanitize(
+                            options.customSpecialChars,
+                        ),
                     )
                 }
             }
@@ -542,6 +546,7 @@ class GeneratorViewModel @AssistedInject constructor(
             hasLowercase = password.useLowercase,
             allowSpecial = password.useSpecialChars,
             minSpecial = password.minSpecial,
+            customSpecialChars = password.customSpecialChars,
         )
         generatorRepository.savePasscodeGenerationOptions(newOptions)
     }
@@ -704,7 +709,15 @@ class GeneratorViewModel @AssistedInject constructor(
         )
         val shouldSave = !password.isUserInteracting
 
-        val result = generatorRepository.generatePassword(request, shouldSave)
+        val result = if (password.customSpecialChars.isEmpty()) {
+            generatorRepository.generatePassword(request, shouldSave)
+        } else {
+            generatorRepository.generatePassword(
+                passwordGeneratorRequest = request,
+                shouldSave = shouldSave,
+                customSpecialChars = password.customSpecialChars,
+            )
+        }
         sendAction(GeneratorAction.Internal.UpdateGeneratedPasswordResult(result))
     }
 
@@ -946,6 +959,10 @@ class GeneratorViewModel @AssistedInject constructor(
                 handleToggleSpecialChars(action)
             }
 
+            is GeneratorAction.MainType.Password.CustomSpecialCharsChange -> {
+                handleCustomSpecialCharsChange(action)
+            }
+
             is GeneratorAction.MainType.Password.MinNumbersCounterChange -> {
                 handleMinNumbersChange(action)
             }
@@ -1015,6 +1032,19 @@ class GeneratorViewModel @AssistedInject constructor(
             )
         }
         updatePasswordLength()
+    }
+
+    private fun handleCustomSpecialCharsChange(
+        action: GeneratorAction.MainType.Password.CustomSpecialCharsChange,
+    ) {
+        val sanitized = CustomSpecialCharsHelper.sanitize(action.customSpecialChars)
+        val current = state.selectedType as? GeneratorState.MainType.Password ?: return
+        if (sanitized == current.customSpecialChars) return
+        updatePasswordType { currentPasswordType ->
+            currentPasswordType.copy(
+                customSpecialChars = sanitized,
+            )
+        }
     }
 
     private fun handleMinNumbersChange(
@@ -1552,7 +1582,13 @@ class GeneratorViewModel @AssistedInject constructor(
     ) {
         val currentSelectedType = state.selectedType
         val updatedMainType = block(currentSelectedType) ?: return
-        mutableStateFlow.update { it.copy(selectedType = updatedMainType) }
+        val isSwitchingMainType = currentSelectedType::class != updatedMainType::class
+        mutableStateFlow.update {
+            it.copy(
+                selectedType = updatedMainType,
+                generatedText = if (isSwitchingMainType) NO_GENERATED_TEXT else it.generatedText,
+            )
+        }
 
         generateTextJob.cancel()
         generateTextJob = viewModelScope.launch {
@@ -2068,6 +2104,7 @@ data class GeneratorState(
             val maxSpecialAllowed: Int = PASSWORD_COUNTER_MAX,
             val avoidAmbiguousChars: Boolean = false,
             val ambiguousCharsEnabled: Boolean = true,
+            val customSpecialChars: String = "",
             val isUserInteracting: Boolean = false,
         ) : MainType() {
             override val mainTypeOption: MainTypeOption get() = MainTypeOption.PASSWORD
@@ -2514,6 +2551,13 @@ sealed class GeneratorAction {
              */
             data class ToggleSpecialCharactersChange(
                 val useSpecialChars: Boolean,
+            ) : Password()
+
+            /**
+             * Represents a change to the user-configured allowed special characters.
+             */
+            data class CustomSpecialCharsChange(
+                val customSpecialChars: String,
             ) : Password()
 
             /**

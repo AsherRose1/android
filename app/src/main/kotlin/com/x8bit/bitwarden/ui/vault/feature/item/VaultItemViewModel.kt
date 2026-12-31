@@ -66,6 +66,8 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -118,6 +120,9 @@ class VaultItemViewModel @AssistedInject constructor(
         baseIconUrl = environmentRepository.environment.baseIconUrl,
         isIconLoadingDisabled = settingsRepository.isIconLoadingDisabled,
         hasPremium = authRepository.userStateFlow.value?.activeAccount?.isPremium == true,
+        isExcludedFromAutofill = settingsRepository.isCipherExcludedFromAutofill(
+            cipherId = route.vaultItemId,
+        ),
     ),
 ) {
     /**
@@ -300,6 +305,17 @@ class VaultItemViewModel @AssistedInject constructor(
             .onEach(::sendAction)
             .launchIn(viewModelScope)
 
+        settingsRepository.excludedAutofillCipherIdsFlow
+            .map { excludedIds ->
+                VaultItemAction.Internal.AutofillExclusionUpdateReceive(
+                    isExcludedFromAutofill = state.vaultItemId in excludedIds,
+                )
+            }
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach(::sendAction)
+            .launchIn(viewModelScope)
+
         snackbarRelayManager
             .getSnackbarDataFlow(
                 SnackbarRelay.CIPHER_ARCHIVED,
@@ -383,6 +399,9 @@ class VaultItemViewModel @AssistedInject constructor(
             is VaultItemAction.Common.PasswordHistoryClick -> handlePasswordHistoryClick()
             VaultItemAction.Common.ArchiveClick -> handleArchiveClick()
             VaultItemAction.Common.UnarchiveClick -> handleUnarchiveClick()
+            VaultItemAction.Common.ToggleExcludeFromAutofillClick -> {
+                handleToggleExcludeFromAutofillClick()
+            }
             VaultItemAction.Common.PremiumRequiredClick -> handlePremiumRequiredClick()
             VaultItemAction.Common.UpgradeToPremiumClick -> handleUpgradeToPremiumClick()
         }
@@ -766,6 +785,24 @@ class VaultItemViewModel @AssistedInject constructor(
 
     private fun handlePasswordHistoryClick() {
         sendEvent(VaultItemEvent.NavigateToPasswordHistory(itemId = state.vaultItemId))
+    }
+
+    private fun handleToggleExcludeFromAutofillClick() {
+        val nowExcluded = settingsRepository.toggleCipherExcludedFromAutofill(
+            cipherId = state.vaultItemId,
+        )
+        mutableStateFlow.update { it.copy(isExcludedFromAutofill = nowExcluded) }
+        sendEvent(
+            VaultItemEvent.ShowSnackbar(
+                data = BitwardenSnackbarData(
+                    message = if (nowExcluded) {
+                        BitwardenString.excluded_from_autofill_snackbar.asText()
+                    } else {
+                        BitwardenString.included_in_autofill_snackbar.asText()
+                    },
+                ),
+            ),
+        )
     }
 
     private fun handleArchiveClick() {
@@ -1447,6 +1484,12 @@ class VaultItemViewModel @AssistedInject constructor(
                 handleIsIconLoadingDisabledUpdateReceive(action)
             }
 
+            is VaultItemAction.Internal.AutofillExclusionUpdateReceive -> {
+                mutableStateFlow.update {
+                    it.copy(isExcludedFromAutofill = action.isExcludedFromAutofill)
+                }
+            }
+
             is VaultItemAction.Internal.ArchiveCipherReceive -> handleArchiveCipherReceive(action)
             is VaultItemAction.Internal.UnarchiveCipherReceive -> {
                 handleUnarchiveCipherReceive(action)
@@ -1870,6 +1913,7 @@ data class VaultItemState(
     val baseIconUrl: String,
     val isIconLoadingDisabled: Boolean,
     val hasPremium: Boolean,
+    val isExcludedFromAutofill: Boolean = false,
 ) : Parcelable {
 
     /**
@@ -1944,6 +1988,20 @@ data class VaultItemState(
             ?.common
             ?.currentCipher
             ?.isActive == true
+
+    /**
+     * Whether this item can be excluded from or re-included in local autofill.
+     */
+    val canToggleExcludeFromAutofill: Boolean
+        get() = viewState.asContentOrNull()
+            ?.common
+            ?.currentCipher
+            ?.isActive == true &&
+            (
+                cipherType == VaultItemCipherType.LOGIN ||
+                    cipherType == VaultItemCipherType.CARD ||
+                    cipherType == VaultItemCipherType.IDENTITY
+                )
 
     /**
      * Helper to determine if the UI should display the unarchive button.
@@ -2612,6 +2670,11 @@ sealed class VaultItemAction {
         /**
          * The user has clicked the archive button.
          */
+        /**
+         * User clicked the Exclude from autofill / Include in autofill overflow option.
+         */
+        data object ToggleExcludeFromAutofillClick : Common()
+
         data object ArchiveClick : Common()
 
         /**
@@ -3095,6 +3158,13 @@ sealed class VaultItemAction {
          */
         data class IsIconLoadingDisabledUpdateReceive(
             val isDisabled: Boolean,
+        ) : Internal()
+
+        /**
+         * Indicates that this item's local autofill-exclusion status has changed.
+         */
+        data class AutofillExclusionUpdateReceive(
+            val isExcludedFromAutofill: Boolean,
         ) : Internal()
     }
 }

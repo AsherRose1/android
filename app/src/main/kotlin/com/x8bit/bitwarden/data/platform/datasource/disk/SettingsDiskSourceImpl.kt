@@ -8,6 +8,7 @@ import com.bitwarden.data.datasource.disk.BaseDiskSource
 import com.bitwarden.data.datasource.disk.FlightRecorderDiskSource
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.x8bit.bitwarden.data.platform.manager.model.AppResumeScreenData
 import com.x8bit.bitwarden.data.platform.repository.model.UriMatchType
 import com.x8bit.bitwarden.data.platform.repository.model.VaultSection
@@ -51,6 +52,9 @@ private const val SHOULD_SHOW_ADD_LOGIN_COACH_MARK = "shouldShowAddLoginCoachMar
 private const val SHOULD_SHOW_GENERATOR_COACH_MARK = "shouldShowGeneratorCoachMark"
 private const val RESUME_SCREEN = "resumeScreen"
 private const val IS_DYNAMIC_COLORS_ENABLED = "isDynamicColorsEnabled"
+private const val THEME_COLOR_SOURCE = "themeColorSource"
+private const val CUSTOM_THEME_SEED_COLOR = "customThemeSeedColor"
+private const val IS_OLED_BLACK_ENABLED = "isOledBlackEnabled"
 private const val BROWSER_AUTOFILL_DIALOG_RESHOW_TIME = "browserAutofillDialogReshowTime"
 private const val AUTOFILL_BANNER_OPTED_OUT = "autofillBannerOptedOut"
 private const val AUTOFILL_BANNER_RESHOW_TIME = "autofillBannerReshowTime"
@@ -160,6 +164,12 @@ class SettingsDiskSourceImpl(
 
     private val mutableIsDynamicColorsEnabledFlow = bufferedMutableSharedFlow<Boolean?>()
 
+    private val mutableThemeColorSourceFlow = bufferedMutableSharedFlow<ThemeColorSource?>()
+
+    private val mutableCustomThemeSeedColorFlow = bufferedMutableSharedFlow<Int?>()
+
+    private val mutableIsOledBlackEnabledFlow = bufferedMutableSharedFlow<Boolean?>()
+
     private val mutableHasShownAccessibilityDisclaimerFlow = bufferedMutableSharedFlow<Boolean?>()
 
     init {
@@ -249,6 +259,49 @@ class SettingsDiskSourceImpl(
     override val isDynamicColorsEnabledFlow: Flow<Boolean?>
         get() = mutableIsDynamicColorsEnabledFlow
             .onSubscription { emit(getBoolean(IS_DYNAMIC_COLORS_ENABLED)) }
+
+    override var themeColorSource: ThemeColorSource?
+        get() = getString(key = THEME_COLOR_SOURCE)
+            ?.let(ThemeColorSource::fromValue)
+        set(value) {
+            putString(
+                key = THEME_COLOR_SOURCE,
+                value = value?.value,
+            )
+            mutableThemeColorSourceFlow.tryEmit(value)
+        }
+
+    override val themeColorSourceFlow: Flow<ThemeColorSource?>
+        get() = mutableThemeColorSourceFlow
+            .onSubscription { emit(themeColorSource) }
+
+    override var customThemeSeedColor: Int?
+        get() = getInt(key = CUSTOM_THEME_SEED_COLOR)
+        set(value) {
+            putInt(
+                key = CUSTOM_THEME_SEED_COLOR,
+                value = value,
+            )
+            mutableCustomThemeSeedColorFlow.tryEmit(value)
+        }
+
+    override val customThemeSeedColorFlow: Flow<Int?>
+        get() = mutableCustomThemeSeedColorFlow
+            .onSubscription { emit(customThemeSeedColor) }
+
+    override var isOledBlackEnabled: Boolean?
+        get() = getBoolean(key = IS_OLED_BLACK_ENABLED)
+        set(value) {
+            putBoolean(
+                key = IS_OLED_BLACK_ENABLED,
+                value = value,
+            )
+            mutableIsOledBlackEnabledFlow.tryEmit(value)
+        }
+
+    override val isOledBlackEnabledFlow: Flow<Boolean?>
+        get() = mutableIsOledBlackEnabledFlow
+            .onSubscription { emit(isOledBlackEnabled) }
 
     override var isIconLoadingDisabled: Boolean?
         get() = getBoolean(key = DISABLE_ICON_LOADING_KEY)

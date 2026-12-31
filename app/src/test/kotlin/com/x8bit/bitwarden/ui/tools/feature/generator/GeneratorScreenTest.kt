@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onSiblings
 import androidx.compose.ui.test.performClick
@@ -121,6 +122,78 @@ class GeneratorScreenTest : BitwardenComposeTest() {
         verify {
             viewModel.trySendAction(GeneratorAction.CopyClick)
         }
+    }
+
+    @Test
+    fun `passphrase total length label hides placeholder and tracks actual generatedText length`() {
+        updateState(
+            DEFAULT_STATE.copy(
+                generatedText = "-",
+                selectedType = GeneratorState.MainType.Passphrase(),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("PassphraseTotalLengthLabel")
+            .assertDoesNotExist()
+
+        updateState(
+            DEFAULT_STATE.copy(
+                generatedText = "apple-banana-cherry",
+                selectedType = GeneratorState.MainType.Passphrase(),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("PassphraseTotalLengthLabel")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("Total characters: 19")
+
+        updateState(
+            DEFAULT_STATE.copy(
+                generatedText = "Apple-Banana-Cherry-42",
+                selectedType = GeneratorState.MainType.Passphrase(
+                    capitalize = true,
+                    includeNumber = true,
+                ),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("PassphraseTotalLengthLabel")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("Total characters: 22")
+    }
+
+    @Test
+    fun `custom special characters input is shown only when special characters are enabled`() {
+        updateState(
+            DEFAULT_STATE.copy(
+                selectedType = GeneratorState.MainType.Password(
+                    useSpecialChars = false,
+                ),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("CustomSpecialCharactersInput")
+            .assertDoesNotExist()
+
+        updateState(
+            DEFAULT_STATE.copy(
+                selectedType = GeneratorState.MainType.Password(
+                    useSpecialChars = true,
+                    customSpecialChars = "_-+",
+                ),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("CustomSpecialCharactersInput")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

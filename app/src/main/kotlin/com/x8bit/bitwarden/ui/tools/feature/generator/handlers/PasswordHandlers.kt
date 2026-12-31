@@ -17,6 +17,7 @@ data class PasswordHandlers(
     val onPasswordToggleLowercaseLettersChange: (Boolean) -> Unit,
     val onPasswordToggleNumbersChange: (Boolean) -> Unit,
     val onPasswordToggleSpecialCharactersChange: (Boolean) -> Unit,
+    val onPasswordCustomSpecialCharsChange: (String) -> Unit,
     val onPasswordMinNumbersCounterChange: (Int) -> Unit,
     val onPasswordMinSpecialCharactersChange: (Int) -> Unit,
     val onPasswordToggleAvoidAmbiguousCharsChange: (Boolean) -> Unit,
@@ -66,6 +67,13 @@ data class PasswordHandlers(
                 viewModel.trySendAction(
                     GeneratorAction.MainType.Password.ToggleSpecialCharactersChange(
                         useSpecialChars = shouldUseSpecialChars,
+                    ),
+                )
+            },
+            onPasswordCustomSpecialCharsChange = { customSpecialChars ->
+                viewModel.trySendAction(
+                    GeneratorAction.MainType.Password.CustomSpecialCharsChange(
+                        customSpecialChars = customSpecialChars,
                     ),
                 )
             },

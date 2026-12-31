@@ -7,6 +7,8 @@ import com.bitwarden.core.util.isBuildVersionAtLeast
 import com.bitwarden.ui.platform.base.BaseViewModelTest
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import io.mockk.every
 import io.mockk.just
@@ -26,6 +28,11 @@ import org.junit.jupiter.api.Test
 class AppearanceViewModelTest : BaseViewModelTest() {
     private val mutableAppLanguageStateFlow = MutableStateFlow(AppLanguage.DEFAULT)
     private val mutableIsDynamicColorsEnabledFlow = MutableStateFlow(false)
+    private val mutableThemeColorSourceFlow = MutableStateFlow(ThemeColorSource.DEFAULT)
+    private val mutableCustomThemeSeedColorFlow = MutableStateFlow(
+        CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    )
+    private val mutableIsOledBlackEnabledFlow = MutableStateFlow(false)
     private val mockSettingsRepository = mockk<SettingsRepository> {
         every { appLanguage } returns AppLanguage.DEFAULT
         every { appTheme } returns AppTheme.DEFAULT
@@ -37,6 +44,15 @@ class AppearanceViewModelTest : BaseViewModelTest() {
         every { isDynamicColorsEnabled } returns false
         every { isDynamicColorsEnabled = any() } just runs
         every { isDynamicColorsEnabledFlow } returns mutableIsDynamicColorsEnabledFlow
+        every { themeColorSource } returns ThemeColorSource.DEFAULT
+        every { themeColorSource = any() } just runs
+        every { themeColorSourceFlow } returns mutableThemeColorSourceFlow
+        every { customThemeSeedColor } returns CustomThemeColorHelper.DEFAULT_SEED_ARGB
+        every { customThemeSeedColor = any() } just runs
+        every { customThemeSeedColorFlow } returns mutableCustomThemeSeedColorFlow
+        every { isOledBlackEnabled } returns false
+        every { isOledBlackEnabled = any() } just runs
+        every { isOledBlackEnabledFlow } returns mutableIsOledBlackEnabledFlow
     }
 
     @BeforeEach
@@ -75,6 +91,21 @@ class AppearanceViewModelTest : BaseViewModelTest() {
         verify(exactly = 0) {
             mockSettingsRepository.isDynamicColorsEnabledFlow
         }
+    }
+
+    @Test
+    fun `initial state should fall back from WALLPAPER to DEFAULT when build version is below 31`() {
+        every { isBuildVersionAtLeast(Build.VERSION_CODES.S) } returns false
+        every { mockSettingsRepository.themeColorSource } returns ThemeColorSource.WALLPAPER
+        mutableThemeColorSourceFlow.value = ThemeColorSource.WALLPAPER
+        val viewModel = createViewModel(state = null)
+        assertEquals(
+            DEFAULT_STATE.copy(
+                isDynamicColorsSupported = false,
+                themeColorSource = ThemeColorSource.DEFAULT,
+            ),
+            viewModel.stateFlow.value,
+        )
     }
 
     @Test
@@ -167,6 +198,96 @@ class AppearanceViewModelTest : BaseViewModelTest() {
         }
     }
 
+    @Test
+    fun `on ThemeColorSourceChange to MANUAL_SEED should update state and repository`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.trySendAction(
+            AppearanceAction.ThemeColorSourceChange(ThemeColorSource.MANUAL_SEED),
+        )
+        assertEquals(
+            DEFAULT_STATE.copy(themeColorSource = ThemeColorSource.MANUAL_SEED),
+            viewModel.stateFlow.value,
+        )
+        verify { mockSettingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED }
+    }
+
+    @Test
+    fun `on ThemeColorSourceChange to WALLPAPER should show confirmation dialog`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.trySendAction(
+            AppearanceAction.ThemeColorSourceChange(ThemeColorSource.WALLPAPER),
+        )
+        assertEquals(
+            DEFAULT_STATE.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors),
+            viewModel.stateFlow.value,
+        )
+        verify(exactly = 0) { mockSettingsRepository.themeColorSource = any() }
+    }
+
+    @Test
+    fun `on CustomThemeSeedPresetClick should persist color and format hex`() = runTest {
+        val viewModel = createViewModel()
+        val crimson = 0xFFDC2626.toInt()
+        viewModel.trySendAction(AppearanceAction.CustomThemeSeedPresetClick(crimson))
+        assertEquals(
+            DEFAULT_STATE.copy(
+                themeColorSource = ThemeColorSource.MANUAL_SEED,
+                customThemeSeedColor = crimson,
+                customSeedHexInput = "#DC2626",
+                isCustomSeedHexInvalid = false,
+            ),
+            viewModel.stateFlow.value,
+        )
+        verify { mockSettingsRepository.customThemeSeedColor = crimson }
+    }
+
+    @Test
+    fun `on CustomSeedHexInputChange valid hex should persist seed color`() = runTest {
+        val viewModel = createViewModel(
+            DEFAULT_STATE.copy(themeColorSource = ThemeColorSource.MANUAL_SEED),
+        )
+        viewModel.trySendAction(AppearanceAction.CustomSeedHexInputChange("#FF5500"))
+        assertEquals(
+            DEFAULT_STATE.copy(
+                themeColorSource = ThemeColorSource.MANUAL_SEED,
+                customThemeSeedColor = 0xFFFF5500.toInt(),
+                customSeedHexInput = "#FF5500",
+                isCustomSeedHexInvalid = false,
+            ),
+            viewModel.stateFlow.value,
+        )
+        verify { mockSettingsRepository.customThemeSeedColor = 0xFFFF5500.toInt() }
+    }
+
+    @Test
+    fun `on CustomSeedHexInputChange invalid hex should show error without persisting`() = runTest {
+        val viewModel = createViewModel(
+            DEFAULT_STATE.copy(themeColorSource = ThemeColorSource.MANUAL_SEED),
+        )
+        viewModel.trySendAction(AppearanceAction.CustomSeedHexInputChange("#ZZZZZZ"))
+        assertEquals(
+            DEFAULT_STATE.copy(
+                themeColorSource = ThemeColorSource.MANUAL_SEED,
+                customThemeSeedColor = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+                customSeedHexInput = "#ZZZZZZ",
+                isCustomSeedHexInvalid = true,
+            ),
+            viewModel.stateFlow.value,
+        )
+        verify(exactly = 0) { mockSettingsRepository.customThemeSeedColor = any() }
+    }
+
+    @Test
+    fun `on OledBlackToggle should update state and persist in SettingsRepository`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.trySendAction(AppearanceAction.OledBlackToggle(true))
+        assertEquals(
+            DEFAULT_STATE.copy(isOledBlackEnabled = true),
+            viewModel.stateFlow.value,
+        )
+        verify { mockSettingsRepository.isOledBlackEnabled = true }
+    }
+
     @Suppress("MaxLineLength")
     @Test
     fun `on DynamicColorsStateFlow value updated, view model isDynamicColorsEnabled state should change`() =
@@ -187,15 +308,18 @@ class AppearanceViewModelTest : BaseViewModelTest() {
 
     @Suppress("MaxLineLength")
     @Test
-    fun `DynamicColorsToggle should update state and set isDynamicColorsEnabled in SettingsRepository when disabled`() =
+    fun `DynamicColorsToggle should update state and set themeColorSource to DEFAULT when disabled`() =
         runTest {
             val viewModel = createViewModel()
                 .also { it.trySendAction(AppearanceAction.DynamicColorsToggle(false)) }
             assertEquals(
-                DEFAULT_STATE.copy(isDynamicColorsEnabled = false),
+                DEFAULT_STATE.copy(
+                    isDynamicColorsEnabled = false,
+                    themeColorSource = ThemeColorSource.DEFAULT,
+                ),
                 viewModel.stateFlow.value,
             )
-            verify { mockSettingsRepository.isDynamicColorsEnabled = false }
+            verify { mockSettingsRepository.themeColorSource = ThemeColorSource.DEFAULT }
         }
 
     @Test
@@ -206,22 +330,25 @@ class AppearanceViewModelTest : BaseViewModelTest() {
             DEFAULT_STATE.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors),
             viewModel.stateFlow.value,
         )
-        verify(exactly = 0) { mockSettingsRepository.isDynamicColorsEnabled = any() }
+        verify(exactly = 0) { mockSettingsRepository.themeColorSource = any() }
     }
 
     @Suppress("MaxLineLength")
     @Test
-    fun `ConfirmEnableDynamicColorsClick should update state and set isDynamicColorsEnabled in SettingsRepository`() =
+    fun `ConfirmEnableDynamicColorsClick should update state and set themeColorSource to WALLPAPER`() =
         runTest {
             val viewModel = createViewModel(
                 DEFAULT_STATE.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors),
             )
                 .also { it.trySendAction(AppearanceAction.ConfirmEnableDynamicColorsClick) }
             assertEquals(
-                DEFAULT_STATE.copy(isDynamicColorsEnabled = true),
+                DEFAULT_STATE.copy(
+                    isDynamicColorsEnabled = true,
+                    themeColorSource = ThemeColorSource.WALLPAPER,
+                ),
                 viewModel.stateFlow.value,
             )
-            verify { mockSettingsRepository.isDynamicColorsEnabled = true }
+            verify { mockSettingsRepository.themeColorSource = ThemeColorSource.WALLPAPER }
         }
 
     @Test
@@ -231,8 +358,8 @@ class AppearanceViewModelTest : BaseViewModelTest() {
         )
             .also { it.trySendAction(AppearanceAction.DismissDialog) }
         assertEquals(DEFAULT_STATE, viewModel.stateFlow.value)
-        // Verify that isDynamicColorsEnabled was not changed
-        verify(exactly = 0) { mockSettingsRepository.isDynamicColorsEnabled = any() }
+        // Verify that themeColorSource was not changed
+        verify(exactly = 0) { mockSettingsRepository.themeColorSource = any() }
     }
 
     private fun createViewModel(
@@ -252,6 +379,13 @@ class AppearanceViewModelTest : BaseViewModelTest() {
             theme = AppTheme.DEFAULT,
             isDynamicColorsSupported = true,
             isDynamicColorsEnabled = false,
+            themeColorSource = ThemeColorSource.DEFAULT,
+            customThemeSeedColor = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+            customSeedHexInput = CustomThemeColorHelper.formatHexColor(
+                CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+            ),
+            isCustomSeedHexInvalid = false,
+            isOledBlackEnabled = false,
             dialogState = null,
         )
     }

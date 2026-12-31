@@ -9,6 +9,8 @@ import com.bitwarden.policies.Policy
 import com.bitwarden.policies.PolicyType
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.x8bit.bitwarden.BuildConfig
 import com.x8bit.bitwarden.data.auth.datasource.disk.AuthDiskSource
 import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
@@ -110,6 +112,64 @@ class SettingsRepositoryImpl(
             scope = unconfinedScope,
             started = SharingStarted.Eagerly,
             initialValue = isDynamicColorsEnabled,
+        )
+
+    override var themeColorSource: ThemeColorSource
+        get() = settingsDiskSource.themeColorSource
+            ?: if (isDynamicColorsEnabled) {
+                ThemeColorSource.WALLPAPER
+            } else {
+                ThemeColorSource.DEFAULT
+            }
+        set(value) {
+            settingsDiskSource.themeColorSource = value
+            settingsDiskSource.isDynamicColorsEnabled = value == ThemeColorSource.WALLPAPER
+        }
+
+    override val themeColorSourceFlow: StateFlow<ThemeColorSource> = combine(
+        settingsDiskSource.themeColorSourceFlow,
+        settingsDiskSource.isDynamicColorsEnabledFlow,
+    ) { source, dynamicEnabled ->
+        source ?: if (dynamicEnabled == true) {
+            ThemeColorSource.WALLPAPER
+        } else {
+            ThemeColorSource.DEFAULT
+        }
+    }
+        .stateIn(
+            scope = unconfinedScope,
+            started = SharingStarted.Eagerly,
+            initialValue = themeColorSource,
+        )
+
+    override var customThemeSeedColor: Int
+        get() = settingsDiskSource.customThemeSeedColor ?: CustomThemeColorHelper.DEFAULT_SEED_ARGB
+        set(value) {
+            settingsDiskSource.customThemeSeedColor = value
+        }
+
+    override val customThemeSeedColorFlow: StateFlow<Int> = settingsDiskSource
+        .customThemeSeedColorFlow
+        .map { it ?: CustomThemeColorHelper.DEFAULT_SEED_ARGB }
+        .stateIn(
+            scope = unconfinedScope,
+            started = SharingStarted.Eagerly,
+            initialValue = customThemeSeedColor,
+        )
+
+    override var isOledBlackEnabled: Boolean
+        get() = settingsDiskSource.isOledBlackEnabled ?: false
+        set(value) {
+            settingsDiskSource.isOledBlackEnabled = value
+        }
+
+    override val isOledBlackEnabledFlow: StateFlow<Boolean> = settingsDiskSource
+        .isOledBlackEnabledFlow
+        .map { it ?: false }
+        .stateIn(
+            scope = unconfinedScope,
+            started = SharingStarted.Eagerly,
+            initialValue = isOledBlackEnabled,
         )
 
     override var initialAutofillDialogShown: Boolean
@@ -807,6 +867,47 @@ class SettingsRepositoryImpl(
     override fun clearDuressPin() {
         val userId = activeUserId ?: return
         duressPinManager.clearDuressPin(userId = userId)
+    }
+
+    override val excludedAutofillCipherIds: Set<String>
+        get() = activeUserId
+            ?.let { authDiskSource.getExcludedAutofillCipherIds(userId = it) }
+            .orEmpty()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val excludedAutofillCipherIdsFlow: StateFlow<Set<String>> = authDiskSource
+        .activeUserIdChangesFlow
+        .flatMapLatest { userId ->
+            userId
+                ?.let { authDiskSource.getExcludedAutofillCipherIdsFlow(userId = it) }
+                ?: flowOf(emptySet())
+        }
+        .stateIn(
+            scope = unconfinedScope,
+            started = SharingStarted.Eagerly,
+            initialValue = excludedAutofillCipherIds,
+        )
+
+    override fun getExcludedAutofillCipherIds(userId: String): Set<String> =
+        authDiskSource.getExcludedAutofillCipherIds(userId = userId)
+
+    override fun isCipherExcludedFromAutofill(cipherId: String): Boolean =
+        cipherId in excludedAutofillCipherIds
+
+    override fun setCipherExcludedFromAutofill(cipherId: String, isExcluded: Boolean) {
+        val userId = activeUserId ?: return
+        val current = authDiskSource.getExcludedAutofillCipherIds(userId = userId)
+        val updated = if (isExcluded) current + cipherId else current - cipherId
+        authDiskSource.storeExcludedAutofillCipherIds(
+            userId = userId,
+            cipherIds = updated,
+        )
+    }
+
+    override fun toggleCipherExcludedFromAutofill(cipherId: String): Boolean {
+        val nextExcluded = !isCipherExcludedFromAutofill(cipherId = cipherId)
+        setCipherExcludedFromAutofill(cipherId = cipherId, isExcluded = nextExcluded)
+        return nextExcluded
     }
 
     override fun getUserHasLoggedInValue(userId: String): Boolean =

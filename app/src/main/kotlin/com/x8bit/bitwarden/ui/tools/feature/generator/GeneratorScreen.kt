@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -555,6 +557,10 @@ private fun CoachMarkScope<ExploreGeneratorCoachMark>.ScrollContent(
                 item {
                     PassphraseTypeContent(
                         passphraseTypeState = selectedType,
+                        generatedPassphraseLength = state.generatedText
+                            .takeUnless { it == "-" }
+                            ?.length
+                            ?: 0,
                         passphraseHandlers = passphraseHandlers,
                     )
                 }
@@ -916,6 +922,15 @@ private fun PasswordTypeContent(
             modifier = Modifier
                 .fillMaxWidth(),
         )
+
+        if (passwordTypeState.useSpecialChars) {
+            Spacer(modifier = Modifier.height(8.dp))
+            PasswordCustomSpecialCharsInputItem(
+                customSpecialChars = passwordTypeState.customSpecialChars,
+                onCustomSpecialCharsChange = passwordHandlers.onPasswordCustomSpecialCharsChange,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -1044,6 +1059,25 @@ private fun PasswordAvoidAmbiguousCharsToggleItem(
     )
 }
 
+@Composable
+private fun PasswordCustomSpecialCharsInputItem(
+    customSpecialChars: String,
+    onCustomSpecialCharsChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BitwardenTextField(
+        label = stringResource(id = BitwardenString.custom_special_characters),
+        value = customSpecialChars,
+        onValueChange = onCustomSpecialCharsChange,
+        placeholder = "!@#\$%^&*",
+        supportingText = stringResource(id = BitwardenString.custom_special_characters_description),
+        singleLine = true,
+        cardStyle = CardStyle.Full,
+        textFieldTestTag = "CustomSpecialCharactersInput",
+        modifier = modifier,
+    )
+}
+
 //endregion PasswordType Composables
 
 //region PassphraseType Composables
@@ -1051,10 +1085,26 @@ private fun PasswordAvoidAmbiguousCharsToggleItem(
 @Composable
 private fun PassphraseTypeContent(
     passphraseTypeState: GeneratorState.MainType.Passphrase,
+    generatedPassphraseLength: Int,
     passphraseHandlers: PassphraseHandlers,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
+        if (generatedPassphraseLength > 0) {
+            Text(
+                text = stringResource(
+                    id = BitwardenString.passphrase_total_characters,
+                    generatedPassphraseLength,
+                ),
+                style = BitwardenTheme.typography.bodyMedium,
+                color = BitwardenTheme.colorScheme.text.secondary,
+                modifier = Modifier
+                    .testTag(tag = "PassphraseTotalLengthLabel")
+                    .fillMaxWidth()
+                    .standardHorizontalMargin()
+                    .padding(bottom = 8.dp),
+            )
+        }
         PassphraseNumWordsCounterItem(
             numWords = passphraseTypeState.numWords,
             onPassphraseNumWordsCounterChange = passphraseHandlers

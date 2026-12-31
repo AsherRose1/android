@@ -18,6 +18,8 @@ import com.bitwarden.policies.Policy
 import com.bitwarden.policies.PolicyType
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.x8bit.bitwarden.data.auth.datasource.disk.model.AccountJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.model.UserStateJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.util.FakeAuthDiskSource
@@ -535,6 +537,59 @@ class SettingsRepositoryTest {
         settingsRepository.isDynamicColorsEnabled = true
         assertTrue(fakeSettingsDiskSource.isDynamicColorsEnabled!!)
     }
+
+    @Test
+    fun `themeColorSource should default to DEFAULT and migrate from isDynamicColorsEnabled`() {
+        assertEquals(ThemeColorSource.DEFAULT, settingsRepository.themeColorSource)
+
+        // Existing install with dynamic colors enabled migrates to WALLPAPER
+        fakeSettingsDiskSource.isDynamicColorsEnabled = true
+        assertEquals(ThemeColorSource.WALLPAPER, settingsRepository.themeColorSource)
+
+        // Explicit write updates both themeColorSource and isDynamicColorsEnabled
+        settingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
+        assertEquals(ThemeColorSource.MANUAL_SEED, fakeSettingsDiskSource.themeColorSource)
+        assertFalse(fakeSettingsDiskSource.isDynamicColorsEnabled!!)
+
+        settingsRepository.themeColorSource = ThemeColorSource.WALLPAPER
+        assertEquals(ThemeColorSource.WALLPAPER, fakeSettingsDiskSource.themeColorSource)
+        assertTrue(fakeSettingsDiskSource.isDynamicColorsEnabled!!)
+    }
+
+    @Test
+    fun `themeColorSourceFlow should emit updates from SettingsDiskSource`() = runTest {
+        settingsRepository.themeColorSourceFlow.test {
+            assertEquals(ThemeColorSource.DEFAULT, awaitItem())
+            fakeSettingsDiskSource.themeColorSource = ThemeColorSource.MANUAL_SEED
+            assertEquals(ThemeColorSource.MANUAL_SEED, awaitItem())
+        }
+    }
+
+    @Test
+    fun `customThemeSeedColor should default and round-trip via SettingsDiskSource`() = runTest {
+        assertEquals(
+            CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+            settingsRepository.customThemeSeedColor,
+        )
+        settingsRepository.customThemeSeedColorFlow.test {
+            assertEquals(CustomThemeColorHelper.DEFAULT_SEED_ARGB, awaitItem())
+            settingsRepository.customThemeSeedColor = 0xFFDC2626.toInt()
+            assertEquals(0xFFDC2626.toInt(), awaitItem())
+            assertEquals(0xFFDC2626.toInt(), fakeSettingsDiskSource.customThemeSeedColor)
+        }
+    }
+
+    @Test
+    fun `isOledBlackEnabled should default to false and round-trip via SettingsDiskSource`() =
+        runTest {
+            assertFalse(settingsRepository.isOledBlackEnabled)
+            settingsRepository.isOledBlackEnabledFlow.test {
+                assertFalse(awaitItem())
+                settingsRepository.isOledBlackEnabled = true
+                assertTrue(awaitItem())
+                assertTrue(fakeSettingsDiskSource.isOledBlackEnabled!!)
+            }
+        }
 
     @Test
     fun `vaultTimeout should pull from and update SettingsDiskSource for the current user`() {
@@ -1870,6 +1925,34 @@ class SettingsRepositoryTest {
             // Clear the value completely
             fakeSettingsDiskSource.assertVaultTimeoutInMinutes(userId = USER_ID, expected = null)
         }
+
+    @Test
+    fun `excludedAutofillCipherIds should persist per account and clear on clearData`() {
+        val user1 = "user-1"
+        val user2 = "user-2"
+        fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(activeUserId = user1, accounts = mapOf(user1 to MOCK_ACCOUNT))
+
+        assertEquals(emptySet<String>(), settingsRepository.excludedAutofillCipherIds)
+        assertEquals(false, settingsRepository.isCipherExcludedFromAutofill("cipher-a"))
+
+        settingsRepository.setCipherExcludedFromAutofill("cipher-a", isExcluded = true)
+        assertEquals(setOf("cipher-a"), settingsRepository.excludedAutofillCipherIds)
+        assertEquals(true, settingsRepository.isCipherExcludedFromAutofill("cipher-a"))
+
+        // Account isolation: user2 does not see user1's exclusions.
+        assertEquals(emptySet<String>(), settingsRepository.getExcludedAutofillCipherIds(user2))
+
+        // Toggle back to included.
+        val nowExcluded = settingsRepository.toggleCipherExcludedFromAutofill("cipher-a")
+        assertEquals(false, nowExcluded)
+        assertEquals(emptySet<String>(), settingsRepository.excludedAutofillCipherIds)
+
+        // Re-exclude and verify logout/duress clearData wipes local exclusions.
+        settingsRepository.setCipherExcludedFromAutofill("cipher-b", isExcluded = true)
+        assertEquals(setOf("cipher-b"), settingsRepository.getExcludedAutofillCipherIds(user1))
+        fakeAuthDiskSource.clearData(user1)
+        assertEquals(emptySet<String>(), settingsRepository.getExcludedAutofillCipherIds(user1))
+    }
 }
 
 private const val USER_ID: String = "userId"

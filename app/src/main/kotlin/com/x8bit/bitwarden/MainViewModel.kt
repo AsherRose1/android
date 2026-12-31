@@ -12,6 +12,8 @@ import com.bitwarden.cxf.util.getProviderImportCredentialsRequest
 import com.bitwarden.ui.platform.base.BaseViewModel
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.bitwarden.ui.platform.manager.share.ShareManager
 import com.bitwarden.ui.platform.model.TotpData
 import com.bitwarden.ui.platform.resource.BitwardenString
@@ -99,6 +101,9 @@ class MainViewModel @Inject constructor(
         theme = settingsRepository.appTheme,
         isScreenCaptureAllowed = settingsRepository.isScreenCaptureAllowed,
         isDynamicColorsEnabled = settingsRepository.isDynamicColorsEnabled,
+        themeColorSource = settingsRepository.themeColorSource,
+        customThemeSeedColor = settingsRepository.customThemeSeedColor,
+        isOledBlackEnabled = settingsRepository.isOledBlackEnabled,
         hasResizeBeenRequested = false,
         isVfo1FoundationEnabled = featureFlagManager.getFeatureFlag(FlagKey.Vfo1Foundation),
     ),
@@ -148,6 +153,24 @@ class MainViewModel @Inject constructor(
         settingsRepository
             .isDynamicColorsEnabledFlow
             .map { MainAction.Internal.DynamicColorsUpdate(it) }
+            .onEach(::trySendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepository
+            .themeColorSourceFlow
+            .map { MainAction.Internal.ThemeColorSourceUpdate(it) }
+            .onEach(::trySendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepository
+            .customThemeSeedColorFlow
+            .map { MainAction.Internal.CustomThemeSeedColorUpdate(it) }
+            .onEach(::trySendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepository
+            .isOledBlackEnabledFlow
+            .map { MainAction.Internal.OledBlackUpdate(it) }
             .onEach(::trySendAction)
             .launchIn(viewModelScope)
 
@@ -224,6 +247,11 @@ class MainViewModel @Inject constructor(
             is MainAction.Internal.ScreenCaptureUpdate -> handleScreenCaptureUpdate(action)
             is MainAction.Internal.ThemeUpdate -> handleAppThemeUpdated(action)
             is MainAction.Internal.DynamicColorsUpdate -> handleDynamicColorsUpdate(action)
+            is MainAction.Internal.ThemeColorSourceUpdate -> handleThemeColorSourceUpdate(action)
+            is MainAction.Internal.CustomThemeSeedColorUpdate -> {
+                handleCustomThemeSeedColorUpdate(action)
+            }
+            is MainAction.Internal.OledBlackUpdate -> handleOledBlackUpdate(action)
             is MainAction.Internal.Vfo1FoundationUpdate -> handleVfo1FoundationUpdate(action)
             is MainAction.Internal.ResizeHasBeenRequested -> handleResizeHasBeenRequested()
         }
@@ -304,6 +332,20 @@ class MainViewModel @Inject constructor(
 
     private fun handleDynamicColorsUpdate(action: MainAction.Internal.DynamicColorsUpdate) {
         mutableStateFlow.update { it.copy(isDynamicColorsEnabled = action.isDynamicColorsEnabled) }
+    }
+
+    private fun handleThemeColorSourceUpdate(action: MainAction.Internal.ThemeColorSourceUpdate) {
+        mutableStateFlow.update { it.copy(themeColorSource = action.themeColorSource) }
+    }
+
+    private fun handleCustomThemeSeedColorUpdate(
+        action: MainAction.Internal.CustomThemeSeedColorUpdate,
+    ) {
+        mutableStateFlow.update { it.copy(customThemeSeedColor = action.seedColor) }
+    }
+
+    private fun handleOledBlackUpdate(action: MainAction.Internal.OledBlackUpdate) {
+        mutableStateFlow.update { it.copy(isOledBlackEnabled = action.isOledBlackEnabled) }
     }
 
     private fun handleVfo1FoundationUpdate(action: MainAction.Internal.Vfo1FoundationUpdate) {
@@ -547,6 +589,9 @@ data class MainState(
     val isDynamicColorsEnabled: Boolean,
     val hasResizeBeenRequested: Boolean,
     val isVfo1FoundationEnabled: Boolean,
+    val themeColorSource: ThemeColorSource = ThemeColorSource.DEFAULT,
+    val customThemeSeedColor: Int = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    val isOledBlackEnabled: Boolean = false,
 ) : Parcelable {
     /**
      * Contains all feature flags that are available to the UI.
@@ -665,6 +710,27 @@ sealed class MainAction {
          */
         data class DynamicColorsUpdate(
             val isDynamicColorsEnabled: Boolean,
+        ) : Internal()
+
+        /**
+         * Indicates that the theme color source has changed.
+         */
+        data class ThemeColorSourceUpdate(
+            val themeColorSource: ThemeColorSource,
+        ) : Internal()
+
+        /**
+         * Indicates that the manual seed color has changed.
+         */
+        data class CustomThemeSeedColorUpdate(
+            val seedColor: Int,
+        ) : Internal()
+
+        /**
+         * Indicates that the OLED true-black setting has changed.
+         */
+        data class OledBlackUpdate(
+            val isOledBlackEnabled: Boolean,
         ) : Internal()
 
         /**

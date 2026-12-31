@@ -7,15 +7,19 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.net.toUri
 import com.bitwarden.core.data.repository.util.bufferedMutableSharedFlow
 import com.bitwarden.core.util.isBuildVersionAtLeast
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.bitwarden.ui.platform.manager.IntentManager
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.bitwarden.ui.util.assertNoDialogExists
 import com.x8bit.bitwarden.ui.platform.base.BitwardenComposeTest
 import io.mockk.every
@@ -168,6 +172,65 @@ class AppearanceScreenTest : BitwardenComposeTest() {
     }
 
     @Test
+    fun `on theme color source row click should display selection dialog and send change`() {
+        composeTestRule
+            .onNodeWithTag("ThemeColorSourceChooser")
+            .performScrollTo()
+            .performClick()
+        composeTestRule
+            .onAllNodesWithText("Custom seed")
+            .filterToOne(hasAnyAncestor(isDialog()))
+            .performClick()
+        composeTestRule.assertNoDialogExists()
+
+        verify {
+            viewModel.trySendAction(
+                AppearanceAction.ThemeColorSourceChange(
+                    themeColorSource = ThemeColorSource.MANUAL_SEED,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `custom seed swatches and hex field are displayed only when MANUAL_SEED is selected`() {
+        composeTestRule.onNodeWithTag("CustomSeedHexInput").assertDoesNotExist()
+
+        mutableStateFlow.update {
+            it.copy(themeColorSource = ThemeColorSource.MANUAL_SEED)
+        }
+        composeTestRule
+            .onNodeWithTag("SeedColorSwatch_Crimson")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        verify {
+            viewModel.trySendAction(
+                AppearanceAction.CustomThemeSeedPresetClick(0xFFDC2626.toInt()),
+            )
+        }
+
+        composeTestRule
+            .onNodeWithTag("CustomSeedHexInput")
+            .performScrollTo()
+            .performTextReplacement("#4F46E5")
+        verify {
+            viewModel.trySendAction(
+                AppearanceAction.CustomSeedHexInputChange("#4F46E5"),
+            )
+        }
+    }
+
+    @Test
+    fun `on OledBlackSwitch click should send OledBlackToggle`() {
+        composeTestRule
+            .onNodeWithTag("OledBlackSwitch")
+            .performScrollTo()
+            .performClick()
+        verify { viewModel.trySendAction(AppearanceAction.OledBlackToggle(true)) }
+    }
+
+    @Test
     fun `on show website icons row click should send ShowWebsiteIconsToggled`() {
         composeTestRule.onNodeWithText("Show website icons")
             .performScrollTo()
@@ -201,27 +264,6 @@ class AppearanceScreenTest : BitwardenComposeTest() {
     }
 
     @Test
-    fun `use dynamic colors should be displayed based on state`() {
-        composeTestRule.onNodeWithText("Use dynamic colors")
-            .performScrollTo()
-            .assertIsDisplayed()
-
-        mutableStateFlow.update {
-            it.copy(isDynamicColorsSupported = false)
-        }
-        composeTestRule.onNodeWithText("Use dynamic colors")
-            .assertIsNotDisplayed()
-    }
-
-    @Test
-    fun `on DynamicColorsToggle should send DynamicColorsToggle`() {
-        composeTestRule.onNodeWithText("Use dynamic colors")
-            .performScrollTo()
-            .performClick()
-        verify { viewModel.trySendAction(AppearanceAction.DynamicColorsToggle(true)) }
-    }
-
-    @Test
     fun `on ConfirmEnableDynamicColorsClick should send ConfirmEnableDynamicColorsClick`() {
         mutableStateFlow.update {
             it.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors)
@@ -250,5 +292,12 @@ private val DEFAULT_STATE = AppearanceState(
     theme = AppTheme.DEFAULT,
     isDynamicColorsEnabled = false,
     isDynamicColorsSupported = true,
+    themeColorSource = ThemeColorSource.DEFAULT,
+    customThemeSeedColor = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    customSeedHexInput = CustomThemeColorHelper.formatHexColor(
+        CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    ),
+    isCustomSeedHexInvalid = false,
+    isOledBlackEnabled = false,
     dialogState = null,
 )

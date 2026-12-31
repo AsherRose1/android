@@ -28,6 +28,7 @@ import com.x8bit.bitwarden.data.credentials.sanitizer.PasskeyAttestationOptionsS
 import com.x8bit.bitwarden.data.credentials.sanitizer.PasskeyAttestationOptionsSanitizerImpl
 import com.x8bit.bitwarden.data.platform.manager.AssetManager
 import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.vault.datasource.sdk.VaultSdkSource
 import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import dagger.Module
@@ -77,6 +78,7 @@ object CredentialProviderModule {
         credentialEntryBuilder: CredentialEntryBuilder,
         cipherMatchingManager: CipherMatchingManager,
         passkeyAttestationOptionsSanitizer: PasskeyAttestationOptionsSanitizer,
+        settingsRepository: SettingsRepository,
     ): BitwardenCredentialManager =
         BitwardenCredentialManagerImpl(
             vaultSdkSource = vaultSdkSource,
@@ -87,6 +89,7 @@ object CredentialProviderModule {
             cipherMatchingManager = cipherMatchingManager,
             passkeyAttestationOptionsSanitizer = passkeyAttestationOptionsSanitizer,
             dispatcherManager = dispatcherManager,
+            settingsRepository = settingsRepository,
         )
 
     @Provides

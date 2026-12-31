@@ -78,6 +78,9 @@ fun createMockDisplayItemForCipher(
                     ListingItemOverflowAction.VaultAction.LaunchClick(
                         url = "www.mockuri$number.com",
                     ),
+                    ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(
+                        cipherId = "mockId-$number",
+                    ),
                     ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = "mockId-$number"),
                 ),
                 optionsTestTag = "CipherOptionsButton",
@@ -178,6 +181,9 @@ fun createMockDisplayItemForCipher(
                         cipherType = cipherType,
                         requiresPasswordReprompt = requiresPasswordReprompt,
                     ),
+                    ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(
+                        cipherId = "mockId-$number",
+                    ),
                     ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = "mockId-$number"),
                 ),
                 optionsTestTag = "CipherOptionsButton",
@@ -221,6 +227,9 @@ fun createMockDisplayItemForCipher(
                         cipherId = "mockId-$number",
                         cipherType = cipherType,
                         requiresPasswordReprompt = requiresPasswordReprompt,
+                    ),
+                    ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(
+                        cipherId = "mockId-$number",
                     ),
                     ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = "mockId-$number"),
                 ),

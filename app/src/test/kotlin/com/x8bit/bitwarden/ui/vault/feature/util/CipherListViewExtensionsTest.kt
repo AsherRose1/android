@@ -65,6 +65,7 @@ class CipherListViewExtensionsTest {
                     requiresPasswordReprompt = false,
                 ),
                 ListingItemOverflowAction.VaultAction.LaunchClick(url = uri),
+                ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(cipherId = "mockId-1"),
                 ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = "mockId-1"),
             ),
             result,
@@ -129,6 +130,7 @@ class CipherListViewExtensionsTest {
                     requiresPasswordReprompt = true,
                 ),
                 ListingItemOverflowAction.VaultAction.LaunchClick(url = uri),
+                ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(cipherId = id),
                 ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = id),
             ),
             result,
@@ -208,6 +210,7 @@ class CipherListViewExtensionsTest {
                     cipherType = cipher.type.toSdkCipherType(),
                     requiresPasswordReprompt = true,
                 ),
+                ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(cipherId = id),
                 ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = id),
             ),
             result,
@@ -266,6 +269,7 @@ class CipherListViewExtensionsTest {
                     cipherType = CipherType.IDENTITY,
                     requiresPasswordReprompt = false,
                 ),
+                ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(cipherId = id),
                 ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = id),
             ),
             result,
@@ -879,6 +883,45 @@ class CipherListViewExtensionsTest {
         val result = cipher.toLabelIcons()
 
         assertEquals(expected, result)
+    }
+
+    @Test
+    fun `toOverflowActions should show IncludeInAutofillClick when cipher is excluded`() {
+        val cipher = createMockCipherListView(number = 1)
+        val actions = cipher.toOverflowActions(
+            hasMasterPassword = true,
+            isPremiumUser = false,
+            excludedAutofillCipherIds = setOf(id),
+        )
+        assertEquals(
+            true,
+            actions.any { it == ListingItemOverflowAction.VaultAction.IncludeInAutofillClick(id) },
+        )
+        assertEquals(
+            false,
+            actions.any { it is ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick },
+        )
+    }
+
+    @Test
+    fun `toLabelIcons should include AUTOFILL_EXCLUDED icon when excluded and eligible`() {
+        val cipher = createMockCipherListView(
+            number = 1,
+            collectionIds = listOf(),
+            organizationId = null,
+            attachments = 0U,
+        )
+        val result = cipher.toLabelIcons(isExcludedFromAutofill = true)
+        assertEquals(
+            listOf(
+                IconData.Local(
+                    iconRes = VaultTrailingIcon.AUTOFILL_EXCLUDED.iconRes,
+                    contentDescription = VaultTrailingIcon.AUTOFILL_EXCLUDED.contentDescription,
+                    testTag = VaultTrailingIcon.AUTOFILL_EXCLUDED.testTag,
+                ),
+            ),
+            result,
+        )
     }
 }
 

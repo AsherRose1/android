@@ -48,6 +48,7 @@ private const val MASTER_KEY_ENCRYPTION_PRIVATE_KEY = "encPrivateKey"
 private const val PIN_PROTECTED_USER_KEY_KEY = "pinKeyEncryptedUserKey"
 private const val PIN_PROTECTED_USER_KEY_KEY_ENVELOPE = "pinKeyEncryptedUserKeyEnvelope"
 private const val DURESS_PIN_HASH_KEY = "duressPinHash"
+private const val EXCLUDED_AUTOFILL_CIPHER_IDS_KEY = "excludedAutofillCipherIds"
 private const val ENCRYPTED_PIN_KEY = "protectedPin"
 private const val PIN_LENGTH_KEY = "pinLength"
 private const val ORGANIZATIONS_KEY = "organizations"
@@ -104,6 +105,8 @@ class AuthDiskSourceImpl(
         mutableMapOf<String, MutableSharedFlow<String?>>()
     private val mutableDuressPinHashFlowMap =
         mutableMapOf<String, MutableSharedFlow<String?>>()
+    private val mutableExcludedAutofillCipherIdsFlowMap =
+        mutableMapOf<String, MutableSharedFlow<Set<String>>>()
     private val mutablePinProtectedUserKeyFlowMap =
         mutableMapOf<String, MutableSharedFlow<String?>>()
     private val mutableEphemeralPinProtectedUserKeyEnvelopeFlowMap =
@@ -198,6 +201,7 @@ class AuthDiskSourceImpl(
         storeEncryptedPin(userId = userId, encryptedPin = null)
         storePinLength(userId = userId, pinLength = null)
         storeDuressPinHash(userId = userId, duressPinHash = null)
+        storeExcludedAutofillCipherIds(userId = userId, cipherIds = null)
         storePinProtectedUserKey(userId = userId, pinProtectedUserKey = null)
         storeEphemeralPinProtectedUserKeyEnvelope(
             userId = userId,
@@ -428,6 +432,40 @@ class AuthDiskSourceImpl(
 
     private fun getMutableDuressPinHashFlow(userId: String): MutableSharedFlow<String?> =
         mutableDuressPinHashFlowMap.getOrPut(userId) {
+            bufferedMutableSharedFlow(replay = 1)
+        }
+
+    override fun getExcludedAutofillCipherIds(userId: String): Set<String> =
+        getEncryptedString(EXCLUDED_AUTOFILL_CIPHER_IDS_KEY.appendIdentifier(userId))
+            ?.lineSequence()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            .orEmpty()
+
+    override fun storeExcludedAutofillCipherIds(userId: String, cipherIds: Set<String>?) {
+        val cleaned = cipherIds
+            ?.asSequence()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSortedSet()
+            .orEmpty()
+        val encoded = cleaned.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n")
+        putEncryptedString(
+            key = EXCLUDED_AUTOFILL_CIPHER_IDS_KEY.appendIdentifier(userId),
+            value = encoded,
+        )
+        getMutableExcludedAutofillCipherIdsFlow(userId).tryEmit(cleaned)
+    }
+
+    override fun getExcludedAutofillCipherIdsFlow(userId: String): Flow<Set<String>> =
+        getMutableExcludedAutofillCipherIdsFlow(userId)
+            .onSubscription { emit(getExcludedAutofillCipherIds(userId = userId)) }
+
+    private fun getMutableExcludedAutofillCipherIdsFlow(
+        userId: String,
+    ): MutableSharedFlow<Set<String>> =
+        mutableExcludedAutofillCipherIdsFlowMap.getOrPut(userId) {
             bufferedMutableSharedFlow(replay = 1)
         }
 

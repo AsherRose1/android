@@ -8,6 +8,8 @@ import com.bitwarden.core.util.isBuildVersionAtLeast
 import com.bitwarden.ui.platform.base.BaseViewModel
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.launchIn
@@ -29,14 +31,31 @@ class AppearanceViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : BaseViewModel<AppearanceState, AppearanceEvent, AppearanceAction>(
     initialState = savedStateHandle[KEY_STATE]
-        ?: AppearanceState(
-            language = settingsRepository.appLanguage,
-            showWebsiteIcons = !settingsRepository.isIconLoadingDisabled,
-            theme = settingsRepository.appTheme,
-            isDynamicColorsEnabled = settingsRepository.isDynamicColorsEnabled,
-            isDynamicColorsSupported = isBuildVersionAtLeast(Build.VERSION_CODES.S),
-            dialogState = null,
-        ),
+        ?: run {
+            val isDynamicColorsSupported = isBuildVersionAtLeast(Build.VERSION_CODES.S)
+            val storedSource = settingsRepository.themeColorSource
+            val effectiveSource = if (
+                storedSource == ThemeColorSource.WALLPAPER && !isDynamicColorsSupported
+            ) {
+                ThemeColorSource.DEFAULT
+            } else {
+                storedSource
+            }
+            val seedColor = settingsRepository.customThemeSeedColor
+            AppearanceState(
+                language = settingsRepository.appLanguage,
+                showWebsiteIcons = !settingsRepository.isIconLoadingDisabled,
+                theme = settingsRepository.appTheme,
+                isDynamicColorsEnabled = settingsRepository.isDynamicColorsEnabled,
+                isDynamicColorsSupported = isDynamicColorsSupported,
+                themeColorSource = effectiveSource,
+                customThemeSeedColor = seedColor,
+                customSeedHexInput = CustomThemeColorHelper.formatHexColor(seedColor),
+                isCustomSeedHexInvalid = false,
+                isOledBlackEnabled = settingsRepository.isOledBlackEnabled,
+                dialogState = null,
+            )
+        },
 ) {
 
     init {
@@ -53,6 +72,24 @@ class AppearanceViewModel @Inject constructor(
                 .onEach(::sendAction)
                 .launchIn(viewModelScope)
         }
+
+        settingsRepository
+            .themeColorSourceFlow
+            .map { AppearanceAction.Internal.ThemeColorSourceStateUpdateReceive(it) }
+            .onEach(::sendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepository
+            .customThemeSeedColorFlow
+            .map { AppearanceAction.Internal.CustomThemeSeedColorStateUpdateReceive(it) }
+            .onEach(::sendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepository
+            .isOledBlackEnabledFlow
+            .map { AppearanceAction.Internal.OledBlackStateUpdateReceive(it) }
+            .onEach(::sendAction)
+            .launchIn(viewModelScope)
     }
 
     override fun handleAction(action: AppearanceAction): Unit = when (action) {
@@ -61,6 +98,10 @@ class AppearanceViewModel @Inject constructor(
         is AppearanceAction.ShowWebsiteIconsToggle -> handleShowWebsiteIconsToggled(action)
         AppearanceAction.ShowWebsiteIconsTooltipClick -> handleShowWebsiteIconsTooltipClick()
         is AppearanceAction.ThemeChange -> handleThemeChanged(action)
+        is AppearanceAction.ThemeColorSourceChange -> handleThemeColorSourceChanged(action)
+        is AppearanceAction.CustomThemeSeedPresetClick -> handleCustomThemeSeedPresetClicked(action)
+        is AppearanceAction.CustomSeedHexInputChange -> handleCustomSeedHexInputChanged(action)
+        is AppearanceAction.OledBlackToggle -> handleOledBlackToggled(action)
         is AppearanceAction.DynamicColorsToggle -> handleDynamicColorsToggled(action)
         AppearanceAction.DismissDialog -> handleDismissDialog()
         AppearanceAction.ConfirmEnableDynamicColorsClick -> {
@@ -73,6 +114,18 @@ class AppearanceViewModel @Inject constructor(
 
         is AppearanceAction.Internal.DynamicColorsStateUpdateReceive -> {
             handleDynamicColorsStateChange(action)
+        }
+
+        is AppearanceAction.Internal.ThemeColorSourceStateUpdateReceive -> {
+            handleThemeColorSourceStateChange(action)
+        }
+
+        is AppearanceAction.Internal.CustomThemeSeedColorStateUpdateReceive -> {
+            handleCustomThemeSeedColorStateChange(action)
+        }
+
+        is AppearanceAction.Internal.OledBlackStateUpdateReceive -> {
+            handleOledBlackStateChange(action)
         }
     }
 
@@ -89,6 +142,51 @@ class AppearanceViewModel @Inject constructor(
     ) {
         mutableStateFlow.update {
             it.copy(isDynamicColorsEnabled = action.isDynamicColorsEnabled)
+        }
+    }
+
+    private fun handleThemeColorSourceStateChange(
+        action: AppearanceAction.Internal.ThemeColorSourceStateUpdateReceive,
+    ) {
+        val effectiveSource = if (
+            action.themeColorSource == ThemeColorSource.WALLPAPER &&
+            !state.isDynamicColorsSupported
+        ) {
+            ThemeColorSource.DEFAULT
+        } else {
+            action.themeColorSource
+        }
+        mutableStateFlow.update {
+            it.copy(
+                themeColorSource = effectiveSource,
+                isDynamicColorsEnabled = effectiveSource == ThemeColorSource.WALLPAPER,
+            )
+        }
+    }
+
+    private fun handleCustomThemeSeedColorStateChange(
+        action: AppearanceAction.Internal.CustomThemeSeedColorStateUpdateReceive,
+    ) {
+        mutableStateFlow.update { current ->
+            val currentParsed = CustomThemeColorHelper.parseHexColorOrNull(current.customSeedHexInput)
+            val updatedHexInput = if (currentParsed == action.seedColor) {
+                current.customSeedHexInput
+            } else {
+                CustomThemeColorHelper.formatHexColor(action.seedColor)
+            }
+            current.copy(
+                customThemeSeedColor = action.seedColor,
+                customSeedHexInput = updatedHexInput,
+                isCustomSeedHexInvalid = false,
+            )
+        }
+    }
+
+    private fun handleOledBlackStateChange(
+        action: AppearanceAction.Internal.OledBlackStateUpdateReceive,
+    ) {
+        mutableStateFlow.update {
+            it.copy(isOledBlackEnabled = action.isOledBlackEnabled)
         }
     }
 
@@ -118,20 +216,113 @@ class AppearanceViewModel @Inject constructor(
         settingsRepository.appTheme = action.theme
     }
 
+    private fun handleThemeColorSourceChanged(action: AppearanceAction.ThemeColorSourceChange) {
+        when (action.themeColorSource) {
+            ThemeColorSource.WALLPAPER -> {
+                if (!state.isDynamicColorsSupported) {
+                    mutableStateFlow.update {
+                        it.copy(
+                            themeColorSource = ThemeColorSource.DEFAULT,
+                            isDynamicColorsEnabled = false,
+                        )
+                    }
+                    settingsRepository.themeColorSource = ThemeColorSource.DEFAULT
+                } else if (state.themeColorSource != ThemeColorSource.WALLPAPER) {
+                    mutableStateFlow.update {
+                        it.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors)
+                    }
+                }
+            }
+
+            ThemeColorSource.DEFAULT,
+            ThemeColorSource.MANUAL_SEED,
+                -> {
+                mutableStateFlow.update {
+                    it.copy(
+                        themeColorSource = action.themeColorSource,
+                        isDynamicColorsEnabled = false,
+                    )
+                }
+                settingsRepository.themeColorSource = action.themeColorSource
+            }
+        }
+    }
+
+    private fun handleCustomThemeSeedPresetClicked(
+        action: AppearanceAction.CustomThemeSeedPresetClick,
+    ) {
+        val formatted = CustomThemeColorHelper.formatHexColor(action.seedColor)
+        mutableStateFlow.update {
+            it.copy(
+                themeColorSource = ThemeColorSource.MANUAL_SEED,
+                isDynamicColorsEnabled = false,
+                customThemeSeedColor = action.seedColor,
+                customSeedHexInput = formatted,
+                isCustomSeedHexInvalid = false,
+            )
+        }
+        settingsRepository.customThemeSeedColor = action.seedColor
+        if (settingsRepository.themeColorSource != ThemeColorSource.MANUAL_SEED) {
+            settingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
+        }
+    }
+
+    private fun handleCustomSeedHexInputChanged(
+        action: AppearanceAction.CustomSeedHexInputChange,
+    ) {
+        val sanitizedInput = action.hexInput.take(MAX_HEX_INPUT_LENGTH)
+        val parsed = CustomThemeColorHelper.parseHexColorOrNull(sanitizedInput)
+        if (parsed != null) {
+            mutableStateFlow.update {
+                it.copy(
+                    themeColorSource = ThemeColorSource.MANUAL_SEED,
+                    isDynamicColorsEnabled = false,
+                    customThemeSeedColor = parsed,
+                    customSeedHexInput = sanitizedInput,
+                    isCustomSeedHexInvalid = false,
+                )
+            }
+            settingsRepository.customThemeSeedColor = parsed
+            if (settingsRepository.themeColorSource != ThemeColorSource.MANUAL_SEED) {
+                settingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
+            }
+        } else {
+            mutableStateFlow.update {
+                it.copy(
+                    themeColorSource = ThemeColorSource.MANUAL_SEED,
+                    customSeedHexInput = sanitizedInput,
+                    isCustomSeedHexInvalid = true,
+                )
+            }
+        }
+    }
+
+    private fun handleOledBlackToggled(action: AppearanceAction.OledBlackToggle) {
+        mutableStateFlow.update { it.copy(isOledBlackEnabled = action.isEnabled) }
+        settingsRepository.isOledBlackEnabled = action.isEnabled
+    }
+
     private fun handleDynamicColorsToggled(action: AppearanceAction.DynamicColorsToggle) {
         if (action.isEnabled) {
             mutableStateFlow.update {
                 it.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors)
             }
         } else {
-            settingsRepository.isDynamicColorsEnabled = false
+            settingsRepository.themeColorSource = ThemeColorSource.DEFAULT
+            mutableStateFlow.update {
+                it.copy(
+                    themeColorSource = ThemeColorSource.DEFAULT,
+                    isDynamicColorsEnabled = false,
+                )
+            }
         }
     }
 
     private fun handleConfirmEnableDynamicColorsClicked() {
-        settingsRepository.isDynamicColorsEnabled = true
+        settingsRepository.themeColorSource = ThemeColorSource.WALLPAPER
         mutableStateFlow.update {
             it.copy(
+                themeColorSource = ThemeColorSource.WALLPAPER,
                 isDynamicColorsEnabled = true,
                 dialogState = null,
             )
@@ -140,6 +331,10 @@ class AppearanceViewModel @Inject constructor(
 
     private fun handleDismissDialog() {
         mutableStateFlow.update { it.copy(dialogState = null) }
+    }
+
+    private companion object {
+        private const val MAX_HEX_INPUT_LENGTH: Int = 9
     }
 }
 
@@ -154,7 +349,24 @@ data class AppearanceState(
     val isDynamicColorsSupported: Boolean,
     val isDynamicColorsEnabled: Boolean,
     val dialogState: DialogState?,
+    val themeColorSource: ThemeColorSource = ThemeColorSource.DEFAULT,
+    val customThemeSeedColor: Int = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    val customSeedHexInput: String = CustomThemeColorHelper.formatHexColor(
+        CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    ),
+    val isCustomSeedHexInvalid: Boolean = false,
+    val isOledBlackEnabled: Boolean = false,
 ) : Parcelable {
+
+    /**
+     * Available theme color source options for this device's Android version.
+     */
+    val availableThemeColorSources: List<ThemeColorSource>
+        get() = if (isDynamicColorsSupported) {
+            ThemeColorSource.entries
+        } else {
+            listOf(ThemeColorSource.DEFAULT, ThemeColorSource.MANUAL_SEED)
+        }
 
     /**
      * Models dialogs that can be shown on the Appearance screen.
@@ -220,6 +432,34 @@ sealed class AppearanceAction {
     ) : AppearanceAction()
 
     /**
+     * Indicates that the user selected a new [ThemeColorSource].
+     */
+    data class ThemeColorSourceChange(
+        val themeColorSource: ThemeColorSource,
+    ) : AppearanceAction()
+
+    /**
+     * Indicates that the user tapped a preset seed swatch.
+     */
+    data class CustomThemeSeedPresetClick(
+        val seedColor: Int,
+    ) : AppearanceAction()
+
+    /**
+     * Indicates that the user edited the custom hex color text field.
+     */
+    data class CustomSeedHexInputChange(
+        val hexInput: String,
+    ) : AppearanceAction()
+
+    /**
+     * Indicates that the user toggled OLED true black.
+     */
+    data class OledBlackToggle(
+        val isEnabled: Boolean,
+    ) : AppearanceAction()
+
+    /**
      * Internal actions not sent through the UI.
      */
     sealed class Internal : AppearanceAction() {
@@ -233,6 +473,27 @@ sealed class AppearanceAction {
          * The DynamicColorsState value has updated.
          */
         data class DynamicColorsStateUpdateReceive(val isDynamicColorsEnabled: Boolean) : Internal()
+
+        /**
+         * The ThemeColorSource value has updated.
+         */
+        data class ThemeColorSourceStateUpdateReceive(
+            val themeColorSource: ThemeColorSource,
+        ) : Internal()
+
+        /**
+         * The manual seed color value has updated.
+         */
+        data class CustomThemeSeedColorStateUpdateReceive(
+            val seedColor: Int,
+        ) : Internal()
+
+        /**
+         * The OLED true-black setting has updated.
+         */
+        data class OledBlackStateUpdateReceive(
+            val isOledBlackEnabled: Boolean,
+        ) : Internal()
     }
 
     /**

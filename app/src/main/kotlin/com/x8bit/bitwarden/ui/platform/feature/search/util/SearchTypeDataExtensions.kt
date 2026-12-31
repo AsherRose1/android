@@ -180,6 +180,7 @@ fun List<CipherListView>.toViewState(
     isAutofill: Boolean,
     isPremiumUser: Boolean,
     isVfo1FoundationEnabled: Boolean = false,
+    excludedAutofillCipherIds: Set<String> = emptySet(),
 ): SearchState.ViewState =
     when {
         searchTerm.isEmpty() -> SearchState.ViewState.Empty(message = null)
@@ -192,6 +193,7 @@ fun List<CipherListView>.toViewState(
                     isAutofill = isAutofill,
                     isPremiumUser = isPremiumUser,
                     isVfo1FoundationEnabled = isVfo1FoundationEnabled,
+                    excludedAutofillCipherIds = excludedAutofillCipherIds,
                 ),
             )
         }
@@ -211,6 +213,7 @@ private fun List<CipherListView>.toDisplayItemList(
     isAutofill: Boolean,
     isPremiumUser: Boolean,
     isVfo1FoundationEnabled: Boolean = false,
+    excludedAutofillCipherIds: Set<String> = emptySet(),
 ): ImmutableList<SearchState.DisplayItem> =
     this
         .map {
@@ -221,6 +224,7 @@ private fun List<CipherListView>.toDisplayItemList(
                 isAutofill = isAutofill,
                 isPremiumUser = isPremiumUser,
                 isVfo1FoundationEnabled = isVfo1FoundationEnabled,
+                excludedAutofillCipherIds = excludedAutofillCipherIds,
             )
         }
         .sortAlphabetically()
@@ -234,6 +238,7 @@ private fun CipherListView.toDisplayItem(
     isAutofill: Boolean,
     isPremiumUser: Boolean,
     isVfo1FoundationEnabled: Boolean = false,
+    excludedAutofillCipherIds: Set<String> = emptySet(),
 ): SearchState.DisplayItem =
     SearchState.DisplayItem(
         id = id.orEmpty(),
@@ -245,10 +250,14 @@ private fun CipherListView.toDisplayItem(
             baseIconUrl = baseIconUrl,
             isIconLoadingDisabled = isIconLoadingDisabled,
         ),
-        extraIconList = toLabelIcons(isVfo1FoundationEnabled = isVfo1FoundationEnabled),
+        extraIconList = toLabelIcons(
+            isVfo1FoundationEnabled = isVfo1FoundationEnabled,
+            isExcludedFromAutofill = this.id != null && this.id in excludedAutofillCipherIds,
+        ),
         overflowOptions = toOverflowActions(
             hasMasterPassword = hasMasterPassword,
             isPremiumUser = isPremiumUser,
+            excludedAutofillCipherIds = excludedAutofillCipherIds,
         ),
         overflowTestTag = "CipherOptionsButton",
         totpCode = login?.totp,

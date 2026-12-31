@@ -3,6 +3,7 @@ package com.x8bit.bitwarden.data.platform.repository
 import com.bitwarden.data.manager.flightrecorder.FlightRecorderManager
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.x8bit.bitwarden.data.auth.repository.model.UserFingerprintResult
 import com.x8bit.bitwarden.data.platform.repository.model.BiometricsKeyResult
 import com.x8bit.bitwarden.data.platform.repository.model.ClearClipboardFrequency
@@ -49,6 +50,36 @@ interface SettingsRepository : FlightRecorderManager {
      * Tracks changes to the [isDynamicColorsEnabled] value.
      */
     val isDynamicColorsEnabledFlow: StateFlow<Boolean>
+
+    /**
+     * The current [ThemeColorSource] used for app colors.
+     */
+    var themeColorSource: ThemeColorSource
+
+    /**
+     * Tracks changes to the [themeColorSource] value.
+     */
+    val themeColorSourceFlow: StateFlow<ThemeColorSource>
+
+    /**
+     * The currently stored ARGB seed color for [ThemeColorSource.MANUAL_SEED].
+     */
+    var customThemeSeedColor: Int
+
+    /**
+     * Tracks changes to the [customThemeSeedColor] value.
+     */
+    val customThemeSeedColorFlow: StateFlow<Int>
+
+    /**
+     * Whether OLED true-black dark-theme backgrounds are enabled.
+     */
+    var isOledBlackEnabled: Boolean
+
+    /**
+     * Tracks changes to the [isOledBlackEnabled] value.
+     */
+    val isOledBlackEnabledFlow: StateFlow<Boolean>
 
     /**
      * Has the initial autofill dialog been shown to the user.
@@ -376,6 +407,37 @@ interface SettingsRepository : FlightRecorderManager {
      * Clears any previously set duress PIN for the current user.
      */
     fun clearDuressPin()
+
+    /**
+     * The local set of cipher IDs excluded from autofill for the active user.
+     */
+    val excludedAutofillCipherIds: Set<String>
+
+    /**
+     * Emits updates whenever the active user's excluded autofill cipher IDs change.
+     */
+    val excludedAutofillCipherIdsFlow: StateFlow<Set<String>>
+
+    /**
+     * Returns the local set of cipher IDs excluded from autofill for [userId].
+     */
+    fun getExcludedAutofillCipherIds(userId: String): Set<String>
+
+    /**
+     * Returns `true` if [cipherId] is locally excluded from autofill for the active user.
+     */
+    fun isCipherExcludedFromAutofill(cipherId: String): Boolean
+
+    /**
+     * Sets whether [cipherId] is locally excluded from autofill for the active user.
+     */
+    fun setCipherExcludedFromAutofill(cipherId: String, isExcluded: Boolean)
+
+    /**
+     * Toggles whether [cipherId] is locally excluded from autofill for the active user and returns
+     * the new exclusion state (`true` = excluded, `false` = included).
+     */
+    fun toggleCipherExcludedFromAutofill(cipherId: String): Boolean
 
     /**
      * Returns true if the given [userId] has previously logged in on this device.

@@ -37,6 +37,7 @@ import com.x8bit.bitwarden.data.credentials.model.PasskeyAttestationOptions
 import com.x8bit.bitwarden.data.credentials.model.UserVerificationRequirement
 import com.x8bit.bitwarden.data.credentials.sanitizer.PasskeyAttestationOptionsSanitizer
 import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.platform.util.getAppSigningSignatureFingerprint
 import com.x8bit.bitwarden.data.vault.datasource.sdk.VaultSdkSource
 import com.x8bit.bitwarden.data.vault.datasource.sdk.model.AuthenticateFido2CredentialRequest
@@ -134,6 +135,9 @@ class BitwardenCredentialManagerTest {
     private val mockPasskeyAttestationOptionsSanitizer = mockk<PasskeyAttestationOptionsSanitizer> {
         every { sanitize(any()) } returns mockPasskeyAttestationOptions
     }
+    private val mockSettingsRepository = mockk<SettingsRepository> {
+        every { getExcludedAutofillCipherIds(any()) } returns emptySet()
+    }
 
     @BeforeEach
     fun setUp() {
@@ -153,6 +157,7 @@ class BitwardenCredentialManagerTest {
             cipherMatchingManager = mockCipherMatchingManager,
             passkeyAttestationOptionsSanitizer = mockPasskeyAttestationOptionsSanitizer,
             dispatcherManager = FakeDispatcherManager(),
+            settingsRepository = mockSettingsRepository,
         )
     }
 
@@ -1559,6 +1564,34 @@ class BitwardenCredentialManagerTest {
                     isUserVerified = false,
                 )
             }
+        }
+
+    @Test
+    fun `getCredentialEntries should return empty list when all matching ciphers are excluded`() =
+        runTest {
+            val excludedCipher = createMockCipherListView(number = 1)
+            mutableDecryptCipherListResultStateFlow.value = DataState.Loaded(
+                data = DecryptCipherListResult(
+                    successes = listOf(excludedCipher),
+                    failures = emptyList(),
+                ),
+            )
+            every {
+                mockSettingsRepository.getExcludedAutofillCipherIds(userId = "mockUserId")
+            } returns setOf(requireNotNull(excludedCipher.id))
+
+            val mockGetCredentialsRequest = mockk<GetCredentialsRequest> {
+                every { userId } returns "mockUserId"
+                every { beginGetPasswordOptions } returns emptyList()
+                every { beginGetPublicKeyCredentialOptions } returns emptyList()
+                every { callingAppInfo } returns mockCallingAppInfo
+            }
+
+            val result = bitwardenCredentialManager.getCredentialEntries(
+                getCredentialsRequest = mockGetCredentialsRequest,
+            )
+
+            assertEquals(Result.success(emptyList<CredentialEntry>()), result)
         }
 }
 

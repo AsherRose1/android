@@ -21,6 +21,8 @@ import com.bitwarden.data.repository.model.Environment
 import com.bitwarden.ui.platform.base.BaseViewModelTest
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.bitwarden.ui.platform.manager.share.ShareManager
 import com.bitwarden.ui.platform.manager.share.model.ShareData
 import com.bitwarden.ui.platform.model.TotpData
@@ -113,6 +115,11 @@ class MainViewModelTest : BaseViewModelTest() {
     private val mutableAppLanguageFlow = MutableStateFlow(AppLanguage.DEFAULT)
     private val mutableScreenCaptureAllowedFlow = MutableStateFlow(true)
     private val mutableIsDynamicColorsEnabledFlow = MutableStateFlow(false)
+    private val mutableThemeColorSourceFlow = MutableStateFlow(ThemeColorSource.DEFAULT)
+    private val mutableCustomThemeSeedColorFlow = MutableStateFlow(
+        CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    )
+    private val mutableIsOledBlackEnabledFlow = MutableStateFlow(false)
     private val mutableIsVfo1FoundationEnabledFlow = MutableStateFlow(false)
     private val featureFlagManager = mockk<FeatureFlagManager> {
         every {
@@ -132,6 +139,12 @@ class MainViewModelTest : BaseViewModelTest() {
         every { appLanguage = any() } just runs
         every { isDynamicColorsEnabled } returns false
         every { isDynamicColorsEnabledFlow } returns mutableIsDynamicColorsEnabledFlow
+        every { themeColorSource } returns ThemeColorSource.DEFAULT
+        every { themeColorSourceFlow } returns mutableThemeColorSourceFlow
+        every { customThemeSeedColor } returns CustomThemeColorHelper.DEFAULT_SEED_ARGB
+        every { customThemeSeedColorFlow } returns mutableCustomThemeSeedColorFlow
+        every { isOledBlackEnabled } returns false
+        every { isOledBlackEnabledFlow } returns mutableIsOledBlackEnabledFlow
     }
     private val authRepository = mockk<AuthRepository> {
         every { activeUserId } returns DEFAULT_USER_STATE.activeUserId

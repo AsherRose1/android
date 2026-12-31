@@ -592,6 +592,9 @@ Scanning will happen automatically.</string>
     <string name="lowercase_ato_z">Lowercase (A to Z)</string>
     <string name="numbers_zero_to_nine">Numbers (0 to 9)</string>
     <string name="special_characters">Special characters (!@#$%^&amp;*)</string>
+    <string name="custom_special_characters">Custom special characters</string>
+    <string name="custom_special_characters_description">Symbols only (letters, numbers, and spaces are removed). Leave blank for default (!@#$%^&amp;*).</string>
+    <string name="passphrase_total_characters">Total characters: %1$d</string>
     <string name="filter_by_vault">Filter items by vault</string>
     <string name="all_vaults">All vaults</string>
     <string name="vaults">Vaults</string>
@@ -720,6 +723,7 @@ Do you want to switch to this account?</string>
     <string name="log_in_with_device">Log in with device</string>
     <string name="logging_in_on">Logging in on</string>
     <string name="logging_in_on_with_colon">Logging in on:</string>
+    <string name="vaultwarden_community_supporting_text">Community server — premium features included</string>
     <string name="vault">Vault</string>
     <string name="select_vault">Select vault</string>
     <string name="appearance">Appearance</string>
@@ -1475,4 +1479,23 @@ Do you want to switch to this account?</string>
     <string name="remove_desktop_app">Remove desktop app</string>
     <string name="remove_desktop_app_format">Remove desktop app %1$s</string>
     <string name="this_pairing_cant_be_read">This pairing can’t be read. Remove it, then pair the app again on the Bitwarden desktop app.</string>
+    <string name="theme_color_source">Theme colors</string>
+    <string name="theme_color_source_description">Choose Steward default colors, wallpaper dynamic colors, or a custom accent seed.</string>
+    <string name="theme_color_source_description_no_wallpaper">Choose Steward default colors or a custom accent seed. Wallpaper dynamic colors require Android 12 or higher.</string>
+    <string name="theme_color_source_default">Default</string>
+    <string name="theme_color_source_wallpaper">Wallpaper (Dynamic)</string>
+    <string name="theme_color_source_manual">Custom seed</string>
+    <string name="custom_theme_seed_color">Accent color</string>
+    <string name="custom_theme_seed_hex_label">Custom hex color</string>
+    <string name="custom_theme_seed_hex_placeholder">#14B8A6</string>
+    <string name="custom_theme_seed_hex_supporting">Enter a 6-digit hex color (for example, #14B8A6).</string>
+    <string name="custom_theme_seed_hex_invalid">Enter a valid hex color (e.g. #14B8A6).</string>
+    <string name="oled_true_black">OLED true black</string>
+    <string name="oled_true_black_description">Uses pure #000000 backgrounds in dark theme. No effect in light theme.</string>
+    <string name="exclude_from_autofill">Exclude from autofill</string>
+    <string name="include_in_autofill">Include in autofill</string>
+    <string name="excluded_from_autofill">Excluded from autofill</string>
+    <string name="excluded_from_autofill_banner">Excluded from autofill on this device</string>
+    <string name="excluded_from_autofill_snackbar">Excluded from autofill on this device</string>
+    <string name="included_in_autofill_snackbar">Included in autofill</string>
 </resources>
