@@ -1795,6 +1795,27 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             .performClick()
         verify { viewModel.trySendAction(AccountSecurityAction.ManageDevicesClick) }
     }
+
+    @Test
+    fun `secure PIN row should look the same with duress enabled or disabled`() {
+        mutableStateFlow.update {
+            it.copy(
+                isUnlockWithPinEnabled = true,
+                isDuressPinEnabled = false,
+            )
+        }
+        composeTestRule.onNodeWithTag("SecurePinRow").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("UnlockWithDuressPinSwitch").assertDoesNotExist()
+
+        mutableStateFlow.update {
+            it.copy(
+                isUnlockWithPinEnabled = true,
+                isDuressPinEnabled = true,
+            )
+        }
+        composeTestRule.onNodeWithTag("SecurePinRow").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("UnlockWithDuressPinSwitch").assertDoesNotExist()
+    }
 }
 
 private val CIPHER = mockk<Cipher>()

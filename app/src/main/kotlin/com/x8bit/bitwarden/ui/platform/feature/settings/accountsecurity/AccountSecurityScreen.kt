@@ -61,6 +61,7 @@ import com.bitwarden.ui.platform.manager.util.startAppSettingsActivity
 import com.bitwarden.ui.platform.resource.BitwardenDrawable
 import com.bitwarden.ui.platform.resource.BitwardenString
 import com.bitwarden.ui.platform.theme.BitwardenTheme
+import com.x8bit.bitwarden.ui.platform.feature.settings.accountsecurity.model.UnlockWithPinState
 import com.bitwarden.ui.util.Text
 import com.bitwarden.ui.util.asText
 import com.x8bit.bitwarden.data.auth.repository.model.PolicyInformation
@@ -85,6 +86,7 @@ fun AccountSecurityScreen(
     onNavigateToPendingRequests: () -> Unit,
     onNavigateToSetupUnlockScreen: () -> Unit,
     onNavigateToManageDevices: () -> Unit,
+    onNavigateToPinSettings: () -> Unit = {},
     viewModel: AccountSecurityViewModel = hiltViewModel(),
     biometricsManager: BiometricsManager = LocalBiometricsManager.current,
     intentManager: IntentManager = LocalIntentManager.current,
@@ -303,58 +305,77 @@ fun AccountSecurityScreen(
                 )
             }
             if (!state.removeUnlockWithPinPolicyEnabled || state.isUnlockWithPinEnabled) {
-                var showDuressPinDialog by rememberSaveable { mutableStateOf(false) }
+                var showSetPinDialog by rememberSaveable { mutableStateOf(false) }
+                var pendingSetPin by rememberSaveable { mutableStateOf<String?>(null) }
                 Spacer(modifier = Modifier.height(height = 8.dp))
-                BitwardenUnlockWithPinSwitch(
-                    isUnlockWithPasswordEnabled = state.isUnlockWithPasswordEnabled,
-                    isUnlockWithPinEnabled = state.isUnlockWithPinEnabled,
-                    onUnlockWithPinToggleAction = {
-                        viewModel.trySendAction(AccountSecurityAction.UnlockWithPinToggle(it))
+                BitwardenTextRow(
+                    text = stringResource(id = BitwardenString.unlock_with_pin),
+                    description = stringResource(id = BitwardenString.unlock_with_pin_description),
+                    onClick = {
+                        if (state.isUnlockWithPinEnabled) {
+                            onNavigateToPinSettings()
+                        } else {
+                            showSetPinDialog = true
+                        }
                     },
-                    supportingText = stringResource(id = BitwardenString.unlock_with_pin_description),
                     cardStyle = CardStyle.Full,
                     modifier = Modifier
-                        .testTag("UnlockWithPinSwitch")
+                        .testTag("SecurePinRow")
                         .fillMaxWidth()
                         .standardHorizontalMargin(),
                 )
-                if (state.isUnlockWithPinEnabled) {
-                    Spacer(modifier = Modifier.height(height = 8.dp))
-                    BitwardenSwitch(
-                        label = stringResource(id = BitwardenString.duress_pin),
-                        supportingText = stringResource(
-                            id = BitwardenString.duress_pin_description,
-                        ),
-                        isChecked = state.isDuressPinEnabled || showDuressPinDialog,
-                        onCheckedChange = { toggled ->
-                            if (toggled) {
-                                showDuressPinDialog = true
+                if (showSetPinDialog) {
+                    PinInputDialog(
+                        onCancelClick = { showSetPinDialog = false },
+                        onDismissRequest = { showSetPinDialog = false },
+                        onSubmitClick = { submittedPin ->
+                            showSetPinDialog = false
+                            if (state.isUnlockWithPasswordEnabled) {
+                                pendingSetPin = submittedPin
                             } else {
                                 viewModel.trySendAction(
-                                    AccountSecurityAction.DuressPinToggleDisabled,
+                                    AccountSecurityAction.UnlockWithPinToggle(
+                                        UnlockWithPinState.Enabled(
+                                            pin = submittedPin,
+                                            shouldRequireMasterPasswordOnRestart = false,
+                                        ),
+                                    ),
                                 )
                             }
                         },
-                        cardStyle = CardStyle.Full,
-                        modifier = Modifier
-                            .testTag("UnlockWithDuressPinSwitch")
-                            .fillMaxWidth()
-                            .standardHorizontalMargin(),
                     )
                 }
-                if (showDuressPinDialog) {
-                    DuressPinInputDialog(
-                        showRestartWarning = state.isPasswordOnRestartRequiredWithPin,
-                        showBiometricsWarning = state.isUnlockWithBiometricsEnabled ||
-                            state.isUnlockWithDeviceCredentialEnabled,
-                        onCancelClick = { showDuressPinDialog = false },
-                        onDismissRequest = { showDuressPinDialog = false },
-                        onSubmitClick = { submittedPin ->
-                            showDuressPinDialog = false
+                pendingSetPin?.let { pin ->
+                    BitwardenTwoButtonDialog(
+                        title = stringResource(id = BitwardenString.unlock_with_pin),
+                        message = stringResource(
+                            id = BitwardenString.pin_require_master_password_restart,
+                        ),
+                        confirmButtonText = stringResource(id = BitwardenString.yes),
+                        dismissButtonText = stringResource(id = BitwardenString.no),
+                        onConfirmClick = {
+                            pendingSetPin = null
                             viewModel.trySendAction(
-                                AccountSecurityAction.DuressPinSubmit(pin = submittedPin),
+                                AccountSecurityAction.UnlockWithPinToggle(
+                                    UnlockWithPinState.Enabled(
+                                        pin = pin,
+                                        shouldRequireMasterPasswordOnRestart = true,
+                                    ),
+                                ),
                             )
                         },
+                        onDismissClick = {
+                            pendingSetPin = null
+                            viewModel.trySendAction(
+                                AccountSecurityAction.UnlockWithPinToggle(
+                                    UnlockWithPinState.Enabled(
+                                        pin = pin,
+                                        shouldRequireMasterPasswordOnRestart = false,
+                                    ),
+                                ),
+                            )
+                        },
+                        onDismissRequest = { pendingSetPin = null },
                     )
                 }
             }
