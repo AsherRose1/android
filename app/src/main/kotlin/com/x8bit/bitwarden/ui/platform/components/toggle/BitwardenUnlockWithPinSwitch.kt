@@ -32,12 +32,14 @@ fun BitwardenUnlockWithPinSwitch(
     onUnlockWithPinToggleAction: (UnlockWithPinState) -> Unit,
     cardStyle: CardStyle,
     modifier: Modifier = Modifier,
+    supportingText: String? = null,
 ) {
     var shouldShowPinInputDialog by rememberSaveable { mutableStateOf(value = false) }
     var shouldShowPinConfirmationDialog by rememberSaveable { mutableStateOf(value = false) }
     var pin by remember { mutableStateOf(value = "") }
     BitwardenSwitch(
         label = stringResource(id = BitwardenString.unlock_with_pin),
+        supportingText = supportingText,
         isChecked = isUnlockWithPinEnabled,
         onCheckedChange = { isChecked ->
             if (isChecked) {

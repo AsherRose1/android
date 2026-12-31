@@ -167,7 +167,15 @@
     <string name="unlock_with_device_pin_direction">Verify your device screen lock to unlock your vault</string>
     <string name="use_device_pin_to_unlock">Use system PIN to unlock</string>
     <string name="device_pin_unlock_lockout_fallback">Too many unsuccessful attempts. Enter your master password to unlock your vault.</string>
-    <string name="unlock_with_pin">Unlock with PIN code</string>
+    <string name="unlock_with_pin">Secure PIN</string>
+    <string name="unlock_with_pin_description">Unlock your vault with a Steward PIN code. Supports an optional duress PIN.</string>
+    <string name="duress_pin">Duress PIN</string>
+    <string name="duress_pin_description">Entering this PIN at the Secure PIN screen immediately logs out and clears local data without affecting your server vault.</string>
+    <string name="set_duress_pin">Set duress PIN</string>
+    <string name="set_duress_pin_description">Enter a separate PIN of at least 4 digits. Entering it at the Secure PIN screen will immediately log out and clear local keys and vault data.</string>
+    <string name="confirm_duress_pin">Confirm duress PIN</string>
+    <string name="duress_pin_mismatch">Duress PINs do not match.</string>
+    <string name="duress_pin_same_as_secure_pin">Duress PIN must be different from your Secure PIN.</string>
     <string name="verification_code">Verification code</string>
     <string name="view_login">View login</string>
     <string name="view_card">View card</string>

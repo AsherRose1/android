@@ -38,6 +38,8 @@ class UserLogoutManagerTest {
         every { userState = any() } just runs
         every { clearData(any()) } just runs
         every { getUserBiometricUnlockKey(userId = any()) } returns null
+        every { getDuressPinHash(userId = any()) } returns null
+        every { storeDuressPinHash(userId = any(), duressPinHash = any()) } just runs
     }
     private val generatorDiskSource: GeneratorDiskSource = mockk {
         every { clearData(any()) } just runs
@@ -156,6 +158,54 @@ class UserLogoutManagerTest {
     }
 
     @Suppress("MaxLineLength")
+    @Test
+    fun `logout with Duress reason clears local keys and biometrics without toast or restore offer`() {
+        val userId = USER_ID_1
+        every { authDiskSource.userState } returns SINGLE_USER_STATE_1
+        every { authDiskSource.getUserBiometricUnlockKey(userId = userId) } returns "biometricKey"
+
+        userLogoutManager.logout(
+            userId = userId,
+            reason = LogoutReason.Duress,
+        )
+
+        coVerify(exactly = 1) {
+            authDiskSource.userState = null
+            credentialExchangeRegistryManager.unregister()
+        }
+        assertDataCleared(userId = userId)
+        verify(exactly = 1) {
+            biometricsEncryptionManager.clearBiometrics(userId = userId)
+        }
+        verify(exactly = 0) {
+            toastManager.show(messageId = any())
+            settingsDiskSource.storeShouldOfferBiometricsRestore(
+                userId = any(),
+                shouldOffer = any(),
+            )
+        }
+    }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `logout with Duress reason for multiple accounts switches silently without showing toast`() {
+        val userId = USER_ID_1
+        every { authDiskSource.userState } returns MULTI_USER_STATE
+
+        userLogoutManager.logout(
+            userId = userId,
+            reason = LogoutReason.Duress,
+        )
+
+        verify(exactly = 1) {
+            authDiskSource.userState = SINGLE_USER_STATE_2
+        }
+        verify(exactly = 0) {
+            toastManager.show(messageId = any())
+        }
+        assertDataCleared(userId = userId)
+    }
+
     @Test
     fun `softLogout should clear most data associated with the given user and remove token data in the authDiskSource`() {
         val userId = USER_ID_1

@@ -21,6 +21,8 @@ import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
 import com.x8bit.bitwarden.data.auth.datasource.disk.model.AccountJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.model.UserStateJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.util.FakeAuthDiskSource
+import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
+import com.x8bit.bitwarden.data.auth.manager.DuressPinManagerImpl
 import com.x8bit.bitwarden.data.auth.repository.model.PolicyInformation
 import com.x8bit.bitwarden.data.auth.repository.model.UserFingerprintResult
 import com.x8bit.bitwarden.data.auth.repository.model.createMockVaultTimeoutPolicy
@@ -82,6 +84,11 @@ class SettingsRepositoryTest {
         every { isFdroid } returns false
     }
 
+    private val duressPinManager: DuressPinManager = DuressPinManagerImpl(
+        authDiskSource = fakeAuthDiskSource,
+        dispatcherManager = FakeDispatcherManager(),
+    )
+
     private val settingsRepository = createSettingsRepository()
 
     @BeforeEach
@@ -101,6 +108,7 @@ class SettingsRepositoryTest {
         autofillManager = autofillManager,
         autofillEnabledManager = autofillEnabledManager,
         authDiskSource = fakeAuthDiskSource,
+        duressPinManager = duressPinManager,
         settingsDiskSource = fakeSettingsDiskSource,
         vaultSdkSource = vaultSdkSource,
         accessibilityEnabledManager = fakeAccessibilityEnabledManager,
@@ -1331,6 +1339,30 @@ class SettingsRepositoryTest {
     }
 
     @Suppress("MaxLineLength")
+    @Test
+    fun `clearUnlockPin also clears stored duress PIN for active user`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        settingsRepository.storeDuressPin(pin = "9876")
+        assertTrue(settingsRepository.isDuressPinEnabled)
+
+        settingsRepository.clearUnlockPin()
+
+        assertFalse(settingsRepository.isDuressPinEnabled)
+        assertNull(fakeAuthDiskSource.getDuressPinHash(USER_ID))
+    }
+
+    @Test
+    fun `storeDuressPin and clearDuressPin update isDuressPinEnabled`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        assertFalse(settingsRepository.isDuressPinEnabled)
+
+        settingsRepository.storeDuressPin(pin = "7777")
+        assertTrue(settingsRepository.isDuressPinEnabled)
+
+        settingsRepository.clearDuressPin()
+        assertFalse(settingsRepository.isDuressPinEnabled)
+    }
+
     @Test
     fun `clearUnlockPin should clear any previously stored PIN-related values for the current user`() {
         fakeAuthDiskSource.userState = MOCK_USER_STATE

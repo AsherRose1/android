@@ -166,6 +166,16 @@ interface SettingsRepository : FlightRecorderManager {
     val isUnlockWithPinEnabledFlow: Flow<Boolean>
 
     /**
+     * Whether a duress PIN is currently configured for the active user.
+     */
+    val isDuressPinEnabled: Boolean
+
+    /**
+     * Emits updates whenever the active user's duress PIN status changes.
+     */
+    val isDuressPinEnabledFlow: Flow<Boolean>
+
+    /**
      * Whether Master Password is required on restart when PIN unlocking is enabled for the
      * current user.
      */
@@ -353,9 +363,19 @@ interface SettingsRepository : FlightRecorderManager {
     )
 
     /**
-     * Clears any previously set unlock PIN for the current user.
+     * Clears any previously set unlock PIN (and any associated duress PIN) for the current user.
      */
     fun clearUnlockPin()
+
+    /**
+     * Hashes and stores a duress PIN for the current user.
+     */
+    suspend fun storeDuressPin(pin: String)
+
+    /**
+     * Clears any previously set duress PIN for the current user.
+     */
+    fun clearDuressPin()
 
     /**
      * Returns true if the given [userId] has previously logged in on this device.

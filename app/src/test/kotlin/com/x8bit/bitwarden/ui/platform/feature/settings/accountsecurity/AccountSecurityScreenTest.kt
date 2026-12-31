@@ -300,7 +300,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
 
     @Test
     fun `unlock with pin toggle should be displayed according to state`() {
-        val toggleText = "Unlock with PIN code"
+        val toggleText = "Secure PIN"
         composeTestRule.onNodeWithText(toggleText).performScrollTo().assertIsDisplayed()
 
         mutableStateFlow.update {
@@ -327,7 +327,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
         }
 
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -348,7 +348,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
         composeTestRule.assertNoDialogExists()
 
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -391,7 +391,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -414,7 +414,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -431,7 +431,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -481,7 +481,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -515,7 +515,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
         composeTestRule
@@ -552,7 +552,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
         composeTestRule
@@ -584,9 +584,9 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
 
     @Test
     fun `on unlock with pin code should be toggled on or off according to state`() {
-        composeTestRule.onNodeWithText("Unlock with PIN code").assertIsOff()
+        composeTestRule.onNodeWithText("Secure PIN").assertIsOff()
         mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = true) }
-        composeTestRule.onNodeWithText("Unlock with PIN code").assertIsOn()
+        composeTestRule.onNodeWithText("Secure PIN").assertIsOn()
     }
 
     @Test

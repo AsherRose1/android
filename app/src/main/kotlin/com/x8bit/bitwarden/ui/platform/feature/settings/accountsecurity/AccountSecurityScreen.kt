@@ -303,6 +303,7 @@ fun AccountSecurityScreen(
                 )
             }
             if (!state.removeUnlockWithPinPolicyEnabled || state.isUnlockWithPinEnabled) {
+                var showDuressPinDialog by rememberSaveable { mutableStateOf(false) }
                 Spacer(modifier = Modifier.height(height = 8.dp))
                 BitwardenUnlockWithPinSwitch(
                     isUnlockWithPasswordEnabled = state.isUnlockWithPasswordEnabled,
@@ -310,12 +311,49 @@ fun AccountSecurityScreen(
                     onUnlockWithPinToggleAction = {
                         viewModel.trySendAction(AccountSecurityAction.UnlockWithPinToggle(it))
                     },
+                    supportingText = stringResource(id = BitwardenString.unlock_with_pin_description),
                     cardStyle = CardStyle.Full,
                     modifier = Modifier
                         .testTag("UnlockWithPinSwitch")
                         .fillMaxWidth()
                         .standardHorizontalMargin(),
                 )
+                if (state.isUnlockWithPinEnabled) {
+                    Spacer(modifier = Modifier.height(height = 8.dp))
+                    BitwardenSwitch(
+                        label = stringResource(id = BitwardenString.duress_pin),
+                        supportingText = stringResource(
+                            id = BitwardenString.duress_pin_description,
+                        ),
+                        isChecked = state.isDuressPinEnabled || showDuressPinDialog,
+                        onCheckedChange = { toggled ->
+                            if (toggled) {
+                                showDuressPinDialog = true
+                            } else {
+                                viewModel.trySendAction(
+                                    AccountSecurityAction.DuressPinToggleDisabled,
+                                )
+                            }
+                        },
+                        cardStyle = CardStyle.Full,
+                        modifier = Modifier
+                            .testTag("UnlockWithDuressPinSwitch")
+                            .fillMaxWidth()
+                            .standardHorizontalMargin(),
+                    )
+                }
+                if (showDuressPinDialog) {
+                    DuressPinInputDialog(
+                        onCancelClick = { showDuressPinDialog = false },
+                        onDismissRequest = { showDuressPinDialog = false },
+                        onSubmitClick = { submittedPin ->
+                            showDuressPinDialog = false
+                            viewModel.trySendAction(
+                                AccountSecurityAction.DuressPinSubmit(pin = submittedPin),
+                            )
+                        },
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             if (state.shouldShowEnableAuthenticatorSync) {

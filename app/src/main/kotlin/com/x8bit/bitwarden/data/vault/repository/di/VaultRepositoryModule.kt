@@ -2,6 +2,8 @@ package com.x8bit.bitwarden.data.vault.repository.di
 
 import com.bitwarden.core.data.manager.dispatcher.DispatcherManager
 import com.x8bit.bitwarden.data.auth.datasource.disk.AuthDiskSource
+import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
+import com.x8bit.bitwarden.data.auth.manager.UserLogoutManager
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.keyrotation.KeyRotationManager
 import com.x8bit.bitwarden.data.vault.datasource.disk.VaultDiskSource
@@ -35,6 +37,8 @@ object VaultRepositoryModule {
         vaultDiskSource: VaultDiskSource,
         vaultSdkSource: VaultSdkSource,
         authDiskSource: AuthDiskSource,
+        duressPinManager: DuressPinManager,
+        userLogoutManager: UserLogoutManager,
         cipherManager: CipherManager,
         folderManager: FolderManager,
         sendManager: SendManager,
@@ -50,6 +54,8 @@ object VaultRepositoryModule {
         vaultDiskSource = vaultDiskSource,
         vaultSdkSource = vaultSdkSource,
         authDiskSource = authDiskSource,
+        duressPinManager = duressPinManager,
+        userLogoutManager = userLogoutManager,
         cipherManager = cipherManager,
         folderManager = folderManager,
         sendManager = sendManager,

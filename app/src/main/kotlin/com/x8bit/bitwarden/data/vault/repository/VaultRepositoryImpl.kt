@@ -20,6 +20,9 @@ import com.bitwarden.vault.CipherType
 import com.bitwarden.vault.CipherView
 import com.bitwarden.vault.FolderView
 import com.x8bit.bitwarden.data.auth.datasource.disk.AuthDiskSource
+import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
+import com.x8bit.bitwarden.data.auth.manager.UserLogoutManager
+import com.x8bit.bitwarden.data.auth.repository.model.LogoutReason
 import com.x8bit.bitwarden.data.auth.repository.util.toSdkParams
 import com.x8bit.bitwarden.data.autofill.util.login
 import com.x8bit.bitwarden.data.platform.error.NoActiveUserException
@@ -78,6 +81,8 @@ internal class VaultRepositoryImpl(
     private val vaultDiskSource: VaultDiskSource,
     private val vaultSdkSource: VaultSdkSource,
     private val authDiskSource: AuthDiskSource,
+    private val duressPinManager: DuressPinManager,
+    private val userLogoutManager: UserLogoutManager,
     private val cipherManager: CipherManager,
     private val folderManager: FolderManager,
     private val sendManager: SendManager,
@@ -385,6 +390,14 @@ internal class VaultRepositoryImpl(
         val userId = activeUserId ?: return VaultUnlockResult.InvalidStateError(
             error = NoActiveUserException(),
         )
+
+        if (duressPinManager.verifyDuressPin(userId = userId, pin = pin)) {
+            userLogoutManager.logout(
+                userId = userId,
+                reason = LogoutReason.Duress,
+            )
+            return VaultUnlockResult.AuthenticationError(error = null)
+        }
 
         return authDiskSource
             .getPinProtectedUserKey(userId = userId)

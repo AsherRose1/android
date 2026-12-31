@@ -47,6 +47,7 @@ private const val LOCAL_USER_DATA_KEY = "localUserDataKey"
 private const val MASTER_KEY_ENCRYPTION_PRIVATE_KEY = "encPrivateKey"
 private const val PIN_PROTECTED_USER_KEY_KEY = "pinKeyEncryptedUserKey"
 private const val PIN_PROTECTED_USER_KEY_KEY_ENVELOPE = "pinKeyEncryptedUserKeyEnvelope"
+private const val DURESS_PIN_HASH_KEY = "duressPinHash"
 private const val ENCRYPTED_PIN_KEY = "protectedPin"
 private const val PIN_LENGTH_KEY = "pinLength"
 private const val ORGANIZATIONS_KEY = "organizations"
@@ -100,6 +101,8 @@ class AuthDiskSourceImpl(
         mutableMapOf<String, MutableSharedFlow<OnboardingStatus?>>()
     private val mutableShowImportLoginsFlowMap = mutableMapOf<String, MutableSharedFlow<Boolean?>>()
     private val mutableBiometricUnlockKeyFlowMap =
+        mutableMapOf<String, MutableSharedFlow<String?>>()
+    private val mutableDuressPinHashFlowMap =
         mutableMapOf<String, MutableSharedFlow<String?>>()
     private val mutablePinProtectedUserKeyFlowMap =
         mutableMapOf<String, MutableSharedFlow<String?>>()
@@ -194,6 +197,7 @@ class AuthDiskSourceImpl(
         storeLastLockTimestamp(userId = userId, lastLockTimestamp = null)
         storeEncryptedPin(userId = userId, encryptedPin = null)
         storePinLength(userId = userId, pinLength = null)
+        storeDuressPinHash(userId = userId, duressPinHash = null)
         storePinProtectedUserKey(userId = userId, pinProtectedUserKey = null)
         storeEphemeralPinProtectedUserKeyEnvelope(
             userId = userId,
@@ -406,6 +410,26 @@ class AuthDiskSourceImpl(
     override fun getPinProtectedUserKeyFlow(userId: String): Flow<String?> =
         getMutablePinProtectedUserKeyFlow(userId)
             .onSubscription { emit(getPinProtectedUserKey(userId = userId)) }
+
+    override fun getDuressPinHash(userId: String): String? =
+        getEncryptedString(DURESS_PIN_HASH_KEY.appendIdentifier(userId))
+
+    override fun storeDuressPinHash(userId: String, duressPinHash: String?) {
+        putEncryptedString(
+            key = DURESS_PIN_HASH_KEY.appendIdentifier(userId),
+            value = duressPinHash,
+        )
+        getMutableDuressPinHashFlow(userId).tryEmit(duressPinHash)
+    }
+
+    override fun getDuressPinHashFlow(userId: String): Flow<String?> =
+        getMutableDuressPinHashFlow(userId)
+            .onSubscription { emit(getDuressPinHash(userId = userId)) }
+
+    private fun getMutableDuressPinHashFlow(userId: String): MutableSharedFlow<String?> =
+        mutableDuressPinHashFlowMap.getOrPut(userId) {
+            bufferedMutableSharedFlow(replay = 1)
+        }
 
     override fun getPinProtectedUserKeyEnvelope(
         userId: String,

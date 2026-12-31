@@ -18,6 +18,7 @@ import com.x8bit.bitwarden.data.auth.repository.AuthRepository
 import com.x8bit.bitwarden.data.auth.repository.model.LogoutReason
 import com.x8bit.bitwarden.data.auth.repository.model.PolicyInformation
 import com.x8bit.bitwarden.data.auth.repository.model.UserFingerprintResult
+import com.x8bit.bitwarden.data.auth.repository.model.ValidatePinResult
 import com.x8bit.bitwarden.data.auth.repository.model.UserState
 import com.x8bit.bitwarden.data.auth.repository.model.createMockOrganization
 import com.x8bit.bitwarden.data.platform.error.NoActiveUserException
@@ -68,11 +69,13 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
     private val mutableBiometricsUnlockEnabledFlow = bufferedMutableSharedFlow<Boolean>()
     private val mutableDeviceCredentialUnlockEnabledFlow = bufferedMutableSharedFlow<Boolean>()
     private val mutablePinUnlockEnabledFlow = bufferedMutableSharedFlow<Boolean>()
+    private val mutableDuressPinEnabledFlow = bufferedMutableSharedFlow<Boolean>()
     private val settingsRepository: SettingsRepository = mockk {
         every { isAuthenticatorSyncEnabled } returns false
         every { isUnlockWithBiometricsEnabled } returns false
         every { isUnlockWithDeviceCredentialEnabled } returns false
         every { isUnlockWithPinEnabled } returns false
+        every { isDuressPinEnabled } returns false
         every { vaultTimeout } returns VaultTimeout.ThirtyMinutes
         every { vaultTimeoutAction } returns VaultTimeoutAction.LOCK
         coEvery { getUserFingerprint() } returns UserFingerprintResult.Success(FINGERPRINT)
@@ -81,6 +84,7 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
             isUnlockWithDeviceCredentialEnabledFlow
         } returns mutableDeviceCredentialUnlockEnabledFlow
         every { isUnlockWithPinEnabledFlow } returns mutablePinUnlockEnabledFlow
+        every { isDuressPinEnabledFlow } returns mutableDuressPinEnabledFlow
     }
 
     private val mutableManageDevicesFlagFlow = MutableStateFlow(false)
@@ -735,6 +739,89 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
                 settingsRepository.setupBiometricsKey(cipher = CIPHER)
             }
         }
+
+    @Test
+    fun `on DuressPinSubmit matching normal Secure PIN should reject and not store`() = runTest {
+        coEvery { authRepository.validatePinUserKey("1234") } returns
+            ValidatePinResult.Success(isValid = true)
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(AccountSecurityAction.DuressPinSubmit(pin = "1234"))
+
+        assertEquals(
+            DEFAULT_STATE.copy(
+                isDuressPinEnabled = false,
+                dialog = AccountSecurityDialog.Error(
+                    title = BitwardenString.an_error_has_occurred.asText(),
+                    message = BitwardenString.duress_pin_same_as_secure_pin.asText(),
+                ),
+            ),
+            viewModel.stateFlow.value,
+        )
+        coVerify(exactly = 0) { settingsRepository.storeDuressPin(any()) }
+    }
+
+    @Test
+    fun `on DuressPinSubmit when pin validation errors should fail closed and not store`() = runTest {
+        coEvery { authRepository.validatePinUserKey("9876") } returns
+            ValidatePinResult.Error(error = IllegalStateException("locked"))
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(AccountSecurityAction.DuressPinSubmit(pin = "9876"))
+
+        assertEquals(
+            DEFAULT_STATE.copy(
+                isDuressPinEnabled = false,
+                dialog = AccountSecurityDialog.Error(
+                    title = BitwardenString.an_error_has_occurred.asText(),
+                    message = BitwardenString.generic_error_message.asText(),
+                ),
+            ),
+            viewModel.stateFlow.value,
+        )
+        coVerify(exactly = 0) { settingsRepository.storeDuressPin(any()) }
+    }
+
+    @Test
+    fun `on DuressPinSubmit with distinct PIN should store duress PIN and update state`() = runTest {
+        coEvery { authRepository.validatePinUserKey("9876") } returns
+            ValidatePinResult.Success(isValid = false)
+        coEvery { settingsRepository.storeDuressPin("9876") } just runs
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(AccountSecurityAction.DuressPinSubmit(pin = "9876"))
+
+        assertEquals(
+            DEFAULT_STATE.copy(
+                isDuressPinEnabled = true,
+                dialog = null,
+            ),
+            viewModel.stateFlow.value,
+        )
+        coVerify(exactly = 1) { settingsRepository.storeDuressPin("9876") }
+    }
+
+    @Test
+    fun `on DuressPinToggleDisabled should clear duress PIN and update state`() {
+        every { settingsRepository.clearDuressPin() } just runs
+        val viewModel = createViewModel(
+            initialState = DEFAULT_STATE.copy(
+                isUnlockWithPinEnabled = true,
+                isDuressPinEnabled = true,
+            ),
+        )
+
+        viewModel.trySendAction(AccountSecurityAction.DuressPinToggleDisabled)
+
+        assertEquals(
+            DEFAULT_STATE.copy(
+                isUnlockWithPinEnabled = true,
+                isDuressPinEnabled = false,
+            ),
+            viewModel.stateFlow.value,
+        )
+        verify(exactly = 1) { settingsRepository.clearDuressPin() }
+    }
 
     @Suppress("MaxLineLength")
     @Test

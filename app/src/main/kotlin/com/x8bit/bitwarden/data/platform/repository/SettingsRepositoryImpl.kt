@@ -11,6 +11,7 @@ import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
 import com.x8bit.bitwarden.BuildConfig
 import com.x8bit.bitwarden.data.auth.datasource.disk.AuthDiskSource
+import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
 import com.x8bit.bitwarden.data.auth.repository.model.PolicyInformation
 import com.x8bit.bitwarden.data.auth.repository.model.UserFingerprintResult
 import com.x8bit.bitwarden.data.auth.repository.util.activeUserIdChangesFlow
@@ -57,6 +58,7 @@ class SettingsRepositoryImpl(
     private val autofillManager: AutofillManager,
     private val autofillEnabledManager: AutofillEnabledManager,
     private val authDiskSource: AuthDiskSource,
+    private val duressPinManager: DuressPinManager,
     private val buildInfoManager: BuildInfoManager,
     private val settingsDiskSource: SettingsDiskSource,
     private val vaultSdkSource: VaultSdkSource,
@@ -346,6 +348,16 @@ class SettingsRepositoryImpl(
                         persistentPinUserKeyEnvelope != null
                 }
             }
+            ?: flowOf(false)
+
+    override val isDuressPinEnabled: Boolean
+        get() = activeUserId
+            ?.let { duressPinManager.isDuressPinEnabled(userId = it) }
+            ?: false
+
+    override val isDuressPinEnabledFlow: Flow<Boolean>
+        get() = activeUserId
+            ?.let { duressPinManager.isDuressPinEnabledFlow(userId = it) }
             ?: flowOf(false)
 
     override val isPasswordOnRestartRequiredWithPin: Boolean
@@ -725,6 +737,10 @@ class SettingsRepositoryImpl(
     ) {
         val userId = activeUserId ?: return
         unconfinedScope.launch {
+            // Never allow a newly set Secure PIN to collide with an existing duress PIN.
+            if (duressPinManager.verifyDuressPin(userId = userId, pin = pin)) {
+                duressPinManager.clearDuressPin(userId = userId)
+            }
             vaultSdkSource
                 .enrollPin(
                     userId = userId,
@@ -780,6 +796,17 @@ class SettingsRepositoryImpl(
             // would survive a later PIN change.
             storePinLength(userId = userId, pinLength = null)
         }
+        duressPinManager.clearDuressPin(userId = userId)
+    }
+
+    override suspend fun storeDuressPin(pin: String) {
+        val userId = activeUserId ?: return
+        duressPinManager.storeDuressPin(userId = userId, pin = pin)
+    }
+
+    override fun clearDuressPin() {
+        val userId = activeUserId ?: return
+        duressPinManager.clearDuressPin(userId = userId)
     }
 
     override fun getUserHasLoggedInValue(userId: String): Boolean =

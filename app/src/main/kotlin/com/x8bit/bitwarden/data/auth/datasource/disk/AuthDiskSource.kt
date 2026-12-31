@@ -241,6 +241,21 @@ interface AuthDiskSource : AppIdProvider {
     fun getPinProtectedUserKeyFlow(userId: String): Flow<String?>
 
     /**
+     * Retrieves the salted/hashed duress PIN verifier for the given [userId], or `null` if unset.
+     */
+    fun getDuressPinHash(userId: String): String?
+
+    /**
+     * Stores or clears the salted/hashed duress PIN verifier for the given [userId].
+     */
+    fun storeDuressPinHash(userId: String, duressPinHash: String?)
+
+    /**
+     * Emits updates whenever the stored duress PIN verifier changes for the given [userId].
+     */
+    fun getDuressPinHashFlow(userId: String): Flow<String?>
+
+    /**
      * Retrieves the pin-protected user key envelope for the given [userId].
      *
      * This will return either the in-memory or persistent pin-protected user key, whichever is
