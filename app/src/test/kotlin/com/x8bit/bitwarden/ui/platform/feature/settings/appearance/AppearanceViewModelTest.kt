@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -39,7 +41,7 @@ class AppearanceViewModelTest : BaseViewModelTest() {
         every { appLanguage = AppLanguage.ENGLISH } just runs
         every { isIconLoadingDisabled } returns false
         every { isIconLoadingDisabled = true } just runs
-        every { appTheme = AppTheme.DARK } just runs
+        every { appTheme = any() } just runs
         every { appLanguageStateFlow } returns mutableAppLanguageStateFlow
         every { isDynamicColorsEnabled } returns false
         every { isDynamicColorsEnabled = any() } just runs
@@ -199,21 +201,26 @@ class AppearanceViewModelTest : BaseViewModelTest() {
     }
 
     @Test
-    fun `on ThemeColorSourceChange to MANUAL_SEED should update state and repository`() = runTest {
-        val viewModel = createViewModel()
-        viewModel.trySendAction(
-            AppearanceAction.ThemeColorSourceChange(ThemeColorSource.MANUAL_SEED),
+    fun `hidden black background setting should be retained in light theme`() = runTest {
+        val viewModel = createViewModel(
+            DEFAULT_STATE.copy(theme = AppTheme.DARK, isOledBlackEnabled = true),
         )
-        assertEquals(
-            DEFAULT_STATE.copy(themeColorSource = ThemeColorSource.MANUAL_SEED),
-            viewModel.stateFlow.value,
-        )
-        verify { mockSettingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED }
+        viewModel.trySendAction(AppearanceAction.ThemeChange(AppTheme.LIGHT))
+        assertEquals(AppTheme.LIGHT, viewModel.stateFlow.value.theme)
+        assertFalse(viewModel.stateFlow.value.isBlackBackgroundVisible)
+        assertTrue(viewModel.stateFlow.value.isOledBlackEnabled)
+        verify(exactly = 0) { mockSettingsRepository.isOledBlackEnabled = false }
+
+        viewModel.trySendAction(AppearanceAction.ThemeChange(AppTheme.DEFAULT))
+        assertTrue(viewModel.stateFlow.value.isBlackBackgroundVisible)
+        assertTrue(viewModel.stateFlow.value.isOledBlackEnabled)
     }
 
     @Test
     fun `on ThemeColorSourceChange to WALLPAPER should show confirmation dialog`() = runTest {
-        val viewModel = createViewModel()
+        val viewModel = createViewModel(
+            DEFAULT_STATE.copy(dialogState = AppearanceState.DialogState.AccentColorPicker),
+        )
         viewModel.trySendAction(
             AppearanceAction.ThemeColorSourceChange(ThemeColorSource.WALLPAPER),
         )
@@ -225,8 +232,10 @@ class AppearanceViewModelTest : BaseViewModelTest() {
     }
 
     @Test
-    fun `on CustomThemeSeedPresetClick should persist color and format hex`() = runTest {
-        val viewModel = createViewModel()
+    fun `choosing a swatch should set manual source and seed color together`() = runTest {
+        val viewModel = createViewModel(
+            DEFAULT_STATE.copy(dialogState = AppearanceState.DialogState.AccentColorPicker),
+        )
         val crimson = 0xFFDC2626.toInt()
         viewModel.trySendAction(AppearanceAction.CustomThemeSeedPresetClick(crimson))
         assertEquals(
@@ -235,46 +244,58 @@ class AppearanceViewModelTest : BaseViewModelTest() {
                 customThemeSeedColor = crimson,
                 customSeedHexInput = "#DC2626",
                 isCustomSeedHexInvalid = false,
+                dialogState = null,
             ),
             viewModel.stateFlow.value,
         )
-        verify { mockSettingsRepository.customThemeSeedColor = crimson }
+        verify {
+            mockSettingsRepository.customThemeSeedColor = crimson
+            mockSettingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
+        }
     }
 
     @Test
-    fun `on CustomSeedHexInputChange valid hex should persist seed color`() = runTest {
+    fun `saving a valid hex should set manual source and seed color together`() = runTest {
         val viewModel = createViewModel(
-            DEFAULT_STATE.copy(themeColorSource = ThemeColorSource.MANUAL_SEED),
+            DEFAULT_STATE.copy(dialogState = AppearanceState.DialogState.CustomHexInput),
         )
-        viewModel.trySendAction(AppearanceAction.CustomSeedHexInputChange("#FF5500"))
+        viewModel.trySendAction(AppearanceAction.CustomSeedHexSave("#FF5500"))
         assertEquals(
             DEFAULT_STATE.copy(
                 themeColorSource = ThemeColorSource.MANUAL_SEED,
                 customThemeSeedColor = 0xFFFF5500.toInt(),
                 customSeedHexInput = "#FF5500",
                 isCustomSeedHexInvalid = false,
+                dialogState = null,
             ),
             viewModel.stateFlow.value,
         )
-        verify { mockSettingsRepository.customThemeSeedColor = 0xFFFF5500.toInt() }
+        verify {
+            mockSettingsRepository.customThemeSeedColor = 0xFFFF5500.toInt()
+            mockSettingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
+        }
     }
 
     @Test
-    fun `on CustomSeedHexInputChange invalid hex should show error without persisting`() = runTest {
+    fun `saving an invalid hex should keep the previous color`() = runTest {
         val viewModel = createViewModel(
-            DEFAULT_STATE.copy(themeColorSource = ThemeColorSource.MANUAL_SEED),
+            DEFAULT_STATE.copy(
+                themeColorSource = ThemeColorSource.MANUAL_SEED,
+                dialogState = AppearanceState.DialogState.CustomHexInput,
+            ),
         )
-        viewModel.trySendAction(AppearanceAction.CustomSeedHexInputChange("#ZZZZZZ"))
+        viewModel.trySendAction(AppearanceAction.CustomSeedHexSave("#ZZZZZZ"))
         assertEquals(
             DEFAULT_STATE.copy(
                 themeColorSource = ThemeColorSource.MANUAL_SEED,
                 customThemeSeedColor = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
-                customSeedHexInput = "#ZZZZZZ",
                 isCustomSeedHexInvalid = true,
+                dialogState = AppearanceState.DialogState.CustomHexInput,
             ),
             viewModel.stateFlow.value,
         )
         verify(exactly = 0) { mockSettingsRepository.customThemeSeedColor = any() }
+        verify(exactly = 0) { mockSettingsRepository.themeColorSource = any() }
     }
 
     @Test

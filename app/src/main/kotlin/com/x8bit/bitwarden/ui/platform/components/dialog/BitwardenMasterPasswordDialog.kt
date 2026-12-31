@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.bitwarden.ui.platform.components.button.BitwardenFilledButton
 import com.bitwarden.ui.platform.components.button.BitwardenTextButton
+import com.bitwarden.ui.platform.components.dialog.util.oledDialogBorder
 import com.bitwarden.ui.platform.components.field.BitwardenPasswordField
 import com.bitwarden.ui.platform.components.model.CardStyle
 import com.bitwarden.ui.platform.resource.BitwardenString
@@ -100,7 +101,9 @@ fun BitwardenMasterPasswordDialog(
         iconContentColor = BitwardenTheme.colorScheme.icon.secondary,
         titleContentColor = BitwardenTheme.colorScheme.text.primary,
         textContentColor = BitwardenTheme.colorScheme.text.primary,
-        modifier = Modifier.semantics {
+        modifier = Modifier
+            .oledDialogBorder()
+            .semantics {
             testTagsAsResourceId = true
             testTag = "AlertPopup"
         },

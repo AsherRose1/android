@@ -98,9 +98,11 @@ class AppearanceViewModel @Inject constructor(
         is AppearanceAction.ShowWebsiteIconsToggle -> handleShowWebsiteIconsToggled(action)
         AppearanceAction.ShowWebsiteIconsTooltipClick -> handleShowWebsiteIconsTooltipClick()
         is AppearanceAction.ThemeChange -> handleThemeChanged(action)
+        AppearanceAction.AccentColorRowClick -> handleAccentColorRowClicked()
+        AppearanceAction.AccentColorCustomClick -> handleAccentColorCustomClicked()
         is AppearanceAction.ThemeColorSourceChange -> handleThemeColorSourceChanged(action)
         is AppearanceAction.CustomThemeSeedPresetClick -> handleCustomThemeSeedPresetClicked(action)
-        is AppearanceAction.CustomSeedHexInputChange -> handleCustomSeedHexInputChanged(action)
+        is AppearanceAction.CustomSeedHexSave -> handleCustomSeedHexSaved(action)
         is AppearanceAction.OledBlackToggle -> handleOledBlackToggled(action)
         is AppearanceAction.DynamicColorsToggle -> handleDynamicColorsToggled(action)
         AppearanceAction.DismissDialog -> handleDismissDialog()
@@ -168,15 +170,9 @@ class AppearanceViewModel @Inject constructor(
         action: AppearanceAction.Internal.CustomThemeSeedColorStateUpdateReceive,
     ) {
         mutableStateFlow.update { current ->
-            val currentParsed = CustomThemeColorHelper.parseHexColorOrNull(current.customSeedHexInput)
-            val updatedHexInput = if (currentParsed == action.seedColor) {
-                current.customSeedHexInput
-            } else {
-                CustomThemeColorHelper.formatHexColor(action.seedColor)
-            }
             current.copy(
                 customThemeSeedColor = action.seedColor,
-                customSeedHexInput = updatedHexInput,
+                customSeedHexInput = CustomThemeColorHelper.formatHexColor(action.seedColor),
                 isCustomSeedHexInvalid = false,
             )
         }
@@ -212,8 +208,28 @@ class AppearanceViewModel @Inject constructor(
     }
 
     private fun handleThemeChanged(action: AppearanceAction.ThemeChange) {
+        // Keep isOledBlackEnabled retained even when switching to Light theme where the toggle
+        // is hidden.
         mutableStateFlow.update { it.copy(theme = action.theme) }
         settingsRepository.appTheme = action.theme
+    }
+
+    private fun handleAccentColorRowClicked() {
+        mutableStateFlow.update {
+            it.copy(
+                dialogState = AppearanceState.DialogState.AccentColorPicker,
+                isCustomSeedHexInvalid = false,
+            )
+        }
+    }
+
+    private fun handleAccentColorCustomClicked() {
+        mutableStateFlow.update {
+            it.copy(
+                dialogState = AppearanceState.DialogState.CustomHexInput,
+                isCustomSeedHexInvalid = false,
+            )
+        }
     }
 
     private fun handleThemeColorSourceChanged(action: AppearanceAction.ThemeColorSourceChange) {
@@ -224,6 +240,7 @@ class AppearanceViewModel @Inject constructor(
                         it.copy(
                             themeColorSource = ThemeColorSource.DEFAULT,
                             isDynamicColorsEnabled = false,
+                            dialogState = null,
                         )
                     }
                     settingsRepository.themeColorSource = ThemeColorSource.DEFAULT
@@ -231,6 +248,8 @@ class AppearanceViewModel @Inject constructor(
                     mutableStateFlow.update {
                         it.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors)
                     }
+                } else {
+                    mutableStateFlow.update { it.copy(dialogState = null) }
                 }
             }
 
@@ -241,6 +260,7 @@ class AppearanceViewModel @Inject constructor(
                     it.copy(
                         themeColorSource = action.themeColorSource,
                         isDynamicColorsEnabled = false,
+                        dialogState = null,
                     )
                 }
                 settingsRepository.themeColorSource = action.themeColorSource
@@ -252,6 +272,9 @@ class AppearanceViewModel @Inject constructor(
         action: AppearanceAction.CustomThemeSeedPresetClick,
     ) {
         val formatted = CustomThemeColorHelper.formatHexColor(action.seedColor)
+        // Persist seed color before switching source to avoid flashing a stale color.
+        settingsRepository.customThemeSeedColor = action.seedColor
+        settingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
         mutableStateFlow.update {
             it.copy(
                 themeColorSource = ThemeColorSource.MANUAL_SEED,
@@ -259,40 +282,32 @@ class AppearanceViewModel @Inject constructor(
                 customThemeSeedColor = action.seedColor,
                 customSeedHexInput = formatted,
                 isCustomSeedHexInvalid = false,
+                dialogState = null,
             )
-        }
-        settingsRepository.customThemeSeedColor = action.seedColor
-        if (settingsRepository.themeColorSource != ThemeColorSource.MANUAL_SEED) {
-            settingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
         }
     }
 
-    private fun handleCustomSeedHexInputChanged(
-        action: AppearanceAction.CustomSeedHexInputChange,
-    ) {
+    private fun handleCustomSeedHexSaved(action: AppearanceAction.CustomSeedHexSave) {
         val sanitizedInput = action.hexInput.take(MAX_HEX_INPUT_LENGTH)
         val parsed = CustomThemeColorHelper.parseHexColorOrNull(sanitizedInput)
         if (parsed != null) {
+            val formatted = CustomThemeColorHelper.formatHexColor(parsed)
+            // Persist seed color before switching source to avoid flashing a stale color.
+            settingsRepository.customThemeSeedColor = parsed
+            settingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
             mutableStateFlow.update {
                 it.copy(
                     themeColorSource = ThemeColorSource.MANUAL_SEED,
                     isDynamicColorsEnabled = false,
                     customThemeSeedColor = parsed,
-                    customSeedHexInput = sanitizedInput,
+                    customSeedHexInput = formatted,
                     isCustomSeedHexInvalid = false,
+                    dialogState = null,
                 )
-            }
-            settingsRepository.customThemeSeedColor = parsed
-            if (settingsRepository.themeColorSource != ThemeColorSource.MANUAL_SEED) {
-                settingsRepository.themeColorSource = ThemeColorSource.MANUAL_SEED
             }
         } else {
             mutableStateFlow.update {
-                it.copy(
-                    themeColorSource = ThemeColorSource.MANUAL_SEED,
-                    customSeedHexInput = sanitizedInput,
-                    isCustomSeedHexInvalid = true,
-                )
+                it.copy(isCustomSeedHexInvalid = true)
             }
         }
     }
@@ -330,7 +345,12 @@ class AppearanceViewModel @Inject constructor(
     }
 
     private fun handleDismissDialog() {
-        mutableStateFlow.update { it.copy(dialogState = null) }
+        mutableStateFlow.update {
+            it.copy(
+                dialogState = null,
+                isCustomSeedHexInvalid = false,
+            )
+        }
     }
 
     private companion object {
@@ -359,14 +379,17 @@ data class AppearanceState(
 ) : Parcelable {
 
     /**
-     * Available theme color source options for this device's Android version.
+     * Whether the Black background switch should be displayed (hidden in Light theme while
+     * retaining its stored value).
      */
-    val availableThemeColorSources: List<ThemeColorSource>
-        get() = if (isDynamicColorsSupported) {
-            ThemeColorSource.entries
-        } else {
-            listOf(ThemeColorSource.DEFAULT, ThemeColorSource.MANUAL_SEED)
-        }
+    val isBlackBackgroundVisible: Boolean
+        get() = theme != AppTheme.LIGHT
+
+    /**
+     * Canonical  formatting of the currently persisted manual seed color.
+     */
+    val formattedSeedHex: String
+        get() = CustomThemeColorHelper.formatHexColor(customThemeSeedColor)
 
     /**
      * Models dialogs that can be shown on the Appearance screen.
@@ -378,6 +401,18 @@ data class AppearanceState(
          */
         @Parcelize
         data object EnableDynamicColors : DialogState()
+
+        /**
+         * Dialog to choose the app accent color (Default, preset swatches, Custom, or Wallpaper).
+         */
+        @Parcelize
+        data object AccentColorPicker : DialogState()
+
+        /**
+         * Dialog to enter and save a custom 6-digit hex accent color.
+         */
+        @Parcelize
+        data object CustomHexInput : DialogState()
     }
 }
 
@@ -432,6 +467,16 @@ sealed class AppearanceAction {
     ) : AppearanceAction()
 
     /**
+     * Indicates that the user tapped the Accent color row.
+     */
+    data object AccentColorRowClick : AppearanceAction()
+
+    /**
+     * Indicates that the user tapped "Custom…" inside the Accent color picker.
+     */
+    data object AccentColorCustomClick : AppearanceAction()
+
+    /**
      * Indicates that the user selected a new [ThemeColorSource].
      */
     data class ThemeColorSourceChange(
@@ -446,9 +491,9 @@ sealed class AppearanceAction {
     ) : AppearanceAction()
 
     /**
-     * Indicates that the user edited the custom hex color text field.
+     * Indicates that the user tapped Save in the custom hex color dialog.
      */
-    data class CustomSeedHexInputChange(
+    data class CustomSeedHexSave(
         val hexInput: String,
     ) : AppearanceAction()
 

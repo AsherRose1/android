@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import com.bitwarden.ui.platform.components.button.BitwardenFilledButton
 import com.bitwarden.ui.platform.components.button.BitwardenTextButton
 import com.bitwarden.ui.platform.components.dialog.util.maxDialogHeight
+import com.bitwarden.ui.platform.components.dialog.util.oledDialogBorder
 import com.bitwarden.ui.platform.components.divider.BitwardenHorizontalDivider
 import com.bitwarden.ui.platform.components.field.BitwardenPasswordField
 import com.bitwarden.ui.platform.components.model.CardStyle
@@ -80,7 +81,8 @@ fun DuressPinInputDialog(
                 .background(
                     color = BitwardenTheme.colorScheme.background.primary,
                     shape = BitwardenTheme.shapes.dialog,
-                ),
+                )
+                .oledDialogBorder(),
             horizontalAlignment = Alignment.End,
         ) {
             Spacer(modifier = Modifier.height(height = 24.dp))

@@ -88,12 +88,10 @@ class AppearanceScreenTest : BitwardenComposeTest() {
 
     @Test
     fun `on language selection dialog item click should send LanguageChange`() {
-        // Clicking the Language row shows the language selection dialog
         composeTestRule
             .onNodeWithContentDescription(label = "Default (System). Language")
             .performScrollTo()
             .performClick()
-        // Selecting a language dismisses this dialog and displays the confirmation
         composeTestRule
             .onAllNodesWithText("Afrikaans")
             .filterToOne(hasAnyAncestor(isDialog()))
@@ -172,36 +170,41 @@ class AppearanceScreenTest : BitwardenComposeTest() {
     }
 
     @Test
-    fun `on theme color source row click should display selection dialog and send change`() {
-        composeTestRule
-            .onNodeWithTag("ThemeColorSourceChooser")
-            .performScrollTo()
-            .performClick()
-        composeTestRule
-            .onAllNodesWithText("Custom seed")
-            .filterToOne(hasAnyAncestor(isDialog()))
-            .performClick()
-        composeTestRule.assertNoDialogExists()
+    fun `black background switch should be hidden in light theme`() {
+        composeTestRule.onNodeWithTag("OledBlackSwitch").assertIsDisplayed()
 
-        verify {
-            viewModel.trySendAction(
-                AppearanceAction.ThemeColorSourceChange(
-                    themeColorSource = ThemeColorSource.MANUAL_SEED,
-                ),
-            )
-        }
+        mutableStateFlow.update { it.copy(theme = AppTheme.LIGHT) }
+        composeTestRule.onNodeWithTag("OledBlackSwitch").assertDoesNotExist()
     }
 
     @Test
-    fun `custom seed swatches and hex field are displayed only when MANUAL_SEED is selected`() {
-        composeTestRule.onNodeWithTag("CustomSeedHexInput").assertDoesNotExist()
-
+    fun `wallpaper option should be hidden below API 31`() {
         mutableStateFlow.update {
-            it.copy(themeColorSource = ThemeColorSource.MANUAL_SEED)
+            it.copy(
+                isDynamicColorsSupported = false,
+                dialogState = AppearanceState.DialogState.AccentColorPicker,
+            )
+        }
+        composeTestRule.onNodeWithTag("AccentColorDefaultOption").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("AccentColorWallpaperOption").assertDoesNotExist()
+    }
+
+    @Test
+    fun `accent color row click should send AccentColorRowClick`() {
+        composeTestRule
+            .onNodeWithTag("AccentColorRow")
+            .performScrollTo()
+            .performClick()
+        verify { viewModel.trySendAction(AppearanceAction.AccentColorRowClick) }
+    }
+
+    @Test
+    fun `accent color picker dialog swatch click should send preset action`() {
+        mutableStateFlow.update {
+            it.copy(dialogState = AppearanceState.DialogState.AccentColorPicker)
         }
         composeTestRule
             .onNodeWithTag("SeedColorSwatch_Crimson")
-            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         verify {
@@ -209,15 +212,21 @@ class AppearanceScreenTest : BitwardenComposeTest() {
                 AppearanceAction.CustomThemeSeedPresetClick(0xFFDC2626.toInt()),
             )
         }
+    }
 
+    @Test
+    fun `custom hex dialog save click should send CustomSeedHexSave`() {
+        mutableStateFlow.update {
+            it.copy(dialogState = AppearanceState.DialogState.CustomHexInput)
+        }
         composeTestRule
             .onNodeWithTag("CustomSeedHexInput")
-            .performScrollTo()
             .performTextReplacement("#4F46E5")
+        composeTestRule
+            .onNodeWithTag("SaveCustomSeedHexButton")
+            .performClick()
         verify {
-            viewModel.trySendAction(
-                AppearanceAction.CustomSeedHexInputChange("#4F46E5"),
-            )
+            viewModel.trySendAction(AppearanceAction.CustomSeedHexSave("#4F46E5"))
         }
     }
 

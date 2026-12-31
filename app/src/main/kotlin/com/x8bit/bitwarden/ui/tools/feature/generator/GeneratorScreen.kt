@@ -7,6 +7,7 @@ import com.x8bit.bitwarden.data.tools.generator.util.CustomSpecialCharsHelper
 import com.bitwarden.ui.platform.components.row.BitwardenTextRow
 import com.bitwarden.ui.platform.components.button.BitwardenTextButton
 import androidx.compose.ui.window.Dialog
+import com.bitwarden.ui.platform.components.dialog.util.oledDialogBorder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -1151,6 +1152,7 @@ private fun PasswordCustomSpecialCharsDialog(
                     color = BitwardenTheme.colorScheme.background.primary,
                     shape = BitwardenTheme.shapes.dialog,
                 )
+                .oledDialogBorder()
                 .padding(24.dp),
         ) {
             Text(

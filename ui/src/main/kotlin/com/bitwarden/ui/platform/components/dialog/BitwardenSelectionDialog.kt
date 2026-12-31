@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Dialog
 import com.bitwarden.ui.platform.components.button.BitwardenTextButton
 import com.bitwarden.ui.platform.components.dialog.row.BitwardenSelectionRow
 import com.bitwarden.ui.platform.components.dialog.util.maxDialogHeight
+import com.bitwarden.ui.platform.components.dialog.util.oledDialogBorder
 import com.bitwarden.ui.platform.components.divider.BitwardenHorizontalDivider
 import com.bitwarden.ui.platform.resource.BitwardenString
 import com.bitwarden.ui.platform.theme.BitwardenTheme
@@ -73,7 +74,8 @@ fun BitwardenSelectionDialog(
                 .background(
                     color = BitwardenTheme.colorScheme.background.primary,
                     shape = BitwardenTheme.shapes.dialog,
-                ),
+                )
+                .oledDialogBorder(),
             horizontalAlignment = Alignment.End,
         ) {
             Text(
