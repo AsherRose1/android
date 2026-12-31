@@ -264,6 +264,7 @@ class LandingViewModel @Inject constructor(
         val environment = when (action.environmentType) {
             Environment.Type.US -> Environment.Prod.Us
             Environment.Type.EU -> Environment.Prod.Eu
+            Environment.Type.VAULTWARDEN -> Environment.Prod.Vaultwarden
             Environment.Type.FED_RAMP -> Environment.Prod.FedRamp
             Environment.Type.SELF_HOSTED -> {
                 // Launch the self-hosted screen and select the full environment details there.

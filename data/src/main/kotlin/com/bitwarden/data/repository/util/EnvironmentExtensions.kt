@@ -30,6 +30,7 @@ val Environment.baseApiUrl: String
         is Environment.Prod.Us -> DEFAULT_US_API_URL
         is Environment.Prod.Eu -> DEFAULT_EU_API_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_API_URL
+        is Environment.Prod.Vaultwarden,
         is Environment.SelfHosted -> {
             this.environmentUrlData.api.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/api" }
@@ -45,6 +46,7 @@ val Environment.baseEventsUrl: String
         is Environment.Prod.Us -> DEFAULT_US_EVENTS_URL
         is Environment.Prod.Eu -> DEFAULT_EU_EVENTS_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_EVENTS_URL
+        is Environment.Prod.Vaultwarden,
         is Environment.SelfHosted -> {
             this.environmentUrlData.events.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/events" }
@@ -60,6 +62,7 @@ val Environment.baseIdentityUrl: String
         is Environment.Prod.Us -> DEFAULT_US_IDENTITY_URL
         is Environment.Prod.Eu -> DEFAULT_EU_IDENTITY_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_IDENTITY_URL
+        is Environment.Prod.Vaultwarden,
         is Environment.SelfHosted -> {
             this.environmentUrlData.identity.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/identity" }
@@ -77,6 +80,7 @@ val Environment.baseWebVaultUrlOrNull: String?
         is Environment.Prod.Us -> DEFAULT_US_WEB_VAULT_URL
         is Environment.Prod.Eu -> DEFAULT_EU_WEB_VAULT_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_WEB_VAULT_URL
+        is Environment.Prod.Vaultwarden,
         is Environment.SelfHosted -> {
             this.environmentUrlData.webVault.sanitizeUrl ?: this.environmentUrlData.base.sanitizeUrl
         }
@@ -98,6 +102,7 @@ val Environment.baseWebSendUrl: String
         is Environment.Prod.Us -> DEFAULT_US_WEB_SEND_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_WEB_SEND_URL
         is Environment.Prod.Eu,
+        is Environment.Prod.Vaultwarden,
         is Environment.SelfHosted,
             -> this.baseWebVaultUrlOrNull?.let { "$it/#/send/" } ?: DEFAULT_US_WEB_SEND_URL
     }
@@ -118,6 +123,7 @@ val Environment.baseIconUrl: String
         is Environment.Prod.Us -> DEFAULT_US_ICON_URL
         is Environment.Prod.Eu -> DEFAULT_EU_ICON_URL
         is Environment.Prod.FedRamp -> DEFAULT_FED_RAMP_ICON_URL
+        is Environment.Prod.Vaultwarden,
         is Environment.SelfHosted -> {
             this.environmentUrlData.icon.sanitizeUrl
                 ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/icons" }
