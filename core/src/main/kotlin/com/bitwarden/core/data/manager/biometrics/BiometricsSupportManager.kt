@@ -15,6 +15,13 @@ interface BiometricsSupportManager {
     val isUserVerificationSupported: Boolean
 
     /**
+     * Returns `true` if the device supports crypto-bound unlock using the system device credential
+     * (PIN, pattern, or password) via Android Keystore and `BiometricPrompt` (API 30+ with a
+     * secure lock screen configured), `false` otherwise.
+     */
+    val isDeviceCredentialUnlockSupported: Boolean
+
+    /**
      * Returns the status of biometric support available on the device.
      */
     val biometricSupportStatus: BiometricSupportStatus

@@ -66,6 +66,9 @@ class AccountSecurityViewModel @Inject constructor(
             isAuthenticatorSyncChecked = settingsRepository.isAuthenticatorSyncEnabled,
             isUnlockWithBiometricsEnabled = settingsRepository.isUnlockWithBiometricsEnabled &&
                 authRepository.isBiometricIntegrityValid(userId = userId),
+            isUnlockWithDeviceCredentialEnabled =
+                settingsRepository.isUnlockWithDeviceCredentialEnabled &&
+                    authRepository.isBiometricIntegrityValid(userId = userId),
             isUnlockWithPasswordEnabled = userState.activeAccount.hasMasterPassword,
             isUnlockWithPinEnabled = settingsRepository.isUnlockWithPinEnabled,
             isManageDevicesEnabled = featureFlagManager.getFeatureFlag(FlagKey.ManageDevices),
@@ -131,6 +134,16 @@ class AccountSecurityViewModel @Inject constructor(
             .launchIn(viewModelScope)
 
         settingsRepository
+            .isUnlockWithDeviceCredentialEnabledFlow
+            .map {
+                AccountSecurityAction.Internal.DeviceCredentialLockUpdate(
+                    isDeviceCredentialEnabled = it,
+                )
+            }
+            .onEach(::sendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepository
             .isUnlockWithPinEnabledFlow
             .map {
                 AccountSecurityAction.Internal.PinProtectedLockUpdate(
@@ -164,6 +177,7 @@ class AccountSecurityViewModel @Inject constructor(
         AccountSecurityAction.DeleteAccountClick -> handleDeleteAccountClick()
         AccountSecurityAction.DismissDialog -> handleDismissDialog()
         AccountSecurityAction.EnableBiometricsClick -> handleEnableBiometricsClick()
+        AccountSecurityAction.EnableDeviceCredentialClick -> handleEnableDeviceCredentialClick()
         AccountSecurityAction.FingerPrintLearnMoreClick -> handleFingerPrintLearnMoreClick()
         AccountSecurityAction.LockNowClick -> handleLockNowClick()
         AccountSecurityAction.LogoutClick -> handleLogoutClick()
@@ -179,6 +193,14 @@ class AccountSecurityViewModel @Inject constructor(
 
         is AccountSecurityAction.UnlockWithBiometricToggleEnabled -> {
             handleUnlockWithBiometricToggleEnabled(action)
+        }
+
+        AccountSecurityAction.UnlockWithDeviceCredentialToggleDisabled -> {
+            handleUnlockWithDeviceCredentialToggleDisabled()
+        }
+
+        is AccountSecurityAction.UnlockWithDeviceCredentialToggleEnabled -> {
+            handleUnlockWithDeviceCredentialToggleEnabled(action)
         }
 
         is AccountSecurityAction.UnlockWithPinToggle -> handleUnlockWithPinToggle(action)
@@ -235,6 +257,29 @@ class AccountSecurityViewModel @Inject constructor(
                 sendEvent(
                     AccountSecurityEvent.ShowBiometricsPrompt(
                         // Generate a new key in case the previous one was invalidated
+                        cipher = it,
+                    ),
+                )
+            }
+            ?: run {
+                mutableStateFlow.update {
+                    it.copy(
+                        dialog = AccountSecurityDialog.Error(
+                            title = BitwardenString.an_error_has_occurred.asText(),
+                            message = BitwardenString.generic_error_message.asText(),
+                        ),
+                    )
+                }
+            }
+        dismissUnlockNotificationBadge()
+    }
+
+    private fun handleEnableDeviceCredentialClick() {
+        authRepository
+            .createDeviceCredentialCipherOrNull(userId = state.userId)
+            ?.let {
+                sendEvent(
+                    AccountSecurityEvent.ShowDeviceCredentialPrompt(
                         cipher = it,
                     ),
                 )
@@ -338,6 +383,34 @@ class AccountSecurityViewModel @Inject constructor(
         }
     }
 
+    private fun handleUnlockWithDeviceCredentialToggleDisabled() {
+        authRepository.clearBiometrics(userId = state.userId)
+        mutableStateFlow.update {
+            it.copy(
+                isUnlockWithBiometricsEnabled = false,
+                isUnlockWithDeviceCredentialEnabled = false,
+            )
+        }
+        validateVaultTimeoutAction()
+    }
+
+    private fun handleUnlockWithDeviceCredentialToggleEnabled(
+        action: AccountSecurityAction.UnlockWithDeviceCredentialToggleEnabled,
+    ) {
+        mutableStateFlow.update {
+            it.copy(
+                dialog = AccountSecurityDialog.Loading(BitwardenString.saving.asText()),
+                isUnlockWithDeviceCredentialEnabled = true,
+            )
+        }
+        viewModelScope.launch {
+            val result = settingsRepository.setupDeviceCredentialKey(cipher = action.cipher)
+            sendAction(
+                AccountSecurityAction.Internal.DeviceCredentialKeyResultReceive(result = result),
+            )
+        }
+    }
+
     private fun handleUnlockWithPinToggle(action: AccountSecurityAction.UnlockWithPinToggle) {
         mutableStateFlow.update {
             it.copy(isUnlockWithPinEnabled = action.unlockWithPinState.isUnlockWithPinEnabled)
@@ -371,6 +444,10 @@ class AccountSecurityViewModel @Inject constructor(
                 handleBiometricsKeyResultReceive(action)
             }
 
+            is AccountSecurityAction.Internal.DeviceCredentialKeyResultReceive -> {
+                handleDeviceCredentialKeyResultReceive(action)
+            }
+
             is AccountSecurityAction.Internal.FingerprintResultReceive -> {
                 handleFingerprintResultReceived(action)
             }
@@ -385,6 +462,10 @@ class AccountSecurityViewModel @Inject constructor(
 
             is AccountSecurityAction.Internal.BiometricLockUpdate -> {
                 hanleBiometricUnlockUpdate(action)
+            }
+
+            is AccountSecurityAction.Internal.DeviceCredentialLockUpdate -> {
+                handleDeviceCredentialUnlockUpdate(action)
             }
 
             is AccountSecurityAction.Internal.PinProtectedLockUpdate -> {
@@ -431,6 +512,16 @@ class AccountSecurityViewModel @Inject constructor(
         }
     }
 
+    private fun handleDeviceCredentialUnlockUpdate(
+        action: AccountSecurityAction.Internal.DeviceCredentialLockUpdate,
+    ) {
+        mutableStateFlow.update {
+            it.copy(
+                isUnlockWithDeviceCredentialEnabled = action.isDeviceCredentialEnabled,
+            )
+        }
+    }
+
     private fun handleShowUnlockBadgeUpdated(
         action: AccountSecurityAction.Internal.ShowUnlockBadgeUpdated,
     ) {
@@ -459,6 +550,32 @@ class AccountSecurityViewModel @Inject constructor(
                     it.copy(
                         dialog = null,
                         isUnlockWithBiometricsEnabled = true,
+                        isUnlockWithDeviceCredentialEnabled = false,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun handleDeviceCredentialKeyResultReceive(
+        action: AccountSecurityAction.Internal.DeviceCredentialKeyResultReceive,
+    ) {
+        when (action.result) {
+            is BiometricsKeyResult.Error -> {
+                mutableStateFlow.update {
+                    it.copy(
+                        dialog = null,
+                        isUnlockWithDeviceCredentialEnabled = false,
+                    )
+                }
+            }
+
+            BiometricsKeyResult.Success -> {
+                mutableStateFlow.update {
+                    it.copy(
+                        dialog = null,
+                        isUnlockWithBiometricsEnabled = false,
+                        isUnlockWithDeviceCredentialEnabled = true,
                     )
                 }
             }
@@ -533,6 +650,7 @@ data class AccountSecurityState(
     val fingerprintPhrase: Text,
     val isAuthenticatorSyncChecked: Boolean,
     val isUnlockWithBiometricsEnabled: Boolean,
+    val isUnlockWithDeviceCredentialEnabled: Boolean = false,
     val isUnlockWithPasswordEnabled: Boolean,
     val isUnlockWithPinEnabled: Boolean,
     val isManageDevicesEnabled: Boolean,
@@ -550,7 +668,8 @@ data class AccountSecurityState(
     val hasUnlockMechanism: Boolean
         get() = isUnlockWithPasswordEnabled ||
             isUnlockWithPinEnabled ||
-            isUnlockWithBiometricsEnabled
+            isUnlockWithBiometricsEnabled ||
+            isUnlockWithDeviceCredentialEnabled
 
     /**
      * Indicates that the vault timeout action is enabled.
@@ -712,6 +831,13 @@ sealed class AccountSecurityEvent {
     ) : AccountSecurityEvent()
 
     /**
+     * Shows the system device-credential (PIN/pattern/password) prompt using the given [cipher].
+     */
+    data class ShowDeviceCredentialPrompt(
+        val cipher: Cipher,
+    ) : AccountSecurityEvent()
+
+    /**
      * Navigate to the setup unlock screen.
      */
     data object NavigateToSetupUnlockScreen : AccountSecurityEvent()
@@ -768,6 +894,11 @@ sealed class AccountSecurityAction {
      * The user clicked to enable biometrics.
      */
     data object EnableBiometricsClick : AccountSecurityAction()
+
+    /**
+     * The user clicked to enable system device-credential (PIN/pattern/password) unlock.
+     */
+    data object EnableDeviceCredentialClick : AccountSecurityAction()
 
     /**
      * User clicked fingerprint phrase.
@@ -833,6 +964,18 @@ sealed class AccountSecurityAction {
     ) : AccountSecurityAction()
 
     /**
+     * User toggled the unlock with system PIN switch to off.
+     */
+    data object UnlockWithDeviceCredentialToggleDisabled : AccountSecurityAction()
+
+    /**
+     * User toggled the unlock with system PIN switch to on and authenticated [cipher].
+     */
+    data class UnlockWithDeviceCredentialToggleEnabled(
+        val cipher: Cipher,
+    ) : AccountSecurityAction()
+
+    /**
      * User confirmed the push notification permission prompt.
      */
     data object PushNotificationConfirm : AccountSecurityAction()
@@ -867,6 +1010,13 @@ sealed class AccountSecurityAction {
         ) : Internal()
 
         /**
+         * A system device-credential key setup result has been received.
+         */
+        data class DeviceCredentialKeyResultReceive(
+            val result: BiometricsKeyResult,
+        ) : Internal()
+
+        /**
          * A fingerprint has been received.
          */
         data class FingerprintResultReceive(
@@ -897,6 +1047,13 @@ sealed class AccountSecurityAction {
          */
         data class BiometricLockUpdate(
             val isBiometricEnabled: Boolean,
+        ) : Internal()
+
+        /**
+         * The user's system device-credential unlock status has been updated.
+         */
+        data class DeviceCredentialLockUpdate(
+            val isDeviceCredentialEnabled: Boolean,
         ) : Internal()
 
         /**

@@ -43,6 +43,12 @@ private fun Environment.authTabData(
         )
     }
 
+    is Environment.Prod.Vaultwarden -> {
+        AuthTabData.CustomScheme(
+            callbackUrl = "bitwarden://$kind-callback",
+        )
+    }
+
     is Environment.SelfHosted -> {
         if (this.isInternal) {
             AuthTabData.HttpsScheme(
@@ -62,6 +68,7 @@ private fun Environment.authTabData(
  */
 val Environment.appLinksScheme: String
     get() = when (this) {
+        is Environment.Prod.Vaultwarden -> "bitwarden"
         is Environment.Prod -> "https"
         is Environment.SelfHosted -> if (this.isInternal) "https" else "bitwarden"
     }

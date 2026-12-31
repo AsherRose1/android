@@ -1195,6 +1195,61 @@ class SettingsRepositoryTest {
 
     @Suppress("MaxLineLength")
     @Test
+    fun `setupDeviceCredentialKey with success should store encrypted key and enable device credential`() =
+        runTest {
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            val encryptedKey = "asdf1234"
+            val encryptedBytes = byteArrayOf(3, 4)
+            val initVector = byteArrayOf(5, 6)
+            val cipher = mockk<Cipher> {
+                every { doFinal(any()) } returns encryptedBytes
+                every { iv } returns initVector
+            }
+            coEvery {
+                vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+            } returns encryptedKey.asSuccess()
+
+            val result = settingsRepository.setupDeviceCredentialKey(cipher = cipher)
+
+            assertEquals(BiometricsKeyResult.Success, result)
+            fakeAuthDiskSource.assertBiometricsKey(
+                userId = USER_ID,
+                biometricsKey = encryptedBytes.toString(Charsets.ISO_8859_1),
+            )
+            fakeAuthDiskSource.assertBiometricInitVector(userId = USER_ID, iv = initVector)
+            assertTrue(settingsRepository.isUnlockWithDeviceCredentialEnabled)
+            assertFalse(settingsRepository.isUnlockWithBiometricsEnabled)
+            val integritySource = fakeSettingsDiskSource.systemBiometricIntegritySource
+            assertTrue(integritySource != null)
+            assertEquals(
+                true,
+                fakeSettingsDiskSource.getAccountBiometricIntegrityValidity(
+                    userId = USER_ID,
+                    systemBioIntegrityState = integritySource!!,
+                ),
+            )
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `setupDeviceCredentialKey with GeneralSecurityException should return Error without enabling`() =
+        runTest {
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            val cipher = mockk<Cipher> {
+                every { doFinal(any()) } throws javax.crypto.IllegalBlockSizeException("locked")
+            }
+            coEvery {
+                vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+            } returns "asdf1234".asSuccess()
+
+            val result = settingsRepository.setupDeviceCredentialKey(cipher = cipher)
+
+            assertTrue(result is BiometricsKeyResult.Error)
+            assertFalse(settingsRepository.isUnlockWithDeviceCredentialEnabled)
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
     fun `storeUnlockPin when the master password on restart is required should only save an encrypted PIN to disk`() {
         val pin = "1234"
         val userKeyEncryptedPin = "encryptedPin"

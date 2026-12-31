@@ -132,6 +132,7 @@ class StartRegistrationViewModel @Inject constructor(
         val environment = when (action.environmentType) {
             Environment.Type.US -> Environment.Prod.Us
             Environment.Type.EU -> Environment.Prod.Eu
+            Environment.Type.VAULTWARDEN -> Environment.Prod.Vaultwarden
             Environment.Type.SELF_HOSTED -> {
                 // Launch the self-hosted screen and select the full environment details there.
                 sendEvent(StartRegistrationEvent.NavigateToEnvironment)

@@ -89,8 +89,13 @@ fun VaultUnlockScreen(
         LocalCredentialProviderCompletionManager.current,
 ) {
     val state by viewModel.stateFlow.collectAsStateWithLifecycle()
-    LaunchedEffect(state.requiresBiometricsLogin) {
-        if (state.requiresBiometricsLogin && !biometricsManager.isBiometricsSupported) {
+    val isUnlockSupported = if (state.isDeviceCredentialEnabled) {
+        biometricsManager.isDeviceCredentialSupported
+    } else {
+        biometricsManager.isBiometricsSupported
+    }
+    LaunchedEffect(state.requiresBiometricsLogin, isUnlockSupported) {
+        if (state.requiresBiometricsLogin && !isUnlockSupported) {
             viewModel.trySendAction(VaultUnlockAction.BiometricsNoLongerSupported)
         }
     }
@@ -106,6 +111,20 @@ fun VaultUnlockScreen(
         when (event) {
             is VaultUnlockEvent.PromptForBiometrics -> {
                 biometricsManager.promptBiometrics(
+                    onSuccess = onBiometricsUnlockSuccess,
+                    onCancel = {
+                        // no-op
+                    },
+                    onError = {
+                        // no-op
+                    },
+                    onLockOut = onBiometricsLockOut,
+                    cipher = event.cipher,
+                )
+            }
+
+            is VaultUnlockEvent.PromptForDeviceCredential -> {
+                biometricsManager.promptDeviceCredential(
                     onSuccess = onBiometricsUnlockSuccess,
                     onCancel = {
                         // no-op
@@ -304,9 +323,15 @@ fun VaultUnlockScreen(
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
-            if (state.showBiometricLogin && biometricsManager.isBiometricsSupported) {
+            if (state.showBiometricLogin && isUnlockSupported) {
                 BitwardenOutlinedButton(
-                    label = stringResource(id = BitwardenString.use_biometrics_to_unlock),
+                    label = stringResource(
+                        id = if (state.isDeviceCredentialEnabled) {
+                            BitwardenString.use_device_pin_to_unlock
+                        } else {
+                            BitwardenString.use_biometrics_to_unlock
+                        },
+                    ),
                     onClick = { viewModel.trySendAction(VaultUnlockAction.BiometricsUnlockClick) },
                     modifier = Modifier
                         .standardHorizontalMargin()

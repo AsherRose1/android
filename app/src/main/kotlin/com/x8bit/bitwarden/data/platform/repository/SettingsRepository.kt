@@ -132,6 +132,18 @@ interface SettingsRepository : FlightRecorderManager {
     val isUnlockWithBiometricsEnabledFlow: Flow<Boolean>
 
     /**
+     * Whether system device-credential (PIN, pattern, or password) unlocking is enabled for the
+     * current user.
+     */
+    val isUnlockWithDeviceCredentialEnabled: Boolean
+
+    /**
+     * Emits updates whenever there is a change in the user status for system device-credential
+     * unlocking.
+     */
+    val isUnlockWithDeviceCredentialEnabledFlow: Flow<Boolean>
+
+    /**
      * Emits whether the current user should be asked to turn biometric unlock back on after
      * logging in again.
      */
@@ -321,6 +333,12 @@ interface SettingsRepository : FlightRecorderManager {
      * user's vault.
      */
     suspend fun setupBiometricsKey(cipher: Cipher): BiometricsKeyResult
+
+    /**
+     * Stores the encrypted user key protected by the system device credential (PIN, pattern, or
+     * password), reusing the existing Keystore-backed unlock key storage.
+     */
+    suspend fun setupDeviceCredentialKey(cipher: Cipher): BiometricsKeyResult
 
     /**
      * Stores the given PIN, allowing it to be used to unlock the current user's vault.

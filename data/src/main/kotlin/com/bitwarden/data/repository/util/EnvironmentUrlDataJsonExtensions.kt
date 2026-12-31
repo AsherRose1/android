@@ -17,6 +17,7 @@ fun EnvironmentUrlDataJson.toEnvironmentUrls(): Environment =
             -> Environment.Prod.Eu
 
         EnvironmentUrlDataJson.DEFAULT_FED_RAMP -> Environment.Prod.FedRamp
+        EnvironmentUrlDataJson.DEFAULT_VAULTWARDEN -> Environment.Prod.Vaultwarden
         else -> Environment.SelfHosted(environmentUrlData = this)
     }
 
