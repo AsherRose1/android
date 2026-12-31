@@ -242,7 +242,6 @@ class AppearanceViewModelTest : BaseViewModelTest() {
             DEFAULT_STATE.copy(
                 themeColorSource = ThemeColorSource.MANUAL_SEED,
                 customThemeSeedColor = crimson,
-                customSeedHexInput = "#DC2626",
                 isCustomSeedHexInvalid = false,
                 dialogState = null,
             ),
@@ -264,7 +263,6 @@ class AppearanceViewModelTest : BaseViewModelTest() {
             DEFAULT_STATE.copy(
                 themeColorSource = ThemeColorSource.MANUAL_SEED,
                 customThemeSeedColor = 0xFFFF5500.toInt(),
-                customSeedHexInput = "#FF5500",
                 isCustomSeedHexInvalid = false,
                 dialogState = null,
             ),
@@ -329,33 +327,6 @@ class AppearanceViewModelTest : BaseViewModelTest() {
 
     @Suppress("MaxLineLength")
     @Test
-    fun `DynamicColorsToggle should update state and set themeColorSource to DEFAULT when disabled`() =
-        runTest {
-            val viewModel = createViewModel()
-                .also { it.trySendAction(AppearanceAction.DynamicColorsToggle(false)) }
-            assertEquals(
-                DEFAULT_STATE.copy(
-                    isDynamicColorsEnabled = false,
-                    themeColorSource = ThemeColorSource.DEFAULT,
-                ),
-                viewModel.stateFlow.value,
-            )
-            verify { mockSettingsRepository.themeColorSource = ThemeColorSource.DEFAULT }
-        }
-
-    @Test
-    fun `DynamicColorsToggle should update state to show dialog when enabled`() = runTest {
-        val viewModel = createViewModel()
-            .also { it.trySendAction(AppearanceAction.DynamicColorsToggle(true)) }
-        assertEquals(
-            DEFAULT_STATE.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors),
-            viewModel.stateFlow.value,
-        )
-        verify(exactly = 0) { mockSettingsRepository.themeColorSource = any() }
-    }
-
-    @Suppress("MaxLineLength")
-    @Test
     fun `ConfirmEnableDynamicColorsClick should update state and set themeColorSource to WALLPAPER`() =
         runTest {
             val viewModel = createViewModel(
@@ -402,9 +373,6 @@ class AppearanceViewModelTest : BaseViewModelTest() {
             isDynamicColorsEnabled = false,
             themeColorSource = ThemeColorSource.DEFAULT,
             customThemeSeedColor = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
-            customSeedHexInput = CustomThemeColorHelper.formatHexColor(
-                CustomThemeColorHelper.DEFAULT_SEED_ARGB,
-            ),
             isCustomSeedHexInvalid = false,
             isOledBlackEnabled = false,
             dialogState = null,

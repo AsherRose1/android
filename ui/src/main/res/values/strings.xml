@@ -170,7 +170,6 @@
     <string name="unlock_with_pin">Secure PIN</string>
     <string name="unlock_with_pin_description">Unlock with a PIN</string>
     <string name="duress_pin">Duress PIN</string>
-    <string name="duress_pin_description">Entering this PIN at the Secure PIN screen immediately logs out and clears local data without affecting your server vault.</string>
     <string name="set_duress_pin">Set duress PIN</string>
     <string name="set_duress_pin_description">Enter a separate PIN of at least 4 digits. Entering it at the Secure PIN screen will immediately log out and clear local keys and vault data.</string>
     <string name="confirm_duress_pin">Confirm duress PIN</string>
@@ -610,13 +609,11 @@ Scanning will happen automatically.</string>
     <string name="numbers_zero_to_nine">Numbers (0 to 9)</string>
     <string name="special_characters">Special characters (!@#$%^&amp;*)</string>
     <string name="custom_special_characters">Custom special characters</string>
-    <string name="custom_special_characters_description">Symbols only (letters, numbers, and spaces are removed). Leave blank for default (!@#$%^&amp;*).</string>
     <string name="generator_character_count">%1$d characters</string>
     <string name="symbols">Symbols</string>
     <string name="using_custom_symbols">Using: %1$s</string>
     <string name="reset_to_default">Reset to default</string>
     <string name="custom_symbols_low_variety_warning">Fewer than 3 symbols reduces password variety.</string>
-    <string name="passphrase_total_characters">Total characters: %1$d</string>
     <string name="filter_by_vault">Filter items by vault</string>
     <string name="all_vaults">All vaults</string>
     <string name="vaults">Vaults</string>
@@ -1501,9 +1498,6 @@ Do you want to switch to this account?</string>
     <string name="remove_desktop_app">Remove desktop app</string>
     <string name="remove_desktop_app_format">Remove desktop app %1$s</string>
     <string name="this_pairing_cant_be_read">This pairing can’t be read. Remove it, then pair the app again on the Bitwarden desktop app.</string>
-    <string name="theme_color_source">Theme colors</string>
-    <string name="theme_color_source_description">Choose Steward default colors, wallpaper dynamic colors, or a custom accent seed.</string>
-    <string name="theme_color_source_description_no_wallpaper">Choose Steward default colors or a custom accent seed. Wallpaper dynamic colors require Android 12 or higher.</string>
     <string name="theme_color_source_default">Default</string>
     <string name="theme_color_source_wallpaper">Wallpaper</string>
     <string name="theme_color_source_manual">Custom seed</string>

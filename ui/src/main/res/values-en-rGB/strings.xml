@@ -1452,9 +1452,6 @@ any issues.</string>
     <string name="having_trouble_get_help">Having trouble? Get help</string>
     <string name="text_to_share_required">Text to share (required)</string>
     <string name="invalid_app_pairing">Invalid app pairing</string>
-    <string name="theme_color_source">Theme colours</string>
-    <string name="theme_color_source_description">Choose Steward default colours, wallpaper dynamic colours, or a custom accent seed.</string>
-    <string name="theme_color_source_description_no_wallpaper">Choose Steward default colours or a custom accent seed. Wallpaper dynamic colours require Android 12 or higher.</string>
     <string name="theme_color_source_default">Default</string>
     <string name="theme_color_source_wallpaper">Wallpaper</string>
     <string name="theme_color_source_manual">Custom seed</string>

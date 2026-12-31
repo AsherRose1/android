@@ -18,7 +18,6 @@ import com.x8bit.bitwarden.data.auth.repository.AuthRepository
 import com.x8bit.bitwarden.data.auth.repository.model.LogoutReason
 import com.x8bit.bitwarden.data.auth.repository.model.PolicyInformation
 import com.x8bit.bitwarden.data.auth.repository.model.UserFingerprintResult
-import com.x8bit.bitwarden.data.auth.repository.model.ValidatePinResult
 import com.x8bit.bitwarden.data.auth.repository.util.policyInformation
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.FirstTimeActionManager
@@ -42,7 +41,6 @@ import javax.inject.Inject
 
 private const val KEY_STATE = "state"
 private const val MINUTES_PER_HOUR = 60
-private const val MIN_DURESS_PIN_LENGTH = 4
 
 /**
  * View model for the account security screen.
@@ -73,9 +71,6 @@ class AccountSecurityViewModel @Inject constructor(
                     authRepository.isBiometricIntegrityValid(userId = userId),
             isUnlockWithPasswordEnabled = userState.activeAccount.hasMasterPassword,
             isUnlockWithPinEnabled = settingsRepository.isUnlockWithPinEnabled,
-            isDuressPinEnabled = settingsRepository.isDuressPinEnabled,
-            isPasswordOnRestartRequiredWithPin =
-                settingsRepository.isPasswordOnRestartRequiredWithPin,
             isManageDevicesEnabled = featureFlagManager.getFeatureFlag(FlagKey.ManageDevices),
             shouldShowEnableAuthenticatorSync = isBuildVersionAtLeast(Build.VERSION_CODES.S),
             userId = userId,
@@ -158,16 +153,6 @@ class AccountSecurityViewModel @Inject constructor(
             .onEach(::sendAction)
             .launchIn(viewModelScope)
 
-        settingsRepository
-            .isDuressPinEnabledFlow
-            .map {
-                AccountSecurityAction.Internal.DuressPinLockUpdate(
-                    isDuressPinEnabled = it,
-                )
-            }
-            .onEach(::sendAction)
-            .launchIn(viewModelScope)
-
         featureFlagManager
             .getFeatureFlagFlow(FlagKey.ManageDevices)
             .map { AccountSecurityAction.Internal.ManageDevicesFlagUpdateReceive(it) }
@@ -219,8 +204,6 @@ class AccountSecurityViewModel @Inject constructor(
         }
 
         is AccountSecurityAction.UnlockWithPinToggle -> handleUnlockWithPinToggle(action)
-        AccountSecurityAction.DuressPinToggleDisabled -> handleDuressPinToggleDisabled()
-        is AccountSecurityAction.DuressPinSubmit -> handleDuressPinSubmit(action)
         is AccountSecurityAction.PushNotificationConfirm -> handlePushNotificationConfirm()
         is AccountSecurityAction.Internal -> handleInternalAction(action)
         AccountSecurityAction.UnlockActionCardCtaClick -> handleUnlockCardCtaClick()
@@ -440,8 +423,6 @@ class AccountSecurityViewModel @Inject constructor(
                 mutableStateFlow.update {
                     it.copy(
                         isUnlockWithPinEnabled = false,
-                        isDuressPinEnabled = false,
-                        isPasswordOnRestartRequiredWithPin = false,
                     )
                 }
                 settingsRepository.clearUnlockPin()
@@ -475,8 +456,6 @@ class AccountSecurityViewModel @Inject constructor(
                             isUnlockWithPinEnabled = true,
                             isUnlockWithBiometricsEnabled = false,
                             isUnlockWithDeviceCredentialEnabled = false,
-                            isPasswordOnRestartRequiredWithPin =
-                                pinState.shouldRequireMasterPasswordOnRestart,
                         )
                     }
                     dismissUnlockNotificationBadge()
@@ -485,42 +464,7 @@ class AccountSecurityViewModel @Inject constructor(
         }
     }
 
-    private fun handleDuressPinToggleDisabled() {
-        settingsRepository.clearDuressPin()
-        mutableStateFlow.update { it.copy(isDuressPinEnabled = false) }
-    }
 
-    private fun handleDuressPinSubmit(action: AccountSecurityAction.DuressPinSubmit) {
-        if (action.pin.length < MIN_DURESS_PIN_LENGTH) {
-            mutableStateFlow.update {
-                it.copy(
-                    dialog = AccountSecurityDialog.Error(
-                        title = BitwardenString.an_error_has_occurred.asText(),
-                        message = BitwardenString.generic_error_message.asText(),
-                    ),
-                )
-            }
-            return
-        }
-        mutableStateFlow.update {
-            it.copy(dialog = AccountSecurityDialog.Loading(BitwardenString.saving.asText()))
-        }
-        viewModelScope.launch {
-            val result = when (val validation = authRepository.validatePinUserKey(action.pin)) {
-                is ValidatePinResult.Success -> {
-                    if (validation.isValid) {
-                        DuressPinSaveResult.SameAsSecurePin
-                    } else {
-                        settingsRepository.storeDuressPin(pin = action.pin)
-                        DuressPinSaveResult.Success
-                    }
-                }
-
-                is ValidatePinResult.Error -> DuressPinSaveResult.Error
-            }
-            sendAction(AccountSecurityAction.Internal.DuressPinSaveResultReceive(result = result))
-        }
-    }
 
     private fun handleManageDevicesClick() {
         sendEvent(AccountSecurityEvent.NavigateToManageDevices)
@@ -560,14 +504,6 @@ class AccountSecurityViewModel @Inject constructor(
                 handlePinProtectedLockUpdate(action)
             }
 
-            is AccountSecurityAction.Internal.DuressPinLockUpdate -> {
-                handleDuressPinLockUpdate(action)
-            }
-
-            is AccountSecurityAction.Internal.DuressPinSaveResultReceive -> {
-                handleDuressPinSaveResultReceive(action)
-            }
-
             is AccountSecurityAction.Internal.RemovePinPolicyUpdateReceive -> {
                 handleRemovePinPolicyUpdate(action)
             }
@@ -598,52 +534,7 @@ class AccountSecurityViewModel @Inject constructor(
         }
     }
 
-    private fun handleDuressPinLockUpdate(
-        action: AccountSecurityAction.Internal.DuressPinLockUpdate,
-    ) {
-        mutableStateFlow.update {
-            it.copy(
-                isDuressPinEnabled = action.isDuressPinEnabled,
-            )
-        }
-    }
 
-    private fun handleDuressPinSaveResultReceive(
-        action: AccountSecurityAction.Internal.DuressPinSaveResultReceive,
-    ) {
-        when (action.result) {
-            DuressPinSaveResult.Success -> {
-                mutableStateFlow.update {
-                    it.copy(
-                        dialog = null,
-                        isDuressPinEnabled = true,
-                    )
-                }
-            }
-
-            DuressPinSaveResult.SameAsSecurePin -> {
-                mutableStateFlow.update {
-                    it.copy(
-                        dialog = AccountSecurityDialog.Error(
-                            title = BitwardenString.an_error_has_occurred.asText(),
-                            message = BitwardenString.duress_pin_same_as_secure_pin.asText(),
-                        ),
-                    )
-                }
-            }
-
-            DuressPinSaveResult.Error -> {
-                mutableStateFlow.update {
-                    it.copy(
-                        dialog = AccountSecurityDialog.Error(
-                            title = BitwardenString.an_error_has_occurred.asText(),
-                            message = BitwardenString.generic_error_message.asText(),
-                        ),
-                    )
-                }
-            }
-        }
-    }
 
     private fun hanleBiometricUnlockUpdate(
         action: AccountSecurityAction.Internal.BiometricLockUpdate,
@@ -695,8 +586,6 @@ class AccountSecurityViewModel @Inject constructor(
                         isUnlockWithBiometricsEnabled = true,
                         isUnlockWithDeviceCredentialEnabled = false,
                         isUnlockWithPinEnabled = false,
-                        isDuressPinEnabled = false,
-                        isPasswordOnRestartRequiredWithPin = false,
                     )
                 }
             }
@@ -723,8 +612,6 @@ class AccountSecurityViewModel @Inject constructor(
                         isUnlockWithBiometricsEnabled = false,
                         isUnlockWithDeviceCredentialEnabled = true,
                         isUnlockWithPinEnabled = false,
-                        isDuressPinEnabled = false,
-                        isPasswordOnRestartRequiredWithPin = false,
                     )
                 }
             }
@@ -802,8 +689,6 @@ data class AccountSecurityState(
     val isUnlockWithDeviceCredentialEnabled: Boolean = false,
     val isUnlockWithPasswordEnabled: Boolean,
     val isUnlockWithPinEnabled: Boolean,
-    val isDuressPinEnabled: Boolean = false,
-    val isPasswordOnRestartRequiredWithPin: Boolean = false,
     val isManageDevicesEnabled: Boolean,
     val shouldShowEnableAuthenticatorSync: Boolean,
     val userId: String,
@@ -1138,17 +1023,7 @@ sealed class AccountSecurityAction {
         val unlockWithPinState: UnlockWithPinState,
     ) : AccountSecurityAction()
 
-    /**
-     * User toggled the duress PIN switch to off.
-     */
-    data object DuressPinToggleDisabled : AccountSecurityAction()
 
-    /**
-     * User submitted a new duress PIN to validate and store.
-     */
-    data class DuressPinSubmit(
-        val pin: String,
-    ) : AccountSecurityAction()
 
     /**
      * User has dismissed the unlock action card.
@@ -1226,19 +1101,7 @@ sealed class AccountSecurityAction {
             val isPinProtected: Boolean,
         ) : Internal()
 
-        /**
-         * The user's duress PIN status has been updated.
-         */
-        data class DuressPinLockUpdate(
-            val isDuressPinEnabled: Boolean,
-        ) : Internal()
 
-        /**
-         * A duress PIN validation and save operation completed.
-         */
-        data class DuressPinSaveResultReceive(
-            val result: DuressPinSaveResult,
-        ) : Internal()
 
         /**
          * The manage devices feature flag has been updated.
@@ -1249,11 +1112,3 @@ sealed class AccountSecurityAction {
     }
 }
 
-/**
- * Outcome of validating and saving a duress PIN.
- */
-sealed interface DuressPinSaveResult {
-    data object Success : DuressPinSaveResult
-    data object SameAsSecurePin : DuressPinSaveResult
-    data object Error : DuressPinSaveResult
-}

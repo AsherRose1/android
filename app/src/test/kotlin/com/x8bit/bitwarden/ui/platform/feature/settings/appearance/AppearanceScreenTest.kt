@@ -303,9 +303,6 @@ private val DEFAULT_STATE = AppearanceState(
     isDynamicColorsSupported = true,
     themeColorSource = ThemeColorSource.DEFAULT,
     customThemeSeedColor = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
-    customSeedHexInput = CustomThemeColorHelper.formatHexColor(
-        CustomThemeColorHelper.DEFAULT_SEED_ARGB,
-    ),
     isCustomSeedHexInvalid = false,
     isOledBlackEnabled = false,
     dialogState = null,

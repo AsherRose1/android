@@ -1797,22 +1797,8 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
     }
 
     @Test
-    fun `secure PIN row should look the same with duress enabled or disabled`() {
-        mutableStateFlow.update {
-            it.copy(
-                isUnlockWithPinEnabled = true,
-                isDuressPinEnabled = false,
-            )
-        }
-        composeTestRule.onNodeWithTag("SecurePinRow").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("UnlockWithDuressPinSwitch").assertDoesNotExist()
-
-        mutableStateFlow.update {
-            it.copy(
-                isUnlockWithPinEnabled = true,
-                isDuressPinEnabled = true,
-            )
-        }
+    fun `secure PIN row should never expose a separate duress switch`() {
+        mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = true) }
         composeTestRule.onNodeWithTag("SecurePinRow").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("UnlockWithDuressPinSwitch").assertDoesNotExist()
     }
