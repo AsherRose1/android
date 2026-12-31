@@ -134,7 +134,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
         )
 
         composeTestRule
-            .onNodeWithTag("PassphraseTotalLengthLabel")
+            .onNodeWithTag("GeneratedValueLengthLabel")
             .assertDoesNotExist()
 
         updateState(
@@ -145,10 +145,9 @@ class GeneratorScreenTest : BitwardenComposeTest() {
         )
 
         composeTestRule
-            .onNodeWithTag("PassphraseTotalLengthLabel")
-            .performScrollTo()
+            .onNodeWithTag("GeneratedValueLengthLabel")
             .assertIsDisplayed()
-            .assertTextEquals("Total characters: 19")
+            .assertTextEquals("19 characters")
 
         updateState(
             DEFAULT_STATE.copy(
@@ -161,14 +160,13 @@ class GeneratorScreenTest : BitwardenComposeTest() {
         )
 
         composeTestRule
-            .onNodeWithTag("PassphraseTotalLengthLabel")
-            .performScrollTo()
+            .onNodeWithTag("GeneratedValueLengthLabel")
             .assertIsDisplayed()
-            .assertTextEquals("Total characters: 22")
+            .assertTextEquals("22 characters")
     }
 
     @Test
-    fun `custom special characters input is shown only when special characters are enabled`() {
+    fun `symbols row is shown only when special characters are enabled`() {
         updateState(
             DEFAULT_STATE.copy(
                 selectedType = GeneratorState.MainType.Password(
@@ -176,9 +174,9 @@ class GeneratorScreenTest : BitwardenComposeTest() {
                 ),
             ),
         )
-
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule
-            .onNodeWithTag("CustomSpecialCharactersInput")
+            .onNodeWithTag("CustomSpecialCharactersRow")
             .assertDoesNotExist()
 
         updateState(
@@ -189,11 +187,41 @@ class GeneratorScreenTest : BitwardenComposeTest() {
                 ),
             ),
         )
-
         composeTestRule
-            .onNodeWithTag("CustomSpecialCharactersInput")
+            .onNodeWithTag("CustomSpecialCharactersRow")
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun `symbols dialog should send change only on save`() {
+        updateState(
+            DEFAULT_STATE.copy(
+                selectedType = GeneratorState.MainType.Password(
+                    useSpecialChars = true,
+                    customSpecialChars = "",
+                ),
+            ),
+        )
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("CustomSpecialCharactersRow").performScrollTo().performClick()
+        composeTestRule
+            .onNodeWithTag("CustomSpecialCharactersDialogInput")
+            .performTextInput("-_+")
+
+        verify(exactly = 0) {
+            viewModel.trySendAction(
+                GeneratorAction.MainType.Password.CustomSpecialCharsChange(any()),
+            )
+        }
+
+        composeTestRule.onNodeWithTag("SaveCustomSymbolsButton").performClick()
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(
+                GeneratorAction.MainType.Password.CustomSpecialCharsChange("-_+"),
+            )
+        }
     }
 
     @Test
