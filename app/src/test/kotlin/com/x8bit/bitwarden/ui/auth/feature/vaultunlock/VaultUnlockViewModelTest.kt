@@ -996,7 +996,7 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
         resultFlow.tryEmit(VaultUnlockResult.GenericError(error = error))
 
         assertEquals(
-            initialState.copy(dialog = null),
+            initialState.copy(dialog = null, input = ""),
             viewModel.stateFlow.value,
         )
         coVerify {
@@ -1164,7 +1164,7 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
         resultFlow.tryEmit(VaultUnlockResult.GenericError(error = error))
 
         assertEquals(
-            initialState.copy(dialog = null),
+            initialState.copy(dialog = null, input = ""),
             viewModel.stateFlow.value,
         )
         coVerify {

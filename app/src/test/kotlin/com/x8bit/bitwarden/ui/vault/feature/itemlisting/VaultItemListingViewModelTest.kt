@@ -6891,12 +6891,7 @@ class VaultItemListingViewModelTest : BaseViewModelTest() {
         every {
             settingsRepository.excludedAutofillCipherIds
         } returns setOf(requireNotNull(excludedCipher.id))
-        coEvery {
-            cipherMatchingManager.filterCiphersForMatches(
-                cipherListViews = listOf(includedCipher),
-                matchUri = "mockOrigin",
-            )
-        } returns listOf(includedCipher)
+        mockFilteredCiphers = listOf(includedCipher)
         mutableVaultDataStateFlow.value = DataState.Loaded(
             VaultData(
                 decryptCipherListResult = createMockDecryptCipherListResult(

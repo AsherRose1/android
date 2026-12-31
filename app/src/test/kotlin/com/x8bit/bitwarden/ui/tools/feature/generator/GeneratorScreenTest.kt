@@ -349,7 +349,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
 
         composeTestRule
             .onAllNodesWithContentDescription(label = "More options")
-            .onFirst()
+            .onLast()
             .assertIsDisplayed()
     }
 

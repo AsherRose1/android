@@ -1676,6 +1676,10 @@ class VaultSyncManagerTest {
         every {
             settingsDiskSource.storeLastSyncTime(userId = any(), lastSyncTime = any())
         } just runs
+        coEvery {
+            vaultDiskSource.replaceVaultData(userId = any(), vault = any())
+        } just runs
+        coEvery { vaultDiskSource.deleteVaultData(userId = any()) } just runs
         val syncResponse = createMockSyncResponse(number = 1)
         coEvery { syncService.sync() } coAnswers {
             // Active user switches to mockId-2 while mockId-1's sync is in flight,
@@ -1702,6 +1706,10 @@ class VaultSyncManagerTest {
         every {
             settingsDiskSource.storeLastSyncTime(userId = any(), lastSyncTime = any())
         } just runs
+        coEvery {
+            vaultDiskSource.replaceVaultData(userId = any(), vault = any())
+        } just runs
+        coEvery { vaultDiskSource.deleteVaultData(userId = any()) } just runs
         coEvery { syncService.sync() } returns createMockSyncResponse(number = 1).asSuccess()
         coEvery {
             vaultDiskSource.replaceVaultData(userId = "mockId-1", vault = any())
