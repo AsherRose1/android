@@ -6879,23 +6879,22 @@ class VaultItemListingViewModelTest : BaseViewModelTest() {
     fun `credential creation listing should omit ciphers excluded from autofill`() = runTest {
         val includedCipher = createMockCipherListView(number = 1)
         val excludedCipher = createMockCipherListView(number = 2)
-        val createCredentialRequest = mockk<CreateCredentialRequest> {
-            every { providerRequest.callingRequest.origin } returns "https://example.com"
-            every { callingAppInfo.packageName } returns "com.example.app"
-            every { userId } returns DEFAULT_USER_STATE.activeUserId
-        }
-        every {
-            specialCircumstanceManager.specialCircumstance
-        } returns SpecialCircumstance.ProviderCreateCredential(
-            createCredentialRequest = createCredentialRequest,
-        )
+        val createCredentialRequest = createMockCreateCredentialRequest(number = 1)
+        specialCircumstanceManager.specialCircumstance =
+            SpecialCircumstance.ProviderCreateCredential(
+                createCredentialRequest = createCredentialRequest,
+            )
+        coEvery {
+            originManager.validateOrigin(any(), any())
+        } returns ValidateOriginResult.Success(null)
+        setupFido2CreateRequest()
         every {
             settingsRepository.excludedAutofillCipherIds
         } returns setOf(requireNotNull(excludedCipher.id))
         coEvery {
             cipherMatchingManager.filterCiphersForMatches(
                 cipherListViews = listOf(includedCipher),
-                matchUri = "https://example.com",
+                matchUri = "mockOrigin",
             )
         } returns listOf(includedCipher)
         mutableVaultDataStateFlow.value = DataState.Loaded(

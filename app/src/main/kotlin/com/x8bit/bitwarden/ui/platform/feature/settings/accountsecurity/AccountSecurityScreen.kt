@@ -328,6 +328,7 @@ fun AccountSecurityScreen(
                     PinInputDialog(
                         onCancelClick = { showSetPinDialog = false },
                         onDismissRequest = { showSetPinDialog = false },
+                        isPinCreation = true,
                         onSubmitClick = { submittedPin ->
                             showSetPinDialog = false
                             if (state.isUnlockWithPasswordEnabled) {
@@ -347,7 +348,9 @@ fun AccountSecurityScreen(
                 }
                 pendingSetPin?.let { pin ->
                     BitwardenTwoButtonDialog(
-                        title = stringResource(id = BitwardenString.unlock_with_pin),
+                        title = stringResource(
+                            id = BitwardenString.require_master_password_on_app_restart,
+                        ),
                         message = stringResource(
                             id = BitwardenString.pin_require_master_password_restart,
                         ),

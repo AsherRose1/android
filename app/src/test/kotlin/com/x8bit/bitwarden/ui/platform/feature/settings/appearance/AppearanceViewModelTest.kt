@@ -202,6 +202,7 @@ class AppearanceViewModelTest : BaseViewModelTest() {
 
     @Test
     fun `hidden black background setting should be retained in light theme`() = runTest {
+        mutableIsOledBlackEnabledFlow.value = true
         val viewModel = createViewModel(
             DEFAULT_STATE.copy(theme = AppTheme.DARK, isOledBlackEnabled = true),
         )
@@ -276,6 +277,7 @@ class AppearanceViewModelTest : BaseViewModelTest() {
 
     @Test
     fun `saving an invalid hex should keep the previous color`() = runTest {
+        mutableThemeColorSourceFlow.value = ThemeColorSource.MANUAL_SEED
         val viewModel = createViewModel(
             DEFAULT_STATE.copy(
                 themeColorSource = ThemeColorSource.MANUAL_SEED,

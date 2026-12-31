@@ -1962,7 +1962,10 @@ class SettingsRepositoryTest {
             userId = user2,
             cipherIds = setOf("user2-cipher"),
         )
-        fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(activeUserId = user1)
+        fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(
+            activeUserId = user1,
+            accounts = mapOf(user1 to MOCK_ACCOUNT),
+        )
 
         settingsRepository.setCipherExcludedFromAutofill(cipherId = "cipher-1", excluded = true)
         assertEquals(setOf("cipher-1"), settingsRepository.excludedAutofillCipherIds)

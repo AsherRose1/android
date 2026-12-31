@@ -1670,6 +1670,12 @@ class VaultSyncManagerTest {
                 "mockId-2" to otherAccount,
             ),
         )
+        coEvery {
+            vaultSdkSource.initializeOrganizationCrypto(userId = any(), request = any())
+        } returns InitializeCryptoResult.Success.asSuccess()
+        every {
+            settingsDiskSource.storeLastSyncTime(userId = any(), lastSyncTime = any())
+        } just runs
         val syncResponse = createMockSyncResponse(number = 1)
         coEvery { syncService.sync() } coAnswers {
             // Active user switches to mockId-2 while mockId-1's sync is in flight,
@@ -1690,6 +1696,12 @@ class VaultSyncManagerTest {
     @Test
     fun `user removed during replaceVaultData should have vault data deleted`() = runTest {
         fakeAuthDiskSource.userState = MOCK_USER_STATE
+        coEvery {
+            vaultSdkSource.initializeOrganizationCrypto(userId = any(), request = any())
+        } returns InitializeCryptoResult.Success.asSuccess()
+        every {
+            settingsDiskSource.storeLastSyncTime(userId = any(), lastSyncTime = any())
+        } just runs
         coEvery { syncService.sync() } returns createMockSyncResponse(number = 1).asSuccess()
         coEvery {
             vaultDiskSource.replaceVaultData(userId = "mockId-1", vault = any())

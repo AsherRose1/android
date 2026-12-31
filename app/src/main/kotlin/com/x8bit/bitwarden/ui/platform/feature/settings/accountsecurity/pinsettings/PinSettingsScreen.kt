@@ -84,6 +84,7 @@ fun PinSettingsScreen(
         PinInputDialog(
             onCancelClick = { showChangePinDialog = false },
             onDismissRequest = { showChangePinDialog = false },
+            isPinCreation = true,
             onSubmitClick = { submittedPin ->
                 showChangePinDialog = false
                 if (state.isUnlockWithPasswordEnabled) {
