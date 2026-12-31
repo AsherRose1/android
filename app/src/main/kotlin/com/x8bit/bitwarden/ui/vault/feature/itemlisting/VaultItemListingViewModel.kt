@@ -2927,10 +2927,9 @@ class VaultItemListingViewModel @AssistedInject constructor(
     /**
      * Takes the given vault data and filters it for autofill if necessary.
      */
-    private suspend fun DataState<VaultData>.filterForAutofillIfNecessary(): DataState<VaultData> {
-        val autofillSelectionData = state.autofillSelectionData ?: return this
+    private fun DataState<VaultData>.filterOutExcludedAutofillCiphers(): DataState<VaultData> {
         val excludedIds = settingsRepository.excludedAutofillCipherIds
-        val eligibleData = if (excludedIds.isEmpty()) {
+        return if (excludedIds.isEmpty()) {
             this
         } else {
             this.map { vaultData ->
@@ -2942,6 +2941,11 @@ class VaultItemListingViewModel @AssistedInject constructor(
                 )
             }
         }
+    }
+
+    private suspend fun DataState<VaultData>.filterForAutofillIfNecessary(): DataState<VaultData> {
+        val autofillSelectionData = state.autofillSelectionData ?: return this
+        val eligibleData = filterOutExcludedAutofillCiphers()
         return when (autofillSelectionData.type) {
             AutofillSelectionData.Type.CARD -> {
                 eligibleData.map { vaultData ->
@@ -2995,7 +2999,7 @@ class VaultItemListingViewModel @AssistedInject constructor(
     @Suppress("MaxLineLength")
     private suspend fun DataState<VaultData>.filterForCredentialCreationIfNecessary(): DataState<VaultData> {
         val request = state.createCredentialRequest ?: return this
-        return this.map { vaultData ->
+        return filterOutExcludedAutofillCiphers().map { vaultData ->
             val matchUri = request.providerRequest.callingRequest.origin
                 ?: request.callingAppInfo.packageName.toAndroidAppUriString()
 

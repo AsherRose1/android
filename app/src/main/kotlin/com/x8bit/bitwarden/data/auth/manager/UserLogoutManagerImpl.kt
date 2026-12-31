@@ -94,6 +94,8 @@ internal class UserLogoutManagerImpl(
         val encryptedPin = authDiskSource.getEncryptedPin(userId = userId)
         val pinLength = authDiskSource.getPinLength(userId = userId)
         val duressPinHash = authDiskSource.getDuressPinHash(userId = userId)
+        val excludedAutofillCipherIds = authDiskSource
+            .getExcludedAutofillCipherIds(userId = userId)
         val pinProtectedUserKey = authDiskSource.getPinProtectedUserKey(userId = userId)
         val ephemeralPinProtectedUserKeyEnvelope = authDiskSource
             .getEphemeralPinProtectedUserKeyEnvelope(userId = userId)
@@ -128,6 +130,10 @@ internal class UserLogoutManagerImpl(
             storeEncryptedPin(userId = userId, encryptedPin = encryptedPin)
             storePinLength(userId = userId, pinLength = pinLength)
             storeDuressPinHash(userId = userId, duressPinHash = duressPinHash)
+            storeExcludedAutofillCipherIds(
+                userId = userId,
+                cipherIds = excludedAutofillCipherIds,
+            )
             storePinProtectedUserKey(userId = userId, pinProtectedUserKey = pinProtectedUserKey)
             storeEphemeralPinProtectedUserKeyEnvelope(
                 userId = userId,
