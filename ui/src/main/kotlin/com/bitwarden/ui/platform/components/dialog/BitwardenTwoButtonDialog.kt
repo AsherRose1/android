@@ -31,6 +31,7 @@ import com.bitwarden.ui.platform.components.button.BitwardenTextButton
 import com.bitwarden.ui.platform.components.dialog.model.BitwardenTwoButtonDialogData
 import com.bitwarden.ui.platform.components.dialog.util.maxDialogHeight
 import com.bitwarden.ui.platform.components.dialog.util.maxDialogWidth
+import com.bitwarden.ui.platform.components.dialog.util.oledDialogBorder
 import com.bitwarden.ui.platform.components.divider.BitwardenHorizontalDivider
 import com.bitwarden.ui.platform.theme.BitwardenTheme
 
@@ -175,7 +176,8 @@ fun BitwardenTwoButtonDialog(
                 .background(
                     color = BitwardenTheme.colorScheme.background.primary,
                     shape = BitwardenTheme.shapes.dialog,
-                ),
+                )
+                .oledDialogBorder(),
             horizontalAlignment = Alignment.End,
         ) {
             Spacer(modifier = Modifier.height(24.dp))

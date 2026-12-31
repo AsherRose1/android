@@ -93,6 +93,7 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
@@ -223,6 +224,13 @@ class VaultViewModel @Inject constructor(
         settingsRepository
             .isIconLoadingDisabledFlow
             .map { VaultAction.Internal.IconLoadingSettingReceive(it) }
+            .onEach(::sendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepository
+            .excludedAutofillCipherIdsFlow
+            .drop(1)
+            .map { VaultAction.Internal.AutofillExclusionUpdateReceive }
             .onEach(::sendAction)
             .launchIn(viewModelScope)
 
@@ -952,6 +960,14 @@ class VaultViewModel @Inject constructor(
             is ListingItemOverflowAction.VaultAction.UnarchiveClick -> {
                 handleUnarchiveClick(overflowAction)
             }
+
+            is ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick -> {
+                handleExcludeFromAutofillClick(cipherId = overflowAction.cipherId, excluded = true)
+            }
+
+            is ListingItemOverflowAction.VaultAction.IncludeInAutofillClick -> {
+                handleExcludeFromAutofillClick(cipherId = overflowAction.cipherId, excluded = false)
+            }
         }
     }
 
@@ -1183,6 +1199,29 @@ class VaultViewModel @Inject constructor(
         }
     }
 
+    private fun handleExcludeFromAutofillClick(
+        cipherId: String,
+        excluded: Boolean,
+    ) {
+        settingsRepository.setCipherExcludedFromAutofill(
+            cipherId = cipherId,
+            excluded = excluded,
+        )
+        updateViewState(
+            vaultData = vaultRepository.vaultDataStateFlow.value,
+            validTotpIds = state.validTotpIds,
+        )
+        sendEvent(
+            VaultEvent.ShowSnackbar(
+                message = if (excluded) {
+                    BitwardenString.excluded_from_autofill_snackbar.asText()
+                } else {
+                    BitwardenString.included_in_autofill_snackbar.asText()
+                },
+            ),
+        )
+    }
+
     private fun handleUnarchiveClick(action: ListingItemOverflowAction.VaultAction.UnarchiveClick) {
         mutableStateFlow.update {
             it.copy(
@@ -1234,6 +1273,13 @@ class VaultViewModel @Inject constructor(
             is VaultAction.Internal.IconLoadingSettingReceive -> handleIconLoadingSettingReceive(
                 action,
             )
+
+            VaultAction.Internal.AutofillExclusionUpdateReceive -> {
+                updateViewState(
+                    vaultData = vaultRepository.vaultDataStateFlow.value,
+                    validTotpIds = state.validTotpIds,
+                )
+            }
 
             is VaultAction.Internal.OverflowValidatePasswordResultReceive -> {
                 handleOverflowValidatePasswordResultReceive(action)
@@ -1730,6 +1776,7 @@ class VaultViewModel @Inject constructor(
                             validTotpIds = validTotpIds,
                             isNewItemTypesEnabled = state.isNewItemTypesEnabled,
                             isVfo1FoundationEnabled = state.isVfo1FoundationEnabled,
+                            excludedAutofillCipherIds = settingsRepository.excludedAutofillCipherIds,
                         ),
                         dialog = VaultState.DialogState.SyncError(
                             title = BitwardenString.vault_sync_unsuccessful.asText(),
@@ -1815,6 +1862,7 @@ class VaultViewModel @Inject constructor(
                     validTotpIds = validTotpIds,
                     isNewItemTypesEnabled = state.isNewItemTypesEnabled,
                     isVfo1FoundationEnabled = state.isVfo1FoundationEnabled,
+                    excludedAutofillCipherIds = settingsRepository.excludedAutofillCipherIds,
                 ),
                 dialog = dialog,
                 isRefreshing = false,
@@ -1875,6 +1923,7 @@ class VaultViewModel @Inject constructor(
                     validTotpIds = validTotpIds,
                     isNewItemTypesEnabled = state.isNewItemTypesEnabled,
                     isVfo1FoundationEnabled = state.isVfo1FoundationEnabled,
+                    excludedAutofillCipherIds = settingsRepository.excludedAutofillCipherIds,
                 ),
                 validTotpIds = validTotpIds.toImmutableSet(),
             )
@@ -3082,6 +3131,11 @@ sealed class VaultAction {
         data class IconLoadingSettingReceive(
             val isIconLoadingDisabled: Boolean,
         ) : Internal()
+
+        /**
+         * Indicates that the local excluded-from-autofill cipher set has changed.
+         */
+        data object AutofillExclusionUpdateReceive : Internal()
 
         /**
          * Indicates that the there is not internet connection.

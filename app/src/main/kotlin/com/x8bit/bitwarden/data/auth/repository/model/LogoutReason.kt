@@ -91,4 +91,9 @@ sealed class LogoutReason {
      * Indicates that the logout is happening because the left the organization.
      */
     data object LeftOrganization : LogoutReason()
+
+    /**
+     * Indicates that the logout was triggered by entering the duress PIN at the Secure PIN screen.
+     */
+    data object Duress : LogoutReason()
 }

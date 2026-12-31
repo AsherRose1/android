@@ -319,6 +319,9 @@ internal class VaultSyncManagerImpl(
                 // If the lasSyncState is null we just sync, no checks required.
                 syncService.getAccountRevisionDateMillis().fold(
                     onSuccess = { serverRevisionDate ->
+                        if (authDiskSource.userState?.accounts?.containsKey(userId) != true) {
+                            return SyncVaultDataResult.Error(throwable = NoActiveUserException())
+                        }
                         if (serverRevisionDate < lastSyncTimeMs) {
                             // We can skip the actual sync call if there is no new data or
                             // database scheme changes since the last sync.
@@ -345,7 +348,11 @@ internal class VaultSyncManagerImpl(
         return syncService.sync().fold(
             onSuccess = { syncResponse ->
                 userStateManager.userStateTransaction {
-                    val localSecurityStamp = authDiskSource.userState?.activeAccount?.profile?.stamp
+                    val syncedAccount = authDiskSource.userState?.accounts?.get(userId)
+                        ?: return@userStateTransaction SyncVaultDataResult.Error(
+                            throwable = NoActiveUserException(),
+                        )
+                    val localSecurityStamp = syncedAccount.profile.stamp
                     val serverSecurityStamp = syncResponse.profile.securityStamp
                     // Log the user out if the stamps do not match
                     localSecurityStamp?.let {
@@ -381,6 +388,14 @@ internal class VaultSyncManagerImpl(
                         lastSyncTime = clock.instant(),
                     )
                     vaultDiskSource.replaceVaultData(userId = userId, vault = syncResponse)
+                    // Re-check after replaceVaultData in case logout/duress removed the account
+                    // concurrently while the database write was running.
+                    if (authDiskSource.userState?.accounts?.containsKey(userId) != true) {
+                        vaultDiskSource.deleteVaultData(userId = userId)
+                        return@userStateTransaction SyncVaultDataResult.Error(
+                            throwable = NoActiveUserException(),
+                        )
+                    }
                     fillAssistManager.syncIfNecessary()
                     val itemsAvailable = syncResponse.ciphers?.isNotEmpty() == true
                     SyncVaultDataResult.Success(itemsAvailable = itemsAvailable)

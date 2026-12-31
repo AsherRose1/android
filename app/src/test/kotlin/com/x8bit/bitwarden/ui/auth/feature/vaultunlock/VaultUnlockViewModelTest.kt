@@ -996,7 +996,7 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
         resultFlow.tryEmit(VaultUnlockResult.GenericError(error = error))
 
         assertEquals(
-            initialState.copy(dialog = null),
+            initialState.copy(dialog = null, input = ""),
             viewModel.stateFlow.value,
         )
         coVerify {
@@ -1164,7 +1164,7 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
         resultFlow.tryEmit(VaultUnlockResult.GenericError(error = error))
 
         assertEquals(
-            initialState.copy(dialog = null),
+            initialState.copy(dialog = null, input = ""),
             viewModel.stateFlow.value,
         )
         coVerify {
@@ -1635,6 +1635,20 @@ class VaultUnlockViewModelTest : BaseViewModelTest() {
         verify(exactly = 1) {
             authRepository.logout(reason = LogoutReason.Biometrics.NoLongerSupported)
             authRepository.hasPendingAccountAddition = true
+        }
+    }
+
+    @Test
+    fun `PIN input longer than stored pin length should not trigger unlock`() {
+        val viewModel = createViewModel(
+            state = DEFAULT_STATE.copy(vaultUnlockType = VaultUnlockType.PIN),
+        )
+
+        viewModel.trySendAction(VaultUnlockAction.InputChanged(input = "12345678"))
+
+        assertEquals("12345678", viewModel.stateFlow.value.input)
+        coVerify(exactly = 0) {
+            vaultRepository.unlockVaultWithPin(pin = any())
         }
     }
 

@@ -230,15 +230,15 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
     @Suppress("MaxLineLength")
     @Test
     fun `on unlock with pin code should not be displayed when updated onboarding flow is enabled`() {
-        composeTestRule.onNodeWithText(text = "Unlock with PIN code").assertDoesNotExist()
+        composeTestRule.onNodeWithText(text = "Secure PIN").assertDoesNotExist()
         mutableStateFlow.update { it.copy(isUpdatedOnboardingFlowEnabled = false) }
-        composeTestRule.onNodeWithText(text = "Unlock with PIN code").assertExists()
+        composeTestRule.onNodeWithText(text = "Secure PIN").assertExists()
     }
 
     @Test
     fun `on unlock with pin code should be displayed when not in initial setup`() {
         mutableStateFlow.update { it.copy(isInitialSetup = false) }
-        composeTestRule.onNodeWithText(text = "Unlock with PIN code").assertExists()
+        composeTestRule.onNodeWithText(text = "Secure PIN").assertExists()
     }
 
     @Test
@@ -255,9 +255,9 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
     @Test
     fun `on unlock with pin code should be toggled on or off according to state`() {
         mutableStateFlow.update { it.copy(isUpdatedOnboardingFlowEnabled = false) }
-        composeTestRule.onNodeWithText(text = "Unlock with PIN code").assertIsOff()
+        composeTestRule.onNodeWithText(text = "Secure PIN").assertIsOff()
         mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = true) }
-        composeTestRule.onNodeWithText(text = "Unlock with PIN code").assertIsOn()
+        composeTestRule.onNodeWithText(text = "Secure PIN").assertIsOn()
     }
 
     @Test
@@ -270,7 +270,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
         }
 
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -294,7 +294,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
         composeTestRule.assertNoDialogExists()
 
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -339,7 +339,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -365,7 +365,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -385,7 +385,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -436,7 +436,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -473,7 +473,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
         composeTestRule
@@ -513,7 +513,7 @@ class SetupUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText(text = "Unlock with PIN code")
+            .onNodeWithText(text = "Secure PIN")
             .performScrollTo()
             .performClick()
         composeTestRule

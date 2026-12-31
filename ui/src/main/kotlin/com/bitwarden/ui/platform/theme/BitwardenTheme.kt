@@ -18,7 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.bitwarden.core.util.isBuildVersionAtLeast
 import com.bitwarden.ui.platform.components.field.interceptor.IncognitoInput
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.bitwarden.ui.platform.theme.color.BitwardenColorScheme
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.bitwarden.ui.platform.theme.color.darkBitwardenColorScheme
 import com.bitwarden.ui.platform.theme.color.dynamicBitwardenColorScheme
 import com.bitwarden.ui.platform.theme.color.lightBitwardenColorScheme
@@ -68,35 +70,85 @@ fun BitwardenTheme(
     context: Context = LocalContext.current,
     theme: AppTheme = AppTheme.DEFAULT,
     dynamicColor: Boolean = false,
+    themeColorSource: ThemeColorSource = if (dynamicColor) {
+        ThemeColorSource.WALLPAPER
+    } else {
+        ThemeColorSource.DEFAULT
+    },
+    customThemeSeedColor: Int? = null,
+    isOledBlackEnabled: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val isDarkTheme = theme.isDarkMode(isSystemDarkMode = isSystemInDarkTheme())
-    val isDynamicEnabled = dynamicColor && isBuildVersionAtLeast(version = Build.VERSION_CODES.S)
-    // Get the material color schemes from the OS.
-    val darkMaterialColorScheme = if (isDynamicEnabled) {
-        dynamicDarkColorScheme(context = context)
-    } else {
-        darkColorScheme()
+    val effectiveSource = when (themeColorSource) {
+        ThemeColorSource.WALLPAPER -> if (isBuildVersionAtLeast(version = Build.VERSION_CODES.S)) {
+            ThemeColorSource.WALLPAPER
+        } else {
+            ThemeColorSource.DEFAULT
+        }
+        ThemeColorSource.MANUAL_SEED -> ThemeColorSource.MANUAL_SEED
+        ThemeColorSource.DEFAULT -> ThemeColorSource.DEFAULT
     }
-    val lightMaterialColorScheme = if (isDynamicEnabled) {
-        dynamicLightColorScheme(context = context)
-    } else {
-        lightColorScheme()
+    val seedArgb = customThemeSeedColor ?: CustomThemeColorHelper.DEFAULT_SEED_ARGB
+    // Reuse the existing dynamic-color Material -> BitwardenColorScheme pipeline for both
+    // wallpaper dynamic colors and manual seed colors.
+    val darkMaterialColorScheme = when (effectiveSource) {
+        ThemeColorSource.WALLPAPER -> dynamicDarkColorScheme(context = context)
+        ThemeColorSource.MANUAL_SEED -> CustomThemeColorHelper.seedMaterialColorScheme(
+            seedArgb = seedArgb,
+            isDarkTheme = true,
+        )
+        ThemeColorSource.DEFAULT -> darkColorScheme()
     }
-    val materialColorScheme = if (isDarkTheme) darkMaterialColorScheme else lightMaterialColorScheme
+    val lightMaterialColorScheme = when (effectiveSource) {
+        ThemeColorSource.WALLPAPER -> dynamicLightColorScheme(context = context)
+        ThemeColorSource.MANUAL_SEED -> CustomThemeColorHelper.seedMaterialColorScheme(
+            seedArgb = seedArgb,
+            isDarkTheme = false,
+        )
+        ThemeColorSource.DEFAULT -> lightColorScheme()
+    }
+    val baseMaterialColorScheme = if (isDarkTheme) {
+        darkMaterialColorScheme
+    } else {
+        lightMaterialColorScheme
+    }
+    val effectiveMaterialColorScheme = if (isDarkTheme && isOledBlackEnabled) {
+        CustomThemeColorHelper.applyOledBlack(
+            materialColorScheme = baseMaterialColorScheme,
+            isDarkTheme = true,
+        )
+    } else {
+        baseMaterialColorScheme
+    }
     // Convert the material color schemes to Bitwarden color schemes.
     val lightDynamicColorScheme = dynamicBitwardenColorScheme(
         materialColorScheme = lightMaterialColorScheme,
         isDarkTheme = false,
     )
-    val darkDynamicColorScheme = dynamicBitwardenColorScheme(
+    val baseDarkDynamicColorScheme = dynamicBitwardenColorScheme(
         materialColorScheme = darkMaterialColorScheme,
         isDarkTheme = true,
     )
-    val bitwardenColorScheme = when {
-        isDynamicEnabled -> if (isDarkTheme) darkDynamicColorScheme else lightDynamicColorScheme
-        isDarkTheme -> darkBitwardenColorScheme
-        else -> lightBitwardenColorScheme
+    val darkDynamicColorScheme = if (isOledBlackEnabled) {
+        CustomThemeColorHelper.applyOledBlack(baseDarkDynamicColorScheme)
+    } else {
+        baseDarkDynamicColorScheme
+    }
+    val baseBitwardenColorScheme = when (effectiveSource) {
+        ThemeColorSource.WALLPAPER,
+        ThemeColorSource.MANUAL_SEED,
+            -> if (isDarkTheme) darkDynamicColorScheme else lightDynamicColorScheme
+        ThemeColorSource.DEFAULT -> if (isDarkTheme) {
+            darkBitwardenColorScheme
+        } else {
+            lightBitwardenColorScheme
+        }
+    }
+    val bitwardenColorScheme = if (isDarkTheme && isOledBlackEnabled) {
+        CustomThemeColorHelper.applyOledBlack(baseBitwardenColorScheme)
+    } else {
+        baseBitwardenColorScheme
     }
     // Provide the selected color scheme as well as the dynamic ones for override support.
     CompositionLocalProvider(
@@ -109,7 +161,7 @@ fun BitwardenTheme(
     ) {
         MaterialTheme(
             colorScheme = bitwardenColorScheme.toMaterialColorScheme(
-                defaultColorScheme = materialColorScheme,
+                defaultColorScheme = effectiveMaterialColorScheme,
             ),
             typography = bitwardenTypography.toMaterialTypography(),
         ) { IncognitoInput(content = content) }

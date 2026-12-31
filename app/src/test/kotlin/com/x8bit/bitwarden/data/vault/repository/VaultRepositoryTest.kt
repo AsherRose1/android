@@ -35,6 +35,8 @@ import com.x8bit.bitwarden.data.auth.datasource.disk.model.AccountJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.model.AccountTokensJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.model.UserStateJson
 import com.x8bit.bitwarden.data.auth.datasource.disk.util.FakeAuthDiskSource
+import com.x8bit.bitwarden.data.auth.manager.DuressPinManager
+import com.x8bit.bitwarden.data.auth.manager.DuressWipeManager
 import com.x8bit.bitwarden.data.auth.datasource.sdk.util.toKdfRequestModel
 import com.x8bit.bitwarden.data.auth.repository.model.createMockWrappedAccountCryptographicState
 import com.x8bit.bitwarden.data.auth.repository.util.toSdkParams
@@ -138,10 +140,17 @@ class VaultRepositoryTest {
         } just runs
     }
 
+    private val duressPinManager: DuressPinManager = mockk {
+        coEvery { verifyDuressPin(userId = any(), pin = any()) } returns false
+    }
+    private val duressWipeManager: DuressWipeManager = mockk(relaxed = true)
+
     private val vaultRepository: VaultRepository = VaultRepositoryImpl(
         vaultDiskSource = vaultDiskSource,
         vaultSdkSource = vaultSdkSource,
         authDiskSource = fakeAuthDiskSource,
+        duressPinManager = duressPinManager,
+        duressWipeManager = duressWipeManager,
         vaultLockManager = vaultLockManager,
         dispatcherManager = dispatcherManager,
         totpCodeManager = totpCodeManager,
@@ -834,6 +843,33 @@ class VaultRepositoryTest {
                         ),
                     ),
                     organizationKeys = createMockOrganizationKeys(number = 1),
+                )
+            }
+        }
+
+    @Test
+    fun `unlockVaultWithPin with matching duress PIN logs out with Duress reason and does not unlock`() =
+        runTest {
+            val userId = MOCK_USER_STATE.activeUserId
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            coEvery {
+                duressPinManager.verifyDuressPin(userId = userId, pin = "9999")
+            } returns true
+
+            val result = vaultRepository.unlockVaultWithPin(pin = "9999")
+
+            assertEquals(VaultUnlockResult.AuthenticationError(error = null), result)
+            verify(exactly = 1) {
+                duressWipeManager.handleDuress(triggeringUserId = userId)
+            }
+            coVerify(exactly = 0) {
+                vaultLockManager.unlockVault(
+                    accountCryptographicState = any(),
+                    userId = any(),
+                    email = any(),
+                    kdf = any(),
+                    initUserCryptoMethod = any(),
+                    organizationKeys = any(),
                 )
             }
         }

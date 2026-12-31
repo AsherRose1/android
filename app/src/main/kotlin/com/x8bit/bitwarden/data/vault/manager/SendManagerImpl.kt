@@ -303,7 +303,9 @@ class SendManagerImpl(
                         }
 
                         is GetSendResponse.Success -> {
-                            vaultDiskSource.saveSend(userId = userId, send = response.send)
+                            if (authDiskSource.userState?.accounts?.containsKey(userId) == true) {
+                                vaultDiskSource.saveSend(userId = userId, send = response.send)
+                            }
                         }
                     }
                 },

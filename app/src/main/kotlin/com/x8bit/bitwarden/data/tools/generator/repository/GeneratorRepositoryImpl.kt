@@ -25,6 +25,7 @@ import com.x8bit.bitwarden.data.tools.generator.repository.model.GeneratedRandom
 import com.x8bit.bitwarden.data.tools.generator.repository.model.GeneratorResult
 import com.x8bit.bitwarden.data.tools.generator.repository.model.PasscodeGenerationOptions
 import com.x8bit.bitwarden.data.tools.generator.repository.model.UsernameGenerationOptions
+import com.x8bit.bitwarden.data.tools.generator.util.CustomSpecialCharsHelper
 import com.x8bit.bitwarden.data.vault.datasource.sdk.VaultSdkSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -112,11 +113,31 @@ class GeneratorRepositoryImpl(
     override suspend fun generatePassword(
         passwordGeneratorRequest: PasswordGeneratorRequest,
         shouldSave: Boolean,
+    ): GeneratedPasswordResult = generatePassword(
+        passwordGeneratorRequest = passwordGeneratorRequest,
+        shouldSave = shouldSave,
+        customSpecialChars = "",
+    )
+
+    override suspend fun generatePassword(
+        passwordGeneratorRequest: PasswordGeneratorRequest,
+        shouldSave: Boolean,
+        customSpecialChars: String,
     ): GeneratedPasswordResult =
         generatorSdkSource
             .generatePassword(passwordGeneratorRequest)
             .fold(
-                onSuccess = { generatedPassword ->
+                onSuccess = { sdkPassword ->
+                    val generatedPassword = if (
+                        passwordGeneratorRequest.special && customSpecialChars.isNotBlank()
+                    ) {
+                        CustomSpecialCharsHelper.applyCustomSpecialChars(
+                            sdkPassword = sdkPassword,
+                            rawCustomSpecialChars = customSpecialChars,
+                        )
+                    } else {
+                        sdkPassword
+                    }
                     val passwordHistoryView = PasswordHistoryView(
                         password = generatedPassword,
                         lastUsedDate = clock.instant(),

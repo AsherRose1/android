@@ -16,10 +16,24 @@ import kotlinx.collections.immutable.toImmutableList
 /**
  * Creates the list of overflow actions to be displayed for a [CipherView].
  */
+/**
+ * Returns `true` when this cipher can be toggled for local-only autofill exclusion.
+ *
+ * Eligible types match every item type that Steward's autofill and Credential Manager services
+ * can offer: active Login, Card, and Identity items.
+ */
+fun CipherListView.isEligibleForAutofillExclusion(): Boolean =
+    this.isActive && (
+        this.type is CipherListViewType.Login ||
+            this.type is CipherListViewType.Card ||
+            this.type is CipherListViewType.Identity
+        )
+
 @Suppress("CyclomaticComplexMethod", "LongMethod")
 fun CipherListView.toOverflowActions(
     hasMasterPassword: Boolean,
     isPremiumUser: Boolean,
+    excludedAutofillCipherIds: Set<String> = emptySet(),
 ): ImmutableList<ListingItemOverflowAction.VaultAction> =
     this
         .id
@@ -131,6 +145,16 @@ fun CipherListView.toOverflowActions(
                 this.login?.uris?.firstOrNull { it.uri != null }?.uri?.let {
                     ListingItemOverflowAction.VaultAction.LaunchClick(url = it)
                 },
+                ListingItemOverflowAction.VaultAction.IncludeInAutofillClick(cipherId = cipherId)
+                    .takeIf {
+                        this.isEligibleForAutofillExclusion() &&
+                            cipherId in excludedAutofillCipherIds
+                    },
+                ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(cipherId = cipherId)
+                    .takeIf {
+                        this.isEligibleForAutofillExclusion() &&
+                            cipherId !in excludedAutofillCipherIds
+                    },
                 ListingItemOverflowAction.VaultAction.ArchiveClick(cipherId = cipherId)
                     .takeIf { this.isActive },
                 ListingItemOverflowAction.VaultAction.UnarchiveClick(cipherId = cipherId)
@@ -143,7 +167,10 @@ fun CipherListView.toOverflowActions(
 /**
  * Checks if the list is empty and if not returns an icon in a list.
  */
-fun CipherListView.toLabelIcons(isVfo1FoundationEnabled: Boolean = false): ImmutableList<IconData> {
+fun CipherListView.toLabelIcons(
+    isVfo1FoundationEnabled: Boolean = false,
+    isExcludedFromAutofill: Boolean = false,
+): ImmutableList<IconData> {
     return listOfNotNull(
         if (isVfo1FoundationEnabled) {
             VaultTrailingIcon.COLLECTION.takeIf {
@@ -155,6 +182,9 @@ fun CipherListView.toLabelIcons(isVfo1FoundationEnabled: Boolean = false): Immut
             }
         },
         VaultTrailingIcon.ATTACHMENT.takeIf { this.attachments > 0U },
+        VaultTrailingIcon.AUTOFILL_EXCLUDED.takeIf {
+            isExcludedFromAutofill && this.isEligibleForAutofillExclusion()
+        },
     )
         .map {
             IconData.Local(

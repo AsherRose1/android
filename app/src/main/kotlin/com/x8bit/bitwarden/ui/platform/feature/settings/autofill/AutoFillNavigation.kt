@@ -19,6 +19,7 @@ fun EntryProviderScope<SettingsGraph>.autoFillDestination(
     onNavigateToSetupBrowserAutofill: () -> Unit,
     onNavigateToAboutPrivilegedAppsScreen: () -> Unit,
     onNavigateToPrivilegedAppsList: () -> Unit,
+    onNavigateToExcludedAutofill: () -> Unit,
 ) {
     pushEntry<SettingsGraph.AutofillRoute> {
         AutoFillScreen(
@@ -28,6 +29,7 @@ fun EntryProviderScope<SettingsGraph>.autoFillDestination(
             onNavigateToSetupBrowserAutofill = onNavigateToSetupBrowserAutofill,
             onNavigateToAboutPrivilegedAppsScreen = onNavigateToAboutPrivilegedAppsScreen,
             onNavigateToPrivilegedAppsList = onNavigateToPrivilegedAppsList,
+            onNavigateToExcludedAutofill = onNavigateToExcludedAutofill,
         )
     }
 }

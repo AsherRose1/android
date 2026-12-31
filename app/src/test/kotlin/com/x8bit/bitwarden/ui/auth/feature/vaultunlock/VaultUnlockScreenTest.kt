@@ -12,6 +12,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyPress
@@ -602,6 +603,70 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
         composeTestRule.waitForIdle()
         verify {
             viewModel.trySendAction(VaultUnlockAction.BiometricsNoLongerSupported)
+        }
+    }
+
+    @Test
+    fun `hardware digit keys should append to PIN input`() {
+        mutableStateFlow.update {
+            it.copy(
+                vaultUnlockType = VaultUnlockType.PIN,
+                isBiometricEnabled = false,
+                input = "12",
+            )
+        }
+        composeTestRule
+            .onNodeWithTag("PinEntry")
+            .requestFocus()
+            .performKeyPress(
+                KeyEvent(NativeKeyEvent(NativeKeyEvent.ACTION_DOWN, NativeKeyEvent.KEYCODE_3)),
+            )
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(VaultUnlockAction.InputChanged(input = "123"))
+        }
+    }
+
+    @Test
+    fun `hardware enter should send unlock action once`() {
+        mutableStateFlow.update {
+            it.copy(
+                vaultUnlockType = VaultUnlockType.PIN,
+                isBiometricEnabled = false,
+                input = "1234",
+            )
+        }
+        val pinNode = composeTestRule.onNodeWithTag("PinEntry").requestFocus()
+        pinNode.performKeyPress(
+            KeyEvent(NativeKeyEvent(NativeKeyEvent.ACTION_DOWN, NativeKeyEvent.KEYCODE_ENTER)),
+        )
+        pinNode.performKeyPress(
+            KeyEvent(NativeKeyEvent(NativeKeyEvent.ACTION_UP, NativeKeyEvent.KEYCODE_ENTER)),
+        )
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(VaultUnlockAction.UnlockClick)
+        }
+    }
+
+    @Test
+    fun `hardware backspace should remove the last digit`() {
+        mutableStateFlow.update {
+            it.copy(
+                vaultUnlockType = VaultUnlockType.PIN,
+                isBiometricEnabled = false,
+                input = "1234",
+            )
+        }
+        composeTestRule
+            .onNodeWithTag("PinEntry")
+            .requestFocus()
+            .performKeyPress(
+                KeyEvent(NativeKeyEvent(NativeKeyEvent.ACTION_DOWN, NativeKeyEvent.KEYCODE_DEL)),
+            )
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(VaultUnlockAction.InputChanged(input = "123"))
         }
     }
 }

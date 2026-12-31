@@ -3,6 +3,7 @@ package com.x8bit.bitwarden.data.platform.repository
 import com.bitwarden.data.manager.flightrecorder.FlightRecorderManager
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.x8bit.bitwarden.data.auth.repository.model.UserFingerprintResult
 import com.x8bit.bitwarden.data.platform.repository.model.BiometricsKeyResult
 import com.x8bit.bitwarden.data.platform.repository.model.ClearClipboardFrequency
@@ -49,6 +50,36 @@ interface SettingsRepository : FlightRecorderManager {
      * Tracks changes to the [isDynamicColorsEnabled] value.
      */
     val isDynamicColorsEnabledFlow: StateFlow<Boolean>
+
+    /**
+     * The current [ThemeColorSource] used for app colors.
+     */
+    var themeColorSource: ThemeColorSource
+
+    /**
+     * Tracks changes to the [themeColorSource] value.
+     */
+    val themeColorSourceFlow: StateFlow<ThemeColorSource>
+
+    /**
+     * The currently stored ARGB seed color for [ThemeColorSource.MANUAL_SEED].
+     */
+    var customThemeSeedColor: Int
+
+    /**
+     * Tracks changes to the [customThemeSeedColor] value.
+     */
+    val customThemeSeedColorFlow: StateFlow<Int>
+
+    /**
+     * Whether OLED true-black dark-theme backgrounds are enabled.
+     */
+    var isOledBlackEnabled: Boolean
+
+    /**
+     * Tracks changes to the [isOledBlackEnabled] value.
+     */
+    val isOledBlackEnabledFlow: StateFlow<Boolean>
 
     /**
      * Has the initial autofill dialog been shown to the user.
@@ -164,6 +195,16 @@ interface SettingsRepository : FlightRecorderManager {
      * Emits updates whenever there is a change in the user status for PIN unlocking.
      */
     val isUnlockWithPinEnabledFlow: Flow<Boolean>
+
+    /**
+     * Whether a duress PIN is currently configured for the active user.
+     */
+    val isDuressPinEnabled: Boolean
+
+    /**
+     * Emits updates whenever the active user's duress PIN status changes.
+     */
+    val isDuressPinEnabledFlow: Flow<Boolean>
 
     /**
      * Whether Master Password is required on restart when PIN unlocking is enabled for the
@@ -353,9 +394,55 @@ interface SettingsRepository : FlightRecorderManager {
     )
 
     /**
-     * Clears any previously set unlock PIN for the current user.
+     * Clears any previously set unlock PIN (and any associated duress PIN) for the current user.
      */
     fun clearUnlockPin()
+
+    /**
+     * Hashes and stores a duress PIN for the current user.
+     */
+    suspend fun storeDuressPin(pin: String)
+
+    /**
+     * Returns `true` if [pin] matches the active user's configured duress PIN.
+     */
+    suspend fun isDuressPin(pin: String): Boolean
+
+    /**
+     * Clears any previously set duress PIN for the current user.
+     */
+    fun clearDuressPin()
+
+    /**
+     * The local set of cipher IDs excluded from autofill for the active user.
+     */
+    val excludedAutofillCipherIds: Set<String>
+
+    /**
+     * Emits updates whenever the active user's excluded autofill cipher IDs change.
+     */
+    val excludedAutofillCipherIdsFlow: StateFlow<Set<String>>
+
+    /**
+     * Returns the local set of cipher IDs excluded from autofill for [userId].
+     */
+    fun getExcludedAutofillCipherIds(userId: String): Set<String>
+
+    /**
+     * Returns `true` if [cipherId] is locally excluded from autofill for the active user.
+     */
+    fun isCipherExcludedFromAutofill(cipherId: String): Boolean
+
+    /**
+     * Sets whether [cipherId] is locally excluded from autofill for the active user.
+     */
+    fun setCipherExcludedFromAutofill(cipherId: String, excluded: Boolean)
+
+    /**
+     * Toggles whether [cipherId] is locally excluded from autofill for the active user and returns
+     * the new exclusion state (`true` = excluded, `false` = included).
+     */
+    fun toggleCipherExcludedFromAutofill(cipherId: String): Boolean
 
     /**
      * Returns true if the given [userId] has previously logged in on this device.

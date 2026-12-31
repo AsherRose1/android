@@ -412,27 +412,59 @@ class AccountSecurityViewModel @Inject constructor(
     }
 
     private fun handleUnlockWithPinToggle(action: AccountSecurityAction.UnlockWithPinToggle) {
-        mutableStateFlow.update {
-            it.copy(isUnlockWithPinEnabled = action.unlockWithPinState.isUnlockWithPinEnabled)
-        }
+        when (val pinState = action.unlockWithPinState) {
+            UnlockWithPinState.PendingEnabled -> {
+                mutableStateFlow.update {
+                    it.copy(isUnlockWithPinEnabled = true)
+                }
+            }
 
-        when (val state = action.unlockWithPinState) {
-            UnlockWithPinState.PendingEnabled -> Unit
             UnlockWithPinState.Disabled -> {
+                mutableStateFlow.update {
+                    it.copy(
+                        isUnlockWithPinEnabled = false,
+                    )
+                }
                 settingsRepository.clearUnlockPin()
                 validateVaultTimeoutAction()
+                dismissUnlockNotificationBadge()
             }
 
             is UnlockWithPinState.Enabled -> {
-                settingsRepository.storeUnlockPin(
-                    pin = state.pin,
-                    shouldRequireMasterPasswordOnRestart =
-                        state.shouldRequireMasterPasswordOnRestart,
-                )
+                viewModelScope.launch {
+                    if (settingsRepository.isDuressPin(pin = pinState.pin)) {
+                        mutableStateFlow.update {
+                            it.copy(
+                                isUnlockWithPinEnabled = settingsRepository.isUnlockWithPinEnabled,
+                                dialog = AccountSecurityDialog.Error(
+                                    title = BitwardenString.an_error_has_occurred.asText(),
+                                    message = BitwardenString.choose_a_different_pin.asText(),
+                                ),
+                            )
+                        }
+                        return@launch
+                    }
+                    // Enabling Secure PIN disables biometric and system-PIN device logins.
+                    authRepository.clearBiometrics(userId = state.userId)
+                    settingsRepository.storeUnlockPin(
+                        pin = pinState.pin,
+                        shouldRequireMasterPasswordOnRestart =
+                            pinState.shouldRequireMasterPasswordOnRestart,
+                    )
+                    mutableStateFlow.update {
+                        it.copy(
+                            isUnlockWithPinEnabled = true,
+                            isUnlockWithBiometricsEnabled = false,
+                            isUnlockWithDeviceCredentialEnabled = false,
+                        )
+                    }
+                    dismissUnlockNotificationBadge()
+                }
             }
         }
-        dismissUnlockNotificationBadge()
     }
+
+
 
     private fun handleManageDevicesClick() {
         sendEvent(AccountSecurityEvent.NavigateToManageDevices)
@@ -502,6 +534,8 @@ class AccountSecurityViewModel @Inject constructor(
         }
     }
 
+
+
     private fun hanleBiometricUnlockUpdate(
         action: AccountSecurityAction.Internal.BiometricLockUpdate,
     ) {
@@ -551,6 +585,7 @@ class AccountSecurityViewModel @Inject constructor(
                         dialog = null,
                         isUnlockWithBiometricsEnabled = true,
                         isUnlockWithDeviceCredentialEnabled = false,
+                        isUnlockWithPinEnabled = false,
                     )
                 }
             }
@@ -576,6 +611,7 @@ class AccountSecurityViewModel @Inject constructor(
                         dialog = null,
                         isUnlockWithBiometricsEnabled = false,
                         isUnlockWithDeviceCredentialEnabled = true,
+                        isUnlockWithPinEnabled = false,
                     )
                 }
             }
@@ -987,6 +1023,8 @@ sealed class AccountSecurityAction {
         val unlockWithPinState: UnlockWithPinState,
     ) : AccountSecurityAction()
 
+
+
     /**
      * User has dismissed the unlock action card.
      */
@@ -1063,6 +1101,8 @@ sealed class AccountSecurityAction {
             val isPinProtected: Boolean,
         ) : Internal()
 
+
+
         /**
          * The manage devices feature flag has been updated.
          */
@@ -1071,3 +1111,4 @@ sealed class AccountSecurityAction {
         ) : Internal()
     }
 }
+

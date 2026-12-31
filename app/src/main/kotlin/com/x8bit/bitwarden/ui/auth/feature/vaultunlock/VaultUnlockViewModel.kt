@@ -355,9 +355,9 @@ class VaultUnlockViewModel @AssistedInject constructor(
         action: VaultUnlockAction.Internal.ReceiveVaultUnlockResult,
     ) {
         if (action.userId != authRepository.activeUserId) {
-            // The active user has automatically switched before receiving the event. Ignore any
-            // results and just clear any loading dialog.
-            mutableStateFlow.update { it.copy(dialog = null) }
+            // The active user has automatically switched or logged out before receiving the event.
+            // Ignore any results and clear loading dialog and entered input.
+            mutableStateFlow.update { it.copy(dialog = null, input = "") }
             return
         }
 

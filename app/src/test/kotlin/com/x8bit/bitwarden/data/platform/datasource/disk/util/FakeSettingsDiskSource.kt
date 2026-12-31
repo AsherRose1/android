@@ -6,6 +6,7 @@ import com.bitwarden.data.datasource.disk.FlightRecorderDiskSource
 import com.bitwarden.data.datasource.disk.util.FakeFlightRecorderDiskSource
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.x8bit.bitwarden.data.platform.datasource.disk.SettingsDiskSource
 import com.x8bit.bitwarden.data.platform.manager.model.AppResumeScreenData
 import com.x8bit.bitwarden.data.platform.repository.model.UriMatchType
@@ -67,6 +68,12 @@ class FakeSettingsDiskSource(
 
     private var storedAppLanguage: AppLanguage? = null
     private var storedAppTheme: AppTheme = AppTheme.DEFAULT
+    private var storedThemeColorSource: ThemeColorSource? = null
+    private var storedCustomThemeSeedColor: Int? = null
+    private var storedIsOledBlackEnabled: Boolean? = null
+    private val mutableThemeColorSourceFlow = bufferedMutableSharedFlow<ThemeColorSource?>()
+    private val mutableCustomThemeSeedColorFlow = bufferedMutableSharedFlow<Int?>()
+    private val mutableIsOledBlackEnabledFlow = bufferedMutableSharedFlow<Boolean?>()
     private val storedLastSyncTime = mutableMapOf<String, Instant?>()
     private val storedVaultTimeoutActions = mutableMapOf<String, VaultTimeoutAction?>()
     private val storedVaultTimeoutInMinutes = mutableMapOf<String, Int?>()
@@ -197,6 +204,42 @@ class FakeSettingsDiskSource(
     override val isDynamicColorsEnabledFlow: Flow<Boolean?>
         get() = mutableIsDynamicColorsEnabled.onSubscription {
             emit(isDynamicColorsEnabled)
+        }
+
+    override var themeColorSource: ThemeColorSource?
+        get() = storedThemeColorSource
+        set(value) {
+            storedThemeColorSource = value
+            mutableThemeColorSourceFlow.tryEmit(value)
+        }
+
+    override val themeColorSourceFlow: Flow<ThemeColorSource?>
+        get() = mutableThemeColorSourceFlow.onSubscription {
+            emit(themeColorSource)
+        }
+
+    override var customThemeSeedColor: Int?
+        get() = storedCustomThemeSeedColor
+        set(value) {
+            storedCustomThemeSeedColor = value
+            mutableCustomThemeSeedColorFlow.tryEmit(value)
+        }
+
+    override val customThemeSeedColorFlow: Flow<Int?>
+        get() = mutableCustomThemeSeedColorFlow.onSubscription {
+            emit(customThemeSeedColor)
+        }
+
+    override var isOledBlackEnabled: Boolean?
+        get() = storedIsOledBlackEnabled
+        set(value) {
+            storedIsOledBlackEnabled = value
+            mutableIsOledBlackEnabledFlow.tryEmit(value)
+        }
+
+    override val isOledBlackEnabledFlow: Flow<Boolean?>
+        get() = mutableIsOledBlackEnabledFlow.onSubscription {
+            emit(isOledBlackEnabled)
         }
 
     override var hasShownAccessibilityDisclaimer: Boolean?

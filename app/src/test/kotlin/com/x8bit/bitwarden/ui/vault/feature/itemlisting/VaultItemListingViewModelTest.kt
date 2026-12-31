@@ -212,6 +212,8 @@ class VaultItemListingViewModelTest : BaseViewModelTest() {
         every { isIconLoadingDisabledFlow } returns mutableIsIconLoadingDisabledFlow
         every { getPullToRefreshEnabledFlow() } returns mutablePullToRefreshEnabledFlow
         every { isUnlockWithPinEnabled } returns false
+        every { excludedAutofillCipherIds } returns emptySet()
+        every { excludedAutofillCipherIdsFlow } returns MutableStateFlow(emptySet())
     }
 
     private val mockAuthRepository = mockk<AuthRepository>(relaxed = true)
@@ -6871,6 +6873,42 @@ class VaultItemListingViewModelTest : BaseViewModelTest() {
         val uriMock = mockk<Uri>()
         every { Uri.parse(any()) } returns uriMock
         every { uriMock.host } returns "www.mockuri.com"
+    }
+
+    @Test
+    fun `credential creation listing should omit ciphers excluded from autofill`() = runTest {
+        val includedCipher = createMockCipherListView(number = 1)
+        val excludedCipher = createMockCipherListView(number = 2)
+        val createCredentialRequest = createMockCreateCredentialRequest(number = 1)
+        specialCircumstanceManager.specialCircumstance =
+            SpecialCircumstance.ProviderCreateCredential(
+                createCredentialRequest = createCredentialRequest,
+            )
+        coEvery {
+            originManager.validateOrigin(any(), any())
+        } returns ValidateOriginResult.Success(null)
+        setupFido2CreateRequest()
+        every {
+            settingsRepository.excludedAutofillCipherIds
+        } returns setOf(requireNotNull(excludedCipher.id))
+        mockFilteredCiphers = listOf(includedCipher)
+        mutableVaultDataStateFlow.value = DataState.Loaded(
+            VaultData(
+                decryptCipherListResult = createMockDecryptCipherListResult(
+                    number = 1,
+                    successes = listOf(includedCipher, excludedCipher),
+                ),
+                folderViewList = emptyList(),
+                collectionViewList = emptyList(),
+                sendViewList = emptyList(),
+            ),
+        )
+
+        val viewModel = createVaultItemListingViewModel()
+
+        val content = viewModel.stateFlow.value.viewState as VaultItemListingState.ViewState.Content
+        assertEquals(1, content.displayItemList.size)
+        assertEquals(includedCipher.id, content.displayItemList.first().id)
     }
 
     private fun createVaultItemListingViewModel(

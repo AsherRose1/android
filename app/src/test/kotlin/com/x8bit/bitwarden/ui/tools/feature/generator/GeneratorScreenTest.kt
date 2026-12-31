@@ -16,10 +16,13 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onSiblings
 import androidx.compose.ui.test.performClick
@@ -120,6 +123,106 @@ class GeneratorScreenTest : BitwardenComposeTest() {
 
         verify {
             viewModel.trySendAction(GeneratorAction.CopyClick)
+        }
+    }
+
+    @Test
+    fun `passphrase total length label hides placeholder and tracks actual generatedText length`() {
+        updateState(
+            DEFAULT_STATE.copy(
+                generatedText = "-",
+                selectedType = GeneratorState.MainType.Passphrase(),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("GeneratedValueLengthLabel")
+            .assertDoesNotExist()
+
+        updateState(
+            DEFAULT_STATE.copy(
+                generatedText = "apple-banana-cherry",
+                selectedType = GeneratorState.MainType.Passphrase(),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("GeneratedValueLengthLabel")
+            .assertIsDisplayed()
+            .assertTextEquals("19 characters")
+
+        updateState(
+            DEFAULT_STATE.copy(
+                generatedText = "Apple-Banana-Cherry-42",
+                selectedType = GeneratorState.MainType.Passphrase(
+                    capitalize = true,
+                    includeNumber = true,
+                ),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithTag("GeneratedValueLengthLabel")
+            .assertIsDisplayed()
+            .assertTextEquals("22 characters")
+    }
+
+    @Test
+    fun `symbols row is shown only when special characters are enabled`() {
+        updateState(
+            DEFAULT_STATE.copy(
+                selectedType = GeneratorState.MainType.Password(
+                    useSpecialChars = false,
+                ),
+            ),
+        )
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
+        composeTestRule
+            .onNodeWithTag("CustomSpecialCharactersRow")
+            .assertDoesNotExist()
+
+        updateState(
+            DEFAULT_STATE.copy(
+                selectedType = GeneratorState.MainType.Password(
+                    useSpecialChars = true,
+                    customSpecialChars = "_-+",
+                ),
+            ),
+        )
+        composeTestRule
+            .onNodeWithTag("CustomSpecialCharactersRow")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `symbols dialog should send change only on save`() {
+        updateState(
+            DEFAULT_STATE.copy(
+                selectedType = GeneratorState.MainType.Password(
+                    useSpecialChars = true,
+                    customSpecialChars = "",
+                ),
+            ),
+        )
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("CustomSpecialCharactersRow").performScrollTo().performClick()
+        composeTestRule
+            .onNodeWithTag("CustomSpecialCharactersDialogInput")
+            .performTextInput("-_+")
+
+        verify(exactly = 0) {
+            viewModel.trySendAction(
+                any<GeneratorAction.MainType.Password.CustomSpecialCharsChange>(),
+            )
+        }
+
+        composeTestRule.onNodeWithTag("SaveCustomSymbolsButton").performClick()
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(
+                GeneratorAction.MainType.Password.CustomSpecialCharsChange("-_+"),
+            )
         }
     }
 
@@ -245,7 +348,8 @@ class GeneratorScreenTest : BitwardenComposeTest() {
         updateState(DEFAULT_STATE.copy(generatorMode = GeneratorMode.Default))
 
         composeTestRule
-            .onNodeWithContentDescription(label = "More options")
+            .onAllNodesWithContentDescription(label = "More options")
+            .onLast()
             .assertIsDisplayed()
     }
 
@@ -421,6 +525,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             .performScrollTo()
             .assertIsOff()
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule
             .onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "1")
@@ -551,6 +656,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
     fun `in Password state, decrementing the minimum numbers counter should send MinNumbersCounterChange action`() {
         val initialMinNumbers = 1
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "1")
             .onChildren()
@@ -572,6 +678,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
     fun `in Password state, incrementing the minimum numbers counter should send MinNumbersCounterChange action`() {
         val initialMinNumbers = 1
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "1")
             .onChildren()
@@ -597,6 +704,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "$initialMinNumbers")
             .onChildren()
@@ -617,6 +725,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "$initialMinNumbers")
             .onChildren()
@@ -633,6 +742,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
     fun `in Password state, decrementing the minimum special characters counter should send MinSpecialCharactersChange action`() {
         val initialSpecialChars = 1
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum special")
             .assertTextEquals("Minimum special", "1")
             .onChildren()
@@ -654,6 +764,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
     fun `in Password state, incrementing the minimum special characters counter should send MinSpecialCharactersChange action`() {
         val initialSpecialChars = 1
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum special")
             .assertTextEquals("Minimum special", "1")
             .onChildren()
@@ -680,6 +791,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum special")
             .assertTextEquals("Minimum special", "$initialSpecialChars")
             .onChildren()
@@ -700,6 +812,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum special")
             .assertTextEquals("Minimum special", "$initialSpecialChars")
             .onChildren()
@@ -713,6 +826,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
     @Suppress("MaxLineLength")
     @Test
     fun `in Password state, toggling the use avoid ambiguous characters toggle should send ToggleSpecialCharactersChange action`() {
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Avoid ambiguous characters")
             .performScrollTo()
             .performClick()
@@ -752,6 +866,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
         composeTestRule.onNodeWithText("!@#$%^&*")
             .performScrollTo()
             .performClick()
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Avoid ambiguous characters")
             .performScrollTo()
             .performClick()
@@ -793,6 +908,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "5")
             .onChildren()
@@ -823,6 +939,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule
             .onNodeWithText("Minimum numbers")
             .assertTextEquals("Minimum numbers", "7")
@@ -844,6 +961,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum special")
             .assertTextEquals("Minimum special", "5")
             .onChildren()
@@ -874,6 +992,7 @@ class GeneratorScreenTest : BitwardenComposeTest() {
             ),
         )
 
+        composeTestRule.onNodeWithTag("MoreOptionsToggle").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Minimum special")
             .assertTextEquals("Minimum special", "7")
             .onChildren()

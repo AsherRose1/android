@@ -45,6 +45,13 @@ class EnvironmentExtensionsTest {
             ),
             Environment.SelfHosted(DEFAULT_CUSTOM_ENVIRONMENT_URL_DATA).duoAuthTabData,
         )
+        assertEquals(
+            AuthTabData.CustomScheme(
+                callbackUrl = "bitwarden://duo-callback",
+                callbackScheme = "bitwarden",
+            ),
+            Environment.Prod.Vaultwarden.duoAuthTabData,
+        )
     }
 
     @Test

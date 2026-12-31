@@ -36,6 +36,8 @@ class FakeAuthDiskSource : AuthDiskSource {
     private val mutableBiometricKeysFlowMap = mutableMapOf<String, MutableSharedFlow<String?>>()
     private val mutablePinProtectedUserKeysFlowMap =
         mutableMapOf<String, MutableSharedFlow<String?>>()
+    private val mutableDuressPinHashesFlowMap =
+        mutableMapOf<String, MutableSharedFlow<String?>>()
 
     private val mutableOnboardingStatusFlowMap =
         mutableMapOf<String, MutableSharedFlow<OnboardingStatus?>>()
@@ -51,6 +53,7 @@ class FakeAuthDiskSource : AuthDiskSource {
     private val storedPinProtectedUserKeys = mutableMapOf<String, Pair<String?, Boolean>>()
     private val storedEncryptedPins = mutableMapOf<String, String?>()
     private val storedPinLengths = mutableMapOf<String, Int?>()
+    private val storedDuressPinHashes = mutableMapOf<String, String?>()
     private val storedOrganizations =
         mutableMapOf<String, List<SyncResponseJson.Profile.Organization>?>()
     private val storedOrganizationKeys = mutableMapOf<String, Map<String, String>?>()
@@ -88,6 +91,8 @@ class FakeAuthDiskSource : AuthDiskSource {
 
     override fun clearData(userId: String) {
         storedInvalidUnlockAttempts.remove(userId)
+        storeDuressPinHash(userId = userId, duressPinHash = null)
+        storeExcludedAutofillCipherIds(userId = userId, cipherIds = null)
         storedLocalUserDataKeys.remove(userId)
         storedAccountCryptographicState.remove(userId)
         storedTwoFactorTokens.clear()
@@ -239,6 +244,47 @@ class FakeAuthDiskSource : AuthDiskSource {
             .onSubscription {
                 emit(getPinProtectedUserKey(userId))
             }
+
+    override fun getDuressPinHash(userId: String): String? =
+        storedDuressPinHashes[userId]
+
+    override fun storeDuressPinHash(userId: String, duressPinHash: String?) {
+        storedDuressPinHashes[userId] = duressPinHash
+        getMutableDuressPinHashFlow(userId).tryEmit(duressPinHash)
+    }
+
+    override fun getDuressPinHashFlow(userId: String): Flow<String?> =
+        getMutableDuressPinHashFlow(userId)
+            .onSubscription { emit(getDuressPinHash(userId)) }
+
+    private val storedExcludedAutofillCipherIds = mutableMapOf<String, Set<String>>()
+    private val mutableExcludedAutofillCipherIdsFlowMap =
+        mutableMapOf<String, MutableSharedFlow<Set<String>>>()
+
+    override fun getExcludedAutofillCipherIds(userId: String): Set<String> =
+        storedExcludedAutofillCipherIds[userId].orEmpty()
+
+    override fun storeExcludedAutofillCipherIds(userId: String, cipherIds: Set<String>?) {
+        val cleaned = cipherIds?.filter { it.isNotBlank() }?.toSet().orEmpty()
+        if (cleaned.isEmpty()) {
+            storedExcludedAutofillCipherIds.remove(userId)
+        } else {
+            storedExcludedAutofillCipherIds[userId] = cleaned
+        }
+        mutableExcludedAutofillCipherIdsFlowMap
+            .getOrPut(userId) { bufferedMutableSharedFlow(replay = 1) }
+            .tryEmit(cleaned)
+    }
+
+    override fun getExcludedAutofillCipherIdsFlow(userId: String): Flow<Set<String>> =
+        mutableExcludedAutofillCipherIdsFlowMap
+            .getOrPut(userId) { bufferedMutableSharedFlow(replay = 1) }
+            .onSubscription { emit(getExcludedAutofillCipherIds(userId = userId)) }
+
+    private fun getMutableDuressPinHashFlow(userId: String): MutableSharedFlow<String?> =
+        mutableDuressPinHashesFlowMap.getOrPut(userId) {
+            bufferedMutableSharedFlow(replay = 1)
+        }
 
     override fun getEncryptedPin(userId: String): String? =
         storedEncryptedPins[userId]

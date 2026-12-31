@@ -22,6 +22,12 @@ sealed class SettingsGraph : NavKey {
     data object AccountSecurityRoute : SettingsGraph()
 
     /**
+     * The type-safe route for the Secure PIN and Duress PIN settings screen.
+     */
+    @Serializable
+    data object PinSettingsRoute : SettingsGraph()
+
+    /**
      * The type-safe route for the autofill screen.
      */
     @Serializable
@@ -32,6 +38,12 @@ sealed class SettingsGraph : NavKey {
      */
     @Serializable
     data object BlockAutofillRoute : SettingsGraph()
+
+    /**
+     * The type-safe route for the excluded autofill items screen.
+     */
+    @Serializable
+    data object ExcludedAutofillRoute : SettingsGraph()
 
     /**
      * The type-safe route for the privileged apps list screen.

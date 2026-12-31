@@ -91,7 +91,7 @@ internal class FlightRecorderWriterImpl(
                     .toFormattedPattern(pattern = LOG_TIME_PATTERN, clock = clock)
                 // Upon creating the new file, we pre-populate it with basic data
                 BufferedWriter(FileWriter(logFile, true)).use { bw ->
-                    bw.appendLine("Bitwarden Android - ${buildInfoManager.applicationName}")
+                    bw.appendLine("Steward Android - ${buildInfoManager.applicationName}")
                     bw.appendLine("Log Start Time: $startTime")
                     bw.appendLine("Log Duration: ${data.durationMs.milliseconds}")
                     bw.appendLine("App Version: ${buildInfoManager.versionData}")

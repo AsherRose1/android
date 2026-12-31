@@ -93,6 +93,7 @@ fun AutoFillScreen(
     onNavigateToSetupBrowserAutofill: () -> Unit,
     onNavigateToAboutPrivilegedAppsScreen: () -> Unit,
     onNavigateToPrivilegedAppsList: () -> Unit,
+    onNavigateToExcludedAutofill: () -> Unit = {},
 ) {
     val state by viewModel.stateFlow.collectAsStateWithLifecycle()
     var shouldShowAutofillFallbackDialog by rememberSaveable { mutableStateOf(false) }
@@ -180,6 +181,7 @@ fun AutoFillScreen(
         AutoFillScreenContent(
             state = state,
             autoFillHandlers = autoFillHandlers,
+            onNavigateToExcludedAutofill = onNavigateToExcludedAutofill,
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
@@ -192,6 +194,7 @@ fun AutoFillScreen(
 private fun AutoFillScreenContent(
     state: AutoFillState,
     autoFillHandlers: AutoFillHandlers,
+    onNavigateToExcludedAutofill: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -394,6 +397,21 @@ private fun AutoFillScreenContent(
                 .standardHorizontalMargin()
                 .fillMaxWidth(),
         )
+        if (state.excludedAutofillCount > 0) {
+            Spacer(modifier = Modifier.height(8.dp))
+            BitwardenPushRow(
+                text = stringResource(
+                    id = BitwardenString.not_autofilled_count,
+                    state.excludedAutofillCount,
+                ),
+                onClick = onNavigateToExcludedAutofill,
+                cardStyle = CardStyle.Full,
+                modifier = Modifier
+                    .testTag("ExcludedAutofillItemsButton")
+                    .standardHorizontalMargin()
+                    .fillMaxWidth(),
+            )
+        }
         Spacer(modifier = Modifier.height(height = 16.dp))
         Spacer(modifier = Modifier.navigationBarsPadding())
     }

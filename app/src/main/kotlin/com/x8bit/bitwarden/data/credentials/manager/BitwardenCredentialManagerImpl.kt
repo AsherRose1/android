@@ -36,6 +36,7 @@ import com.x8bit.bitwarden.data.credentials.model.PasskeyAttestationOptions
 import com.x8bit.bitwarden.data.credentials.model.UserVerificationRequirement
 import com.x8bit.bitwarden.data.credentials.sanitizer.PasskeyAttestationOptionsSanitizer
 import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.platform.util.getAppOrigin
 import com.x8bit.bitwarden.data.platform.util.getAppSigningSignatureFingerprint
 import com.x8bit.bitwarden.data.platform.util.getSignatureFingerprintAsHexString
@@ -65,6 +66,7 @@ class BitwardenCredentialManagerImpl(
     private val cipherMatchingManager: CipherMatchingManager,
     private val passkeyAttestationOptionsSanitizer: PasskeyAttestationOptionsSanitizer,
     private val dispatcherManager: DispatcherManager,
+    private val settingsRepository: SettingsRepository,
 ) : BitwardenCredentialManager,
     Fido2CredentialStore by fido2CredentialStore {
 
@@ -177,7 +179,7 @@ class BitwardenCredentialManagerImpl(
     override suspend fun getCredentialEntries(
         getCredentialsRequest: GetCredentialsRequest,
     ): Result<List<CredentialEntry>> = withContext(dispatcherManager.io) {
-        val cipherListViews = vaultRepository
+        val activeCipherListViews = vaultRepository
             .decryptCipherListResultStateFlow
             .takeUntilLoaded()
             .fold(initial = emptyList<CipherListView>()) { _, dataState ->
@@ -187,6 +189,13 @@ class BitwardenCredentialManagerImpl(
                 }
             }
             .filter { it.isActiveWithFido2Credentials || it.isActiveWithCopyablePassword }
+            .ifEmpty { return@withContext emptyList<CredentialEntry>().asSuccess() }
+
+        val excludedCipherIds = settingsRepository.getExcludedAutofillCipherIds(
+            userId = getCredentialsRequest.userId,
+        )
+        val cipherListViews = activeCipherListViews
+            .filterNot { it.id != null && it.id in excludedCipherIds }
             .ifEmpty { return@withContext emptyList<CredentialEntry>().asSuccess() }
 
         val passwordCredentialResult = getCredentialsRequest
@@ -209,6 +218,7 @@ class BitwardenCredentialManagerImpl(
             .beginGetPublicKeyCredentialOptions
             .toPublicKeyCredentialEntries(
                 userId = getCredentialsRequest.userId,
+                excludedCipherIds = excludedCipherIds,
             )
             .onFailure { Timber.e(it, "Failed to get FIDO 2 credential entries.") }
 
@@ -225,6 +235,7 @@ class BitwardenCredentialManagerImpl(
 
     private suspend fun List<BeginGetPublicKeyCredentialOption>.toPublicKeyCredentialEntries(
         userId: String,
+        excludedCipherIds: Set<String>,
     ): Result<List<CredentialEntry>> {
         if (this.isEmpty()) return emptyList<CredentialEntry>().asSuccess()
         val assertionOptions = this
@@ -268,6 +279,7 @@ class BitwardenCredentialManagerImpl(
                         },
                     )
             }
+            .filterNot { it.cipherId in excludedCipherIds }
             .filterAllowedCredentialsIfNecessary(allowedCredentials)
 
         return credentialEntryBuilder

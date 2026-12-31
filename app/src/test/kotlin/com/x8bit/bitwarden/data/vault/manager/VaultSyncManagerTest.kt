@@ -1624,6 +1624,106 @@ class VaultSyncManagerTest {
         } returns emptyList<SendView>().asSuccess()
     }
     //endregion Helper functions
+
+    @Test
+    fun `sync completing after the user was removed should not write vault data`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        coEvery { syncService.sync() } coAnswers {
+            fakeAuthDiskSource.userState = null
+            createMockSyncResponse(number = 1).asSuccess()
+        }
+
+        val result = vaultSyncManager.syncForResult(forced = true)
+
+        assertTrue(result is SyncVaultDataResult.Error)
+        coVerify(exactly = 0) {
+            vaultDiskSource.replaceVaultData(userId = any(), vault = any())
+        }
+    }
+
+    @Test
+    fun `sync completing after the user was removed should not log out or show a toast`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        coEvery { syncService.sync() } coAnswers {
+            fakeAuthDiskSource.userState = null
+            createMockSyncResponse(number = 1).asSuccess()
+        }
+
+        vaultSyncManager.syncForResult(forced = true)
+
+        verify(exactly = 0) {
+            userLogoutManager.logout(userId = any(), reason = any())
+        }
+    }
+
+    @Test
+    fun `sync should compare the security stamp of the synced user`() = runTest {
+        val otherAccount = MOCK_ACCOUNT.copy(
+            profile = MOCK_PROFILE.copy(
+                userId = "mockId-2",
+                stamp = "other-stamp",
+            ),
+        )
+        fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(
+            accounts = mapOf(
+                "mockId-1" to MOCK_ACCOUNT,
+                "mockId-2" to otherAccount,
+            ),
+        )
+        coEvery {
+            vaultSdkSource.initializeOrganizationCrypto(userId = any(), request = any())
+        } returns InitializeCryptoResult.Success.asSuccess()
+        every {
+            settingsDiskSource.storeLastSyncTime(userId = any(), lastSyncTime = any())
+        } just runs
+        coEvery {
+            vaultDiskSource.replaceVaultData(userId = any(), vault = any())
+        } just runs
+        coEvery { vaultDiskSource.deleteVaultData(userId = any()) } just runs
+        val syncResponse = createMockSyncResponse(number = 1)
+        coEvery { syncService.sync() } coAnswers {
+            // Active user switches to mockId-2 while mockId-1's sync is in flight,
+            // with mockId-1 still present and its stamp matching syncResponse.
+            fakeAuthDiskSource.userState = fakeAuthDiskSource.userState?.copy(
+                activeUserId = "mockId-2",
+            )
+            syncResponse.asSuccess()
+        }
+
+        vaultSyncManager.syncForResult(forced = true)
+
+        verify(exactly = 0) {
+            userLogoutManager.logout(userId = "mockId-1", reason = LogoutReason.SecurityStamp)
+        }
+    }
+
+    @Test
+    fun `user removed during replaceVaultData should have vault data deleted`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        coEvery {
+            vaultSdkSource.initializeOrganizationCrypto(userId = any(), request = any())
+        } returns InitializeCryptoResult.Success.asSuccess()
+        every {
+            settingsDiskSource.storeLastSyncTime(userId = any(), lastSyncTime = any())
+        } just runs
+        coEvery {
+            vaultDiskSource.replaceVaultData(userId = any(), vault = any())
+        } just runs
+        coEvery { vaultDiskSource.deleteVaultData(userId = any()) } just runs
+        coEvery { syncService.sync() } returns createMockSyncResponse(number = 1).asSuccess()
+        coEvery {
+            vaultDiskSource.replaceVaultData(userId = "mockId-1", vault = any())
+        } coAnswers {
+            fakeAuthDiskSource.userState = null
+        }
+
+        val result = vaultSyncManager.syncForResult(forced = true)
+
+        assertTrue(result is SyncVaultDataResult.Error)
+        coVerify(exactly = 1) {
+            vaultDiskSource.deleteVaultData(userId = "mockId-1")
+        }
+    }
 }
 
 private val MOCK_PROFILE = AccountJson.Profile(

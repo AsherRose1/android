@@ -3,6 +3,7 @@ package com.x8bit.bitwarden.data.platform.datasource.disk
 import com.bitwarden.data.datasource.disk.FlightRecorderDiskSource
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.x8bit.bitwarden.data.platform.manager.model.AppResumeScreenData
 import com.x8bit.bitwarden.data.platform.repository.model.UriMatchType
 import com.x8bit.bitwarden.data.platform.repository.model.VaultSection
@@ -71,6 +72,36 @@ interface SettingsDiskSource : FlightRecorderDiskSource {
      * Emits updates that track [isDynamicColorsEnabled].
      */
     val isDynamicColorsEnabledFlow: Flow<Boolean?>
+
+    /**
+     * The currently persisted theme color source (or `null` if not set).
+     */
+    var themeColorSource: ThemeColorSource?
+
+    /**
+     * Emits updates that track [themeColorSource].
+     */
+    val themeColorSourceFlow: Flow<ThemeColorSource?>
+
+    /**
+     * The currently persisted manual seed color ARGB int (or `null` if not set).
+     */
+    var customThemeSeedColor: Int?
+
+    /**
+     * Emits updates that track [customThemeSeedColor].
+     */
+    val customThemeSeedColorFlow: Flow<Int?>
+
+    /**
+     * The currently persisted OLED true-black setting (or `null` if not set).
+     */
+    var isOledBlackEnabled: Boolean?
+
+    /**
+     * Emits updates that track [isOledBlackEnabled].
+     */
+    val isOledBlackEnabledFlow: Flow<Boolean?>
 
     /**
      * The currently persisted biometric integrity source for the system.

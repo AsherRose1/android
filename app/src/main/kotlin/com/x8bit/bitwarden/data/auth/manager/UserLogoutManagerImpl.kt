@@ -53,7 +53,9 @@ internal class UserLogoutManagerImpl(
 
     override fun logout(userId: String, reason: LogoutReason) {
         authDiskSource.userState ?: return
-        Timber.d("logout reason=$reason")
+        if (reason !is LogoutReason.Duress) {
+            Timber.d("logout reason=$reason")
+        }
         val isSecurityStamp = reason == LogoutReason.SecurityStamp
         if (isSecurityStamp) {
             showToast(message = BitwardenString.login_expired)
@@ -62,6 +64,7 @@ internal class UserLogoutManagerImpl(
         val ableToSwitchToNewAccount = switchUserIfAvailable(
             currentUserId = userId,
             isSecurityStamp = isSecurityStamp,
+            isSilent = reason is LogoutReason.Duress,
         )
 
         if (!ableToSwitchToNewAccount) {
@@ -88,6 +91,9 @@ internal class UserLogoutManagerImpl(
         val vaultTimeoutAction = settingsDiskSource.getVaultTimeoutAction(userId = userId)
         val encryptedPin = authDiskSource.getEncryptedPin(userId = userId)
         val pinLength = authDiskSource.getPinLength(userId = userId)
+        val duressPinHash = authDiskSource.getDuressPinHash(userId = userId)
+        val excludedAutofillCipherIds = authDiskSource
+            .getExcludedAutofillCipherIds(userId = userId)
         val pinProtectedUserKey = authDiskSource.getPinProtectedUserKey(userId = userId)
         val ephemeralPinProtectedUserKeyEnvelope = authDiskSource
             .getEphemeralPinProtectedUserKeyEnvelope(userId = userId)
@@ -121,6 +127,11 @@ internal class UserLogoutManagerImpl(
         authDiskSource.apply {
             storeEncryptedPin(userId = userId, encryptedPin = encryptedPin)
             storePinLength(userId = userId, pinLength = pinLength)
+            storeDuressPinHash(userId = userId, duressPinHash = duressPinHash)
+            storeExcludedAutofillCipherIds(
+                userId = userId,
+                cipherIds = excludedAutofillCipherIds,
+            )
             storePinProtectedUserKey(userId = userId, pinProtectedUserKey = pinProtectedUserKey)
             storeEphemeralPinProtectedUserKeyEnvelope(
                 userId = userId,
@@ -145,10 +156,12 @@ internal class UserLogoutManagerImpl(
         // Only a user who has biometrics on has anything to clear or to offer back.
         if (authDiskSource.getUserBiometricUnlockKey(userId = userId) == null) return
         biometricsEncryptionManager.clearBiometrics(userId = userId)
-        settingsDiskSource.storeShouldOfferBiometricsRestore(
-            userId = userId,
-            shouldOffer = true,
-        )
+        if (reason !is LogoutReason.Duress) {
+            settingsDiskSource.storeShouldOfferBiometricsRestore(
+                userId = userId,
+                shouldOffer = true,
+            )
+        }
     }
 
     private fun clearData(userId: String, reason: LogoutReason) {
@@ -173,6 +186,7 @@ internal class UserLogoutManagerImpl(
     private fun switchUserIfAvailable(
         currentUserId: String,
         isSecurityStamp: Boolean,
+        isSilent: Boolean = false,
     ): Boolean {
         val currentUserState = authDiskSource.userState ?: return false
 
@@ -183,7 +197,7 @@ internal class UserLogoutManagerImpl(
 
         // Check if there is a new active user
         return if (updatedAccounts.isNotEmpty()) {
-            if (currentUserId == currentUserState.activeUserId && !isSecurityStamp) {
+            if (currentUserId == currentUserState.activeUserId && !isSecurityStamp && !isSilent) {
                 showToast(message = BitwardenString.account_switched_automatically)
             }
 
@@ -225,6 +239,7 @@ private fun LogoutReason.shouldClearBiometrics(): Boolean {
         LogoutReason.LeftOrganization,
         is LogoutReason.InvalidState,
         LogoutReason.Biometrics.NoLongerSupported,
+        LogoutReason.Duress,
             -> true
 
         LogoutReason.Timeout,

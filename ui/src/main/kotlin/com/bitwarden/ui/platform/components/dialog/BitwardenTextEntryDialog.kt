@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import com.bitwarden.ui.platform.components.button.BitwardenTextButton
+import com.bitwarden.ui.platform.components.dialog.util.oledDialogBorder
 import com.bitwarden.ui.platform.components.field.BitwardenTextField
 import com.bitwarden.ui.platform.components.model.CardStyle
 import com.bitwarden.ui.platform.resource.BitwardenString
@@ -91,10 +92,12 @@ fun BitwardenTextEntryDialog(
         iconContentColor = BitwardenTheme.colorScheme.icon.secondary,
         titleContentColor = BitwardenTheme.colorScheme.text.primary,
         textContentColor = BitwardenTheme.colorScheme.text.primary,
-        modifier = Modifier.semantics {
-            testTagsAsResourceId = true
-            testTag = "AlertPopup"
-        },
+        modifier = Modifier
+            .oledDialogBorder()
+            .semantics {
+                testTagsAsResourceId = true
+                testTag = "AlertPopup"
+            },
     )
 
     if (autoFocus && shouldRequestFocus) {

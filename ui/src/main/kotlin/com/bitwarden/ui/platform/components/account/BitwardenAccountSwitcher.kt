@@ -342,6 +342,8 @@ private fun AccountSummaryItem(
                 text = accountSummary.environmentLabel,
                 style = BitwardenTheme.typography.bodyMedium,
                 color = BitwardenTheme.colorScheme.text.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("AccountEnvironmentLabel"),
             )
 

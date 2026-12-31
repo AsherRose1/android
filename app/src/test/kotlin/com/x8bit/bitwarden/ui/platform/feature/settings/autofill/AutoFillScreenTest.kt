@@ -1040,6 +1040,20 @@ class AutoFillScreenTest : BitwardenComposeTest() {
             intentManager.launchUri("https://bitwarden.com/help/fill-assist/".toUri())
         }
     }
+
+    @Test
+    fun `not autofilled row should be hidden when the count is zero`() {
+        mutableStateFlow.update { it.copy(excludedAutofillCount = 0) }
+        composeTestRule
+            .onNodeWithTag("ExcludedAutofillItemsButton")
+            .assertDoesNotExist()
+
+        mutableStateFlow.update { it.copy(excludedAutofillCount = 2) }
+        composeTestRule
+            .onNodeWithTag("ExcludedAutofillItemsButton")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
 }
 
 private val DEFAULT_STATE: AutoFillState = AutoFillState(

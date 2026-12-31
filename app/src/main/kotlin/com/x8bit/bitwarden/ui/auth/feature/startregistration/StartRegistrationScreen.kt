@@ -237,7 +237,9 @@ private fun StartRegistrationContent(
                 .standardHorizontalMargin(),
         )
 
-        if (state.selectedEnvironmentType != Environment.Type.SELF_HOSTED) {
+        if (state.selectedEnvironmentType != Environment.Type.SELF_HOSTED &&
+            state.selectedEnvironmentType != Environment.Type.VAULTWARDEN
+        ) {
             Spacer(modifier = Modifier.height(8.dp))
             ReceiveMarketingEmailsSwitch(
                 isChecked = state.isReceiveMarketingEmailsToggled,

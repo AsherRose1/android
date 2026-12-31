@@ -9,6 +9,7 @@ import com.x8bit.bitwarden.data.auth.repository.AuthRepository
 import com.x8bit.bitwarden.data.autofill.model.AutofillCipher
 import com.x8bit.bitwarden.data.platform.manager.PolicyManager
 import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.platform.util.firstWithTimeoutOrNull
 import com.x8bit.bitwarden.data.platform.util.identityAutofillAddress
 import com.x8bit.bitwarden.data.platform.util.identityAutofillName
@@ -40,6 +41,7 @@ class AutofillCipherProviderImpl(
     private val cipherMatchingManager: CipherMatchingManager,
     private val vaultRepository: VaultRepository,
     private val policyManager: PolicyManager,
+    private val settingsRepository: SettingsRepository,
 ) : AutofillCipherProvider {
     private val activeUserId: String? get() = authRepository.activeUserId
 
@@ -186,13 +188,22 @@ class AutofillCipherProviderImpl(
     /**
      * Get available [CipherView]s if possible.
      */
-    private suspend fun getUnlockedCipherListViewsOrNull(): List<CipherListView>? =
-        vaultRepository
+    private suspend fun getUnlockedCipherListViewsOrNull(): List<CipherListView>? {
+        val userId = activeUserId ?: return null
+        val excludedIds = settingsRepository.getExcludedAutofillCipherIds(userId = userId)
+        val successes = vaultRepository
             .decryptCipherListResultStateFlow
             .takeUnless { isVaultLocked() }
             ?.firstWithTimeoutOrNull(timeMillis = GET_CIPHERS_TIMEOUT_MS) { it.data != null }
             ?.data
             ?.successes
+            ?: return null
+        return if (excludedIds.isEmpty()) {
+            successes
+        } else {
+            successes.filterNot { cipher -> cipher.id != null && cipher.id in excludedIds }
+        }
+    }
 
     private suspend fun decryptCipherOrNull(cipherId: String): CipherView? =
         when (val result = vaultRepository.getCipher(cipherId = cipherId)) {

@@ -136,6 +136,61 @@ class GeneratorRepositoryTest {
 
     @Suppress("MaxLineLength")
     @Test
+    fun `generatePassword with customSpecialChars substitutes SDK symbols and stores substituted password`() =
+        runTest {
+            val userId = "testUserId"
+            val request = PasswordGeneratorRequest(
+                lowercase = true,
+                uppercase = true,
+                numbers = true,
+                special = true,
+                length = 12.toUByte(),
+                avoidAmbiguous = false,
+                minLowercase = null,
+                minUppercase = null,
+                minNumber = 1.toUByte(),
+                minSpecial = 2.toUByte(),
+            )
+            val sdkPassword = "Ab3!@#xY9\$zQ"
+            val expectedPassword = "Ab3~~~xY9~zQ"
+            val encryptedPasswordHistory = PasswordHistory(
+                password = "encryptedSubstitutedPassword",
+                lastUsedDate = fixedClock.instant(),
+            )
+
+            coEvery { authDiskSource.userState?.activeUserId } returns userId
+            coEvery { generatorSdkSource.generatePassword(request) } returns sdkPassword.asSuccess()
+            coEvery {
+                vaultSdkSource.encryptPasswordHistory(
+                    userId = userId,
+                    passwordHistory = PasswordHistoryView(
+                        password = expectedPassword,
+                        lastUsedDate = fixedClock.instant(),
+                    ),
+                )
+            } returns encryptedPasswordHistory.asSuccess()
+            coEvery { passwordHistoryDiskSource.insertPasswordHistory(any()) } just runs
+
+            val result = repository.generatePassword(
+                passwordGeneratorRequest = request,
+                shouldSave = true,
+                customSpecialChars = "~",
+            )
+
+            assertEquals(GeneratedPasswordResult.Success(expectedPassword), result)
+            coVerify(exactly = 1) {
+                vaultSdkSource.encryptPasswordHistory(
+                    userId = userId,
+                    passwordHistory = PasswordHistoryView(
+                        password = expectedPassword,
+                        lastUsedDate = fixedClock.instant(),
+                    ),
+                )
+            }
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
     fun `generatePassword should emit Success result but not store the generated password when shouldSave is false`() =
         runTest {
             val userId = "testUserId"

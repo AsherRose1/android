@@ -139,7 +139,8 @@ val Environment.baseIconUrl: String
  */
 val Environment.labelOrBaseUrlHost: String
     get() = when (this) {
-        is Environment.Prod -> this.label
+        is Environment.Prod,
+            -> this.label
         is Environment.SelfHosted -> {
             // Grab the domain
             // Ex: "https://www.abc.com/path-1/path-1" -> "www.abc.com"

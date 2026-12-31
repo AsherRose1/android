@@ -4,6 +4,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import com.bitwarden.ui.platform.theme.BitwardenTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -234,6 +241,21 @@ fun VaultItemScreen(
                                         state.canAssignToCollections
                                 },
                             OverflowMenuItemData(
+                                text = stringResource(
+                                    id = if (state.isExcludedFromAutofill) {
+                                        BitwardenString.include_in_autofill
+                                    } else {
+                                        BitwardenString.exclude_from_autofill
+                                    },
+                                ),
+                                onClick = {
+                                    viewModel.trySendAction(
+                                        VaultItemAction.Common.ToggleExcludeFromAutofillClick,
+                                    )
+                                },
+                            )
+                                .takeIf { state.canToggleExcludeFromAutofill },
+                            OverflowMenuItemData(
                                 text = stringResource(id = BitwardenString.archive_verb),
                                 onClick = {
                                     viewModel.trySendAction(VaultItemAction.Common.ArchiveClick)
@@ -279,10 +301,38 @@ fun VaultItemScreen(
             BitwardenSnackbarHost(bitwardenHostState = snackbarHostState)
         },
     ) {
-        VaultItemContent(
-            viewState = state.viewState,
-            modifier = Modifier
-                .fillMaxSize(),
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (state.isExcludedFromAutofill && state.canToggleExcludeFromAutofill) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag(tag = "AutofillExcludedBanner"),
+                ) {
+                    Text(
+                        text = stringResource(id = BitwardenString.excluded_from_autofill_banner),
+                        style = BitwardenTheme.typography.bodyMedium,
+                        color = BitwardenTheme.colorScheme.text.secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    BitwardenTextButton(
+                        label = stringResource(id = BitwardenString.turn_on),
+                        onClick = {
+                            viewModel.trySendAction(
+                                VaultItemAction.Common.ToggleExcludeFromAutofillClick,
+                            )
+                        },
+                        modifier = Modifier.testTag(tag = "AutofillExcludedTurnOnButton"),
+                    )
+                }
+            }
+            VaultItemContent(
+                viewState = state.viewState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
             vaultCommonItemTypeHandlers = remember(viewModel) {
                 VaultCommonItemTypeHandlers.create(viewModel = viewModel)
             },
@@ -304,10 +354,11 @@ fun VaultItemScreen(
             vaultDriversLicenseItemTypeHandlers = remember(viewModel) {
                 VaultDriversLicenseItemTypeHandlers.create(viewModel = viewModel)
             },
-            vaultPassportItemTypeHandlers = rememberVaultPassportItemTypeHandlers(
-                viewModel = viewModel,
-            ),
-        )
+                vaultPassportItemTypeHandlers = rememberVaultPassportItemTypeHandlers(
+                    viewModel = viewModel,
+                ),
+            )
+        }
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -300,7 +301,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
 
     @Test
     fun `unlock with pin toggle should be displayed according to state`() {
-        val toggleText = "Unlock with PIN code"
+        val toggleText = "Secure PIN"
         composeTestRule.onNodeWithText(toggleText).performScrollTo().assertIsDisplayed()
 
         mutableStateFlow.update {
@@ -321,26 +322,27 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
     }
 
     @Test
-    fun `on unlock with pin toggle when enabled should send UnlockWithPinToggle Disabled`() {
+    fun `on unlock with pin row when enabled should not send UnlockWithPinToggle Disabled`() {
         mutableStateFlow.update {
             it.copy(isUnlockWithPinEnabled = true)
         }
 
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
-        verify {
+        verify(exactly = 0) {
             viewModel.trySendAction(
                 AccountSecurityAction.UnlockWithPinToggle(UnlockWithPinState.Disabled),
             )
         }
+        composeTestRule.assertNoDialogExists()
     }
 
     @Suppress("MaxLineLength")
     @Test
-    fun `on unlock with pin toggle when disabled should show the PIN input dialog and send UnlockWithPinToggle PendingEnabled`() {
+    fun `on unlock with pin row when disabled should show the PIN input dialog`() {
         mutableStateFlow.update {
             it.copy(isUnlockWithPinEnabled = false)
         }
@@ -348,7 +350,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
         composeTestRule.assertNoDialogExists()
 
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -377,7 +379,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             .filterToOne(hasAnyAncestor(isDialog()))
             .assertIsDisplayed()
 
-        verify {
+        verify(exactly = 0) {
             viewModel.trySendAction(
                 AccountSecurityAction.UnlockWithPinToggle(UnlockWithPinState.PendingEnabled),
             )
@@ -386,12 +388,12 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
 
     @Suppress("MaxLineLength")
     @Test
-    fun `PIN input dialog Cancel click should clear the dialog and send UnlockWithPinToggle Disabled`() {
+    fun `PIN input dialog Cancel click should clear the dialog without sending Disabled`() {
         mutableStateFlow.update {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -400,7 +402,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             .filterToOne(hasAnyAncestor(isDialog()))
             .performClick()
 
-        verify {
+        verify(exactly = 0) {
             viewModel.trySendAction(
                 AccountSecurityAction.UnlockWithPinToggle(UnlockWithPinState.Disabled),
             )
@@ -414,7 +416,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -426,12 +428,12 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
 
     @Suppress("MaxLineLength")
     @Test
-    fun `PIN input dialog Submit click with non-empty pin and isUnlockWithPasswordEnabled true should show a confirmation dialog and send UnlockWithPinToggle PendingEnabled`() {
+    fun `PIN input dialog Submit click with non-empty pin and isUnlockWithPasswordEnabled true should show a confirmation dialog`() {
         mutableStateFlow.update {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -464,7 +466,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             .filterToOne(hasAnyAncestor(isDialog()))
             .assertIsDisplayed()
 
-        verify {
+        verify(exactly = 0) {
             viewModel.trySendAction(
                 AccountSecurityAction.UnlockWithPinToggle(UnlockWithPinState.PendingEnabled),
             )
@@ -481,7 +483,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
 
@@ -515,7 +517,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
         composeTestRule
@@ -552,7 +554,7 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             it.copy(isUnlockWithPinEnabled = false)
         }
         composeTestRule
-            .onNodeWithText("Unlock with PIN code")
+            .onNodeWithText("Secure PIN")
             .performScrollTo()
             .performClick()
         composeTestRule
@@ -583,10 +585,10 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
     }
 
     @Test
-    fun `on unlock with pin code should be toggled on or off according to state`() {
-        composeTestRule.onNodeWithText("Unlock with PIN code").assertIsOff()
+    fun `secure PIN row should be displayed whether pin is enabled or not`() {
+        composeTestRule.onNodeWithText("Secure PIN").performScrollTo().assertIsDisplayed()
         mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = true) }
-        composeTestRule.onNodeWithText("Unlock with PIN code").assertIsOn()
+        composeTestRule.onNodeWithText("Secure PIN").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -1794,6 +1796,13 @@ class AccountSecurityScreenTest : BitwardenComposeTest() {
             .performScrollTo()
             .performClick()
         verify { viewModel.trySendAction(AccountSecurityAction.ManageDevicesClick) }
+    }
+
+    @Test
+    fun `secure PIN row should never expose a separate duress switch`() {
+        mutableStateFlow.update { it.copy(isUnlockWithPinEnabled = true) }
+        composeTestRule.onNodeWithTag("SecurePinRow").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("UnlockWithDuressPinSwitch").assertDoesNotExist()
     }
 }
 

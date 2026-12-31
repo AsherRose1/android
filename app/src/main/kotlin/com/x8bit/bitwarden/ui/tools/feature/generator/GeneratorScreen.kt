@@ -3,18 +3,29 @@
 package com.x8bit.bitwarden.ui.tools.feature.generator
 
 import androidx.compose.foundation.layout.Column
+import com.x8bit.bitwarden.data.tools.generator.util.CustomSpecialCharsHelper
+import com.bitwarden.ui.platform.components.row.BitwardenTextRow
+import com.bitwarden.ui.platform.components.button.BitwardenTextButton
+import androidx.compose.ui.window.Dialog
+import com.bitwarden.ui.platform.components.dialog.util.oledDialogBorder
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -35,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.AnnotatedString
 import com.bitwarden.ui.platform.base.util.EventsEffect
 import com.bitwarden.ui.platform.base.util.LifecycleEventEffect
 import com.bitwarden.ui.platform.base.util.scrolledContainerBottomDivider
@@ -466,6 +478,25 @@ private fun CoachMarkScope<ExploreGeneratorCoachMark>.ScrollContent(
                     .standardHorizontalMargin()
                     .fillMaxWidth(),
             )
+            val showLengthCaption = (state.selectedType is GeneratorState.MainType.Password ||
+                state.selectedType is GeneratorState.MainType.Passphrase) &&
+                state.generatedText.isNotEmpty() &&
+                state.generatedText != "-"
+            if (showLengthCaption) {
+                Text(
+                    text = stringResource(
+                        id = BitwardenString.generator_character_count,
+                        state.generatedText.length,
+                    ),
+                    style = BitwardenTheme.typography.bodySmall,
+                    color = BitwardenTheme.colorScheme.text.secondary,
+                    modifier = Modifier
+                        .testTag(tag = "GeneratedValueLengthLabel")
+                        .standardHorizontalMargin()
+                        .padding(top = 4.dp, start = 4.dp)
+                        .fillMaxWidth(),
+                )
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -555,6 +586,10 @@ private fun CoachMarkScope<ExploreGeneratorCoachMark>.ScrollContent(
                 item {
                     PassphraseTypeContent(
                         passphraseTypeState = selectedType,
+                        generatedPassphraseLength = state.generatedText
+                            .takeUnless { it == "-" }
+                            ?.length
+                            ?: 0,
                         passphraseHandlers = passphraseHandlers,
                     )
                 }
@@ -832,6 +867,9 @@ private fun PasswordTypeContent(
     passwordHandlers: PasswordHandlers,
     modifier: Modifier = Modifier,
 ) {
+    var isMoreOptionsExpanded by rememberSaveable { mutableStateOf(false) }
+    var showSymbolsDialog by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = modifier) {
         BitwardenSlider(
             value = passwordTypeState.length,
@@ -875,46 +913,94 @@ private fun PasswordTypeContent(
         )
         PasswordSpecialCharactersToggleItem(
             useSpecialChars = passwordTypeState.useSpecialChars,
+            customSpecialChars = passwordTypeState.customSpecialChars,
             onPasswordToggleSpecialCharactersChange = passwordHandlers
                 .onPasswordToggleSpecialCharactersChange,
             enabled = passwordTypeState.specialCharsEnabled,
             modifier = Modifier
                 .fillMaxWidth(),
         )
-        PasswordAvoidAmbiguousCharsToggleItem(
-            avoidAmbiguousChars = passwordTypeState.avoidAmbiguousChars,
-            onPasswordToggleAvoidAmbiguousCharsChange = passwordHandlers
-                .onPasswordToggleAvoidAmbiguousCharsChange,
-            enabled = passwordTypeState.ambiguousCharsEnabled,
-            modifier = Modifier
-                .fillMaxWidth(),
-        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        PasswordMinNumbersCounterItem(
-            minNumbers = passwordTypeState.minNumbers,
-            onPasswordMinNumbersCounterChange = passwordHandlers.onPasswordMinNumbersCounterChange,
-            maxValue = max(
-                passwordTypeState.maxNumbersAllowed,
-                passwordTypeState.minNumbersAllowed,
-            ),
-            minValue = passwordTypeState.minNumbersAllowed,
+        BitwardenTextRow(
+            text = stringResource(id = BitwardenString.more_options),
+            onClick = { isMoreOptionsExpanded = !isMoreOptionsExpanded },
+            cardStyle = CardStyle.Full,
             modifier = Modifier
+                .testTag(tag = "MoreOptionsToggle")
                 .fillMaxWidth(),
         )
 
-        PasswordMinSpecialCharactersCounterItem(
-            minSpecial = passwordTypeState.minSpecial,
-            onPasswordMinSpecialCharactersChange = passwordHandlers
-                .onPasswordMinSpecialCharactersChange,
-            maxValue = max(
-                passwordTypeState.maxSpecialAllowed,
-                passwordTypeState.minSpecialAllowed,
-            ),
-            minValue = passwordTypeState.minSpecialAllowed,
-            modifier = Modifier
-                .fillMaxWidth(),
+        val showMinNumbers = isMoreOptionsExpanded || passwordTypeState.minNumbersAllowed > 0
+        val showMinSpecial = isMoreOptionsExpanded || passwordTypeState.minSpecialAllowed > 0
+        val showAvoidAmbiguous = isMoreOptionsExpanded || !passwordTypeState.ambiguousCharsEnabled
+        val showSymbolsRow = isMoreOptionsExpanded && passwordTypeState.useSpecialChars
+
+        if (showMinNumbers || showMinSpecial || showAvoidAmbiguous || showSymbolsRow) {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        if (showMinNumbers) {
+            PasswordMinNumbersCounterItem(
+                minNumbers = passwordTypeState.minNumbers,
+                onPasswordMinNumbersCounterChange =
+                    passwordHandlers.onPasswordMinNumbersCounterChange,
+                maxValue = max(
+                    passwordTypeState.maxNumbersAllowed,
+                    passwordTypeState.minNumbersAllowed,
+                ),
+                minValue = passwordTypeState.minNumbersAllowed,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (showMinSpecial) {
+            PasswordMinSpecialCharactersCounterItem(
+                minSpecial = passwordTypeState.minSpecial,
+                onPasswordMinSpecialCharactersChange = passwordHandlers
+                    .onPasswordMinSpecialCharactersChange,
+                maxValue = max(
+                    passwordTypeState.maxSpecialAllowed,
+                    passwordTypeState.minSpecialAllowed,
+                ),
+                minValue = passwordTypeState.minSpecialAllowed,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (showAvoidAmbiguous) {
+            PasswordAvoidAmbiguousCharsToggleItem(
+                avoidAmbiguousChars = passwordTypeState.avoidAmbiguousChars,
+                onPasswordToggleAvoidAmbiguousCharsChange = passwordHandlers
+                    .onPasswordToggleAvoidAmbiguousCharsChange,
+                enabled = passwordTypeState.ambiguousCharsEnabled,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (showSymbolsRow) {
+            Spacer(modifier = Modifier.height(8.dp))
+            BitwardenTextRow(
+                text = stringResource(id = BitwardenString.symbols),
+                description = AnnotatedString(passwordTypeState.customSpecialChars.ifEmpty { "!@#\$%^&*" }),
+                onClick = { showSymbolsDialog = true },
+                cardStyle = CardStyle.Full,
+                modifier = Modifier
+                    .testTag(tag = "CustomSpecialCharactersRow")
+                    .fillMaxWidth(),
+            )
+        }
+    }
+
+    if (showSymbolsDialog) {
+        PasswordCustomSpecialCharsDialog(
+            initialSymbols = passwordTypeState.customSpecialChars,
+            onDismiss = { showSymbolsDialog = false },
+            onSave = { updated ->
+                showSymbolsDialog = false
+                passwordHandlers.onPasswordCustomSpecialCharsChange(updated)
+            },
         )
     }
 }
@@ -976,17 +1062,23 @@ private fun PasswordNumbersToggleItem(
 @Composable
 private fun PasswordSpecialCharactersToggleItem(
     useSpecialChars: Boolean,
+    customSpecialChars: String,
     onPasswordToggleSpecialCharactersChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
     BitwardenSwitch(
         label = "!@#$%^&*",
+        supportingText = if (useSpecialChars && customSpecialChars.isNotEmpty()) {
+            stringResource(id = BitwardenString.using_custom_symbols, customSpecialChars)
+        } else {
+            null
+        },
         contentDescription = stringResource(id = BitwardenString.special_characters),
         isChecked = useSpecialChars,
         onCheckedChange = onPasswordToggleSpecialCharactersChange,
         enabled = enabled,
-        cardStyle = CardStyle.Middle(),
+        cardStyle = CardStyle.Bottom,
         modifier = modifier.testTag(tag = "SpecialCharactersToggle"),
     )
 }
@@ -1044,6 +1136,75 @@ private fun PasswordAvoidAmbiguousCharsToggleItem(
     )
 }
 
+@Composable
+private fun PasswordCustomSpecialCharsDialog(
+    initialSymbols: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var draft by remember(initialSymbols) { mutableStateOf(initialSymbols) }
+    val sanitizedDraft = remember(draft) { CustomSpecialCharsHelper.sanitize(draft) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .background(
+                    color = BitwardenTheme.colorScheme.background.primary,
+                    shape = BitwardenTheme.shapes.dialog,
+                )
+                .oledDialogBorder()
+                .padding(24.dp),
+        ) {
+            Text(
+                text = stringResource(id = BitwardenString.symbols),
+                style = BitwardenTheme.typography.headlineSmall,
+                color = BitwardenTheme.colorScheme.text.primary,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            BitwardenTextField(
+                label = stringResource(id = BitwardenString.custom_special_characters),
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = "!@#\$%^&*",
+                singleLine = true,
+                cardStyle = CardStyle.Full,
+                textFieldTestTag = "CustomSpecialCharactersDialogInput",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (sanitizedDraft.isNotEmpty() && sanitizedDraft.length < 3) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(id = BitwardenString.custom_symbols_low_variety_warning),
+                    style = BitwardenTheme.typography.bodySmall,
+                    color = BitwardenTheme.colorScheme.status.error,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            BitwardenTextButton(
+                label = stringResource(id = BitwardenString.reset_to_default),
+                onClick = { draft = "" },
+                modifier = Modifier.testTag(tag = "ResetCustomSymbolsButton"),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                BitwardenTextButton(
+                    label = stringResource(id = BitwardenString.cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag(tag = "CancelCustomSymbolsButton"),
+                )
+                BitwardenTextButton(
+                    label = stringResource(id = BitwardenString.save),
+                    onClick = { onSave(sanitizedDraft) },
+                    modifier = Modifier.testTag(tag = "SaveCustomSymbolsButton"),
+                )
+            }
+        }
+    }
+}
+
 //endregion PasswordType Composables
 
 //region PassphraseType Composables
@@ -1051,6 +1212,7 @@ private fun PasswordAvoidAmbiguousCharsToggleItem(
 @Composable
 private fun PassphraseTypeContent(
     passphraseTypeState: GeneratorState.MainType.Passphrase,
+    generatedPassphraseLength: Int,
     passphraseHandlers: PassphraseHandlers,
     modifier: Modifier = Modifier,
 ) {

@@ -132,6 +132,7 @@ fun VaultData.toViewState(
     isPremiumUser: Boolean,
     restrictItemTypesPolicyOrgIds: List<String>,
     isVfo1FoundationEnabled: Boolean = false,
+    excludedAutofillCipherIds: Set<String> = emptySet(),
 ): VaultItemListingState.ViewState {
     val filteredCipherViewList = decryptCipherListResult
         .successes
@@ -196,6 +197,7 @@ fun VaultData.toViewState(
                         isFido2Creation = createCredentialRequestData != null,
                         isPremiumUser = isPremiumUser,
                         isVfo1FoundationEnabled = isVfo1FoundationEnabled,
+                        excludedAutofillCipherIds = excludedAutofillCipherIds,
                     ),
                 ),
             displayFolderList = folderList.map { folderView ->
@@ -473,6 +475,7 @@ private fun List<CipherListView>.toDisplayItemList(
     isFido2Creation: Boolean,
     isPremiumUser: Boolean,
     isVfo1FoundationEnabled: Boolean = false,
+    excludedAutofillCipherIds: Set<String> = emptySet(),
 ): List<VaultItemListingState.DisplayItem> =
     this.map {
         it.toDisplayItem(
@@ -483,6 +486,7 @@ private fun List<CipherListView>.toDisplayItemList(
             isFido2Creation = isFido2Creation,
             isPremiumUser = isPremiumUser,
             isVfo1FoundationEnabled = isVfo1FoundationEnabled,
+            excludedAutofillCipherIds = excludedAutofillCipherIds,
         )
     }
 
@@ -508,6 +512,7 @@ private fun CipherListView.toDisplayItem(
     isFido2Creation: Boolean,
     isPremiumUser: Boolean,
     isVfo1FoundationEnabled: Boolean = false,
+    excludedAutofillCipherIds: Set<String> = emptySet(),
 ): VaultItemListingState.DisplayItem =
     VaultItemListingState.DisplayItem(
         id = id.orEmpty(),
@@ -529,10 +534,14 @@ private fun CipherListView.toDisplayItem(
                 this.isActiveWithFido2Credentials,
         ),
         iconTestTag = this.toIconTestTag(),
-        extraIconList = this.toLabelIcons(isVfo1FoundationEnabled = isVfo1FoundationEnabled),
+        extraIconList = this.toLabelIcons(
+            isVfo1FoundationEnabled = isVfo1FoundationEnabled,
+            isExcludedFromAutofill = this.id != null && this.id in excludedAutofillCipherIds,
+        ),
         overflowOptions = this.toOverflowActions(
             hasMasterPassword = hasMasterPassword,
             isPremiumUser = isPremiumUser,
+            excludedAutofillCipherIds = excludedAutofillCipherIds,
         ),
         optionsTestTag = "CipherOptionsButton",
         isAutofill = isAutofill,

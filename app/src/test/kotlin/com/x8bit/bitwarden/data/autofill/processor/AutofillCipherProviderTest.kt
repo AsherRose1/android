@@ -19,6 +19,7 @@ import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProvider
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProviderImpl
 import com.x8bit.bitwarden.data.platform.manager.PolicyManager
 import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.platform.util.identityAutofillAddress
 import com.x8bit.bitwarden.data.platform.util.identityAutofillName
 import com.x8bit.bitwarden.data.platform.util.subtitle
@@ -189,6 +190,9 @@ class AutofillCipherProviderTest {
             getActivePolicies(PolicyType.RESTRICTED_ITEM_TYPES)
         } returns emptyList()
     }
+    private val settingsRepository: SettingsRepository = mockk {
+        every { getExcludedAutofillCipherIds(any()) } returns emptySet()
+    }
 
     private lateinit var autofillCipherProvider: AutofillCipherProvider
 
@@ -200,6 +204,7 @@ class AutofillCipherProviderTest {
             cipherMatchingManager = cipherMatchingManager,
             vaultRepository = vaultRepository,
             policyManager = policyManager,
+            settingsRepository = settingsRepository,
         )
     }
 
@@ -718,6 +723,81 @@ class AutofillCipherProviderTest {
                 Timber.e("Cipher not found for autofill.")
             }
         }
+
+    @Test
+    fun `getLoginAutofillCiphers should omit ciphers excluded from autofill`() = runTest {
+        mutableVaultStateFlow.value = listOf(
+            VaultUnlockData(
+                userId = ACTIVE_USER_ID,
+                status = VaultUnlockData.Status.UNLOCKED,
+            ),
+        )
+        mutableCipherListViewsWithFailuresStateFlow.value = DataState.Loaded(
+            data = DecryptCipherListResult(
+                successes = listOf(loginCipherListViewWithTotp),
+                failures = emptyList(),
+            ),
+        )
+        every {
+            settingsRepository.getExcludedAutofillCipherIds(ACTIVE_USER_ID)
+        } returns setOf(LOGIN_WITH_TOTP_CIPHER_ID)
+        coEvery {
+            cipherMatchingManager.filterCiphersForMatches(
+                cipherListViews = emptyList(),
+                matchUri = URI,
+            )
+        } returns emptyList()
+
+        val result = autofillCipherProvider.getLoginAutofillCiphers(uri = URI)
+
+        assertEquals(emptyList<AutofillCipher.Login>(), result)
+    }
+
+    @Test
+    fun `getCardAutofillCiphers should omit ciphers excluded from autofill`() = runTest {
+        mutableVaultStateFlow.value = listOf(
+            VaultUnlockData(
+                userId = ACTIVE_USER_ID,
+                status = VaultUnlockData.Status.UNLOCKED,
+            ),
+        )
+        mutableCipherListViewsWithFailuresStateFlow.value = DataState.Loaded(
+            data = DecryptCipherListResult(
+                successes = listOf(cardCipherListView),
+                failures = emptyList(),
+            ),
+        )
+        every {
+            settingsRepository.getExcludedAutofillCipherIds(ACTIVE_USER_ID)
+        } returns setOf(CARD_CIPHER_ID)
+
+        val result = autofillCipherProvider.getCardAutofillCiphers()
+
+        assertEquals(emptyList<AutofillCipher.Card>(), result)
+    }
+
+    @Test
+    fun `getIdentityAutofillCiphers should omit ciphers excluded from autofill`() = runTest {
+        mutableVaultStateFlow.value = listOf(
+            VaultUnlockData(
+                userId = ACTIVE_USER_ID,
+                status = VaultUnlockData.Status.UNLOCKED,
+            ),
+        )
+        mutableCipherListViewsWithFailuresStateFlow.value = DataState.Loaded(
+            data = DecryptCipherListResult(
+                successes = listOf(identityCipherListView),
+                failures = emptyList(),
+            ),
+        )
+        every {
+            settingsRepository.getExcludedAutofillCipherIds(ACTIVE_USER_ID)
+        } returns setOf(IDENTITY_CIPHER_ID)
+
+        val result = autofillCipherProvider.getIdentityAutofillCiphers()
+
+        assertEquals(emptyList<AutofillCipher.Identity>(), result)
+    }
 }
 
 private const val ACTIVE_USER_ID = "activeUserId"

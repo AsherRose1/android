@@ -61,7 +61,7 @@ sealed class Environment {
         data object Vaultwarden : Prod() {
             override val type: Type get() = Type.VAULTWARDEN
             override val label: String
-                get() = "vaultwarden.com (community premium features server)"
+                get() = "vaultwarden.com (community)"
             override val isFedRamp: Boolean get() = false
             override val environmentUrlData: EnvironmentUrlDataJson
                 get() = EnvironmentUrlDataJson.DEFAULT_VAULTWARDEN

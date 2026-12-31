@@ -1,6 +1,7 @@
 package com.x8bit.bitwarden.data.autofill.totp
 
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProvider
+import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import com.x8bit.bitwarden.data.vault.repository.model.GenerateTotpResult
 import kotlinx.coroutines.flow.first
@@ -19,6 +20,7 @@ import javax.inject.Inject
 class TotpVaultGatewayImpl @Inject constructor(
     private val autofillCipherProvider: AutofillCipherProvider,
     private val vaultRepository: VaultRepository,
+    private val settingsRepository: SettingsRepository,
 ) : TotpVaultGateway {
 
     override suspend fun isVaultLocked(): Boolean = autofillCipherProvider.isVaultLocked()
@@ -48,6 +50,7 @@ class TotpVaultGatewayImpl @Inject constructor(
     }
 
     override suspend fun generateTotpCode(cipherId: String, now: Instant): String? {
+        if (settingsRepository.isCipherExcludedFromAutofill(cipherId = cipherId)) return null
         return when (val result = vaultRepository.generateTotp(cipherId = cipherId, time = now)) {
             is GenerateTotpResult.Success -> result.code
             is GenerateTotpResult.Error -> null

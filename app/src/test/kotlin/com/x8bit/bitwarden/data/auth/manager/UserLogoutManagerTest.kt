@@ -38,6 +38,12 @@ class UserLogoutManagerTest {
         every { userState = any() } just runs
         every { clearData(any()) } just runs
         every { getUserBiometricUnlockKey(userId = any()) } returns null
+        every { getDuressPinHash(userId = any()) } returns null
+        every { storeDuressPinHash(userId = any(), duressPinHash = any()) } just runs
+        every { getExcludedAutofillCipherIds(userId = any()) } returns emptySet()
+        every {
+            storeExcludedAutofillCipherIds(userId = any(), cipherIds = any())
+        } just runs
     }
     private val generatorDiskSource: GeneratorDiskSource = mockk {
         every { clearData(any()) } just runs
@@ -156,6 +162,116 @@ class UserLogoutManagerTest {
     }
 
     @Suppress("MaxLineLength")
+    @Test
+    fun `logout with Duress reason clears local keys and biometrics without toast or restore offer`() {
+        val userId = USER_ID_1
+        every { authDiskSource.userState } returns SINGLE_USER_STATE_1
+        every { authDiskSource.getUserBiometricUnlockKey(userId = userId) } returns "biometricKey"
+
+        userLogoutManager.logout(
+            userId = userId,
+            reason = LogoutReason.Duress,
+        )
+
+        coVerify(exactly = 1) {
+            authDiskSource.userState = null
+            credentialExchangeRegistryManager.unregister()
+        }
+        assertDataCleared(userId = userId)
+        verify(exactly = 1) {
+            biometricsEncryptionManager.clearBiometrics(userId = userId)
+        }
+        verify(exactly = 0) {
+            toastManager.show(messageId = any())
+            settingsDiskSource.storeShouldOfferBiometricsRestore(
+                userId = any(),
+                shouldOffer = any(),
+            )
+        }
+    }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `logout with Duress reason for multiple accounts switches silently without showing toast`() {
+        val userId = USER_ID_1
+        every { authDiskSource.userState } returns MULTI_USER_STATE
+
+        userLogoutManager.logout(
+            userId = userId,
+            reason = LogoutReason.Duress,
+        )
+
+        verify(exactly = 1) {
+            authDiskSource.userState = SINGLE_USER_STATE_2
+        }
+        verify(exactly = 0) {
+            toastManager.show(messageId = any())
+        }
+        assertDataCleared(userId = userId)
+    }
+
+    @Test
+    fun `softLogout should preserve excluded autofill cipher ids`() {
+        val userId = USER_ID_1
+        val excludedIds = setOf("cipher-1", "cipher-2")
+        setupSoftLogoutStubs(userId = userId)
+        every { authDiskSource.getExcludedAutofillCipherIds(userId = userId) } returns excludedIds
+
+        userLogoutManager.softLogout(userId = userId, reason = LogoutReason.Timeout)
+
+        assertDataCleared(userId = userId)
+        verify(exactly = 1) {
+            authDiskSource.storeExcludedAutofillCipherIds(
+                userId = userId,
+                cipherIds = excludedIds,
+            )
+        }
+    }
+
+    @Test
+    fun `softLogout of inactive user should not change the active user's excluded ids`() {
+        val activeUserId = USER_ID_1
+        val inactiveUserId = USER_ID_2
+        val inactiveExcludedIds = setOf("cipher-inactive")
+        setupSoftLogoutStubs(userId = inactiveUserId)
+        every {
+            authDiskSource.getExcludedAutofillCipherIds(userId = inactiveUserId)
+        } returns inactiveExcludedIds
+
+        userLogoutManager.softLogout(userId = inactiveUserId, reason = LogoutReason.Timeout)
+
+        verify(exactly = 1) {
+            authDiskSource.clearData(userId = inactiveUserId)
+            authDiskSource.storeExcludedAutofillCipherIds(
+                userId = inactiveUserId,
+                cipherIds = inactiveExcludedIds,
+            )
+        }
+        verify(exactly = 0) {
+            authDiskSource.clearData(userId = activeUserId)
+            authDiskSource.storeExcludedAutofillCipherIds(
+                userId = activeUserId,
+                cipherIds = any(),
+            )
+        }
+    }
+
+    @Test
+    fun `logout should clear excluded autofill cipher ids`() {
+        val userId = USER_ID_1
+        every { authDiskSource.userState } returns SINGLE_USER_STATE_1
+
+        userLogoutManager.logout(userId = userId, reason = LogoutReason.Click(source = "test"))
+
+        assertDataCleared(userId = userId)
+        verify(exactly = 0) {
+            authDiskSource.storeExcludedAutofillCipherIds(
+                userId = any(),
+                cipherIds = any(),
+            )
+        }
+    }
+
     @Test
     fun `softLogout should clear most data associated with the given user and remove token data in the authDiskSource`() {
         val userId = USER_ID_1

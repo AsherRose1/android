@@ -264,6 +264,24 @@ class EnvironmentExtensionsTest {
             environment.labelOrBaseUrlHost,
         )
     }
+
+    @Test
+    fun `Vaultwarden preset should match self-hosted URL derivation and expose short label`() {
+        val selfHostedEquivalent = Environment.SelfHosted(
+            environmentUrlData = EnvironmentUrlDataJson(base = "https://vault.vaultwarden.com"),
+        )
+        assertEquals("vaultwarden.com (community)", Environment.Prod.Vaultwarden.label)
+        assertEquals("vaultwarden.com (community)", Environment.Prod.Vaultwarden.labelOrBaseUrlHost)
+        assertEquals(selfHostedEquivalent.baseApiUrl, Environment.Prod.Vaultwarden.baseApiUrl)
+        assertEquals(selfHostedEquivalent.baseEventsUrl, Environment.Prod.Vaultwarden.baseEventsUrl)
+        assertEquals(selfHostedEquivalent.baseIdentityUrl, Environment.Prod.Vaultwarden.baseIdentityUrl)
+        assertEquals(
+            selfHostedEquivalent.baseWebVaultUrlOrNull,
+            Environment.Prod.Vaultwarden.baseWebVaultUrlOrNull,
+        )
+        assertEquals(selfHostedEquivalent.baseWebSendUrl, Environment.Prod.Vaultwarden.baseWebSendUrl)
+        assertEquals(selfHostedEquivalent.baseIconUrl, Environment.Prod.Vaultwarden.baseIconUrl)
+    }
 }
 
 private val DEFAULT_CUSTOM_ENVIRONMENT_URL_DATA: EnvironmentUrlDataJson = EnvironmentUrlDataJson(

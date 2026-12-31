@@ -154,6 +154,8 @@ class SearchViewModelTest : BaseViewModelTest() {
     private val settingsRepository: SettingsRepository = mockk {
         every { isIconLoadingDisabled } returns false
         every { isIconLoadingDisabledFlow } returns mutableIsIconLoadingDisabledFlow
+        every { excludedAutofillCipherIds } returns emptySet()
+        every { excludedAutofillCipherIdsFlow } returns MutableStateFlow(emptySet())
     }
 
     private val mockAuthRepository = mockk<AuthRepository>(relaxed = true)

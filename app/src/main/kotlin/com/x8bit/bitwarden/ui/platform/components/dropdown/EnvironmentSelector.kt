@@ -3,7 +3,6 @@ package com.x8bit.bitwarden.ui.platform.components.dropdown
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -19,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitwarden.data.repository.model.Environment
 import com.bitwarden.ui.platform.base.util.interactiveBorder
@@ -81,20 +81,28 @@ fun EnvironmentSelector(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.padding(vertical = 8.dp),
+            modifier = Modifier
+                .weight(weight = 1f)
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = labelText,
                 style = BitwardenTheme.typography.bodySmall,
                 color = BitwardenTheme.colorScheme.text.secondary,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.padding(end = 4.dp),
             )
             Text(
                 text = selectedOption.displayLabel(),
                 style = BitwardenTheme.typography.labelMedium,
                 color = BitwardenTheme.colorScheme.text.interaction,
-                modifier = Modifier.padding(end = 8.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(weight = 1f, fill = false)
+                    .padding(end = 8.dp),
             )
             Icon(
                 painter = rememberVectorPainter(id = BitwardenDrawable.ic_chevron_down_small),
@@ -102,7 +110,6 @@ fun EnvironmentSelector(
                 tint = BitwardenTheme.colorScheme.icon.secondary,
             )
         }
-        Spacer(modifier = Modifier.weight(weight = 1f))
         if (isHelpEnabled) {
             BitwardenStandardIconButton(
                 vectorIconRes = BitwardenDrawable.ic_question_circle_small,

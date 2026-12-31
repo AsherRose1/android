@@ -21,6 +21,8 @@ import com.x8bit.bitwarden.ui.platform.feature.settings.about.navigateToPreAuthA
 import com.x8bit.bitwarden.ui.platform.feature.settings.about.preAuthAboutDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.accountsecurity.accountSecurityDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.accountsecurity.navigateToAccountSecurity
+import com.x8bit.bitwarden.ui.platform.feature.settings.accountsecurity.pinsettings.navigateToPinSettings
+import com.x8bit.bitwarden.ui.platform.feature.settings.accountsecurity.pinsettings.pinSettingsDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.appearance.appearanceDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.appearance.navigateToAppearance
 import com.x8bit.bitwarden.ui.platform.feature.settings.appearance.navigateToPreAuthAppearance
@@ -28,6 +30,8 @@ import com.x8bit.bitwarden.ui.platform.feature.settings.appearance.preAuthAppear
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.autoFillDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.blockautofill.blockAutoFillDestination
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.blockautofill.navigateToBlockAutoFillScreen
+import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.excluded.excludedAutofillDestination
+import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.excluded.navigateToExcludedAutofill
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.navigateToAutoFill
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.privilegedapps.list.navigateToPrivilegedAppsList
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.privilegedapps.list.privilegedAppsListDestination
@@ -89,6 +93,10 @@ fun EntryProviderScope<SettingsGraph>.settingsDestinations(
         onNavigateToPendingRequests = onNavigateToPendingRequests,
         onNavigateToSetupUnlockScreen = onNavigateToSetupUnlockScreen,
         onNavigateToManageDevices = onNavigateToManageDevices,
+        onNavigateToPinSettings = { navigationController.navigateToPinSettings() },
+    )
+    pinSettingsDestination(
+        onNavigateBack = { navigationController.navigateBack() },
     )
     appearanceDestination(
         onNavigateBack = { navigationController.navigateBack() },
@@ -100,6 +108,10 @@ fun EntryProviderScope<SettingsGraph>.settingsDestinations(
         onNavigateToSetupBrowserAutofill = onNavigateToSetupBrowserAutofill,
         onNavigateToAboutPrivilegedAppsScreen = onNavigateToAboutPrivilegedApps,
         onNavigateToPrivilegedAppsList = { navigationController.navigateToPrivilegedAppsList() },
+        onNavigateToExcludedAutofill = { navigationController.navigateToExcludedAutofill() },
+    )
+    excludedAutofillDestination(
+        onNavigateBack = { navigationController.navigateBack() },
     )
     otherDestination(
         onNavigateBack = { navigationController.navigateBack() },

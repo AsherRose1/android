@@ -8,6 +8,7 @@ import com.bitwarden.vault.CipherView
 import com.x8bit.bitwarden.data.autofill.provider.AutofillCipherProvider
 import com.x8bit.bitwarden.data.platform.manager.PolicyManager
 import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import com.x8bit.bitwarden.data.vault.manager.model.GetCipherResult
 import kotlinx.coroutines.flow.first
@@ -27,6 +28,7 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
     private val vaultRepository: VaultRepository,
     private val cipherMatchingManager: CipherMatchingManager,
     private val policyManager: PolicyManager,
+    private val settingsRepository: SettingsRepository,
     private val customFieldResolver: CustomFieldResolver,
     private val identityFieldResolver: IdentityFieldResolver,
     private val cardExpiryFieldResolver: CardExpiryFieldResolver,
@@ -177,6 +179,13 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
         liveUri: String,
     ): ResolvedFillField? {
         if (autofillCipherProvider.isVaultLocked()) return null
+        val targetCipherId = when (key) {
+            is FillFieldKey.LoginCustomField -> key.cipherId
+            is FillFieldKey.IdentityField -> key.cipherId
+            is FillFieldKey.IdentityCustomField -> key.cipherId
+            is FillFieldKey.CardExpiry -> key.cipherId
+        }
+        if (settingsRepository.isCipherExcludedFromAutofill(cipherId = targetCipherId)) return null
         return when (key) {
             is FillFieldKey.LoginCustomField -> {
                 // Re-verify that this Login cipher STILL matches liveUri at tap time.
@@ -238,7 +247,14 @@ class CustomFieldVaultGatewayImpl @Inject constructor(
     }
 
     private fun currentActiveCipherListViews(): List<CipherListView>? {
-        return vaultRepository.decryptCipherListResultStateFlow.value.data?.successes
+        val successes = vaultRepository.decryptCipherListResultStateFlow.value.data?.successes
+            ?: return null
+        val excludedIds = settingsRepository.excludedAutofillCipherIds
+        return if (excludedIds.isEmpty()) {
+            successes
+        } else {
+            successes.filterNot { cipher -> cipher.id != null && cipher.id in excludedIds }
+        }
     }
 
     private suspend fun fetchCipherView(cipherId: String): CipherView? =

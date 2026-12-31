@@ -17,7 +17,9 @@ import com.x8bit.bitwarden.data.autofill.model.browser.BrowserThirdPartyAutofill
 import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.FirstTimeActionManager
 import com.x8bit.bitwarden.data.platform.manager.model.FirstTimeState
+import com.bitwarden.core.data.repository.model.DataState
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
+import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import com.x8bit.bitwarden.data.platform.repository.model.UriMatchType
 import com.x8bit.bitwarden.ui.platform.feature.settings.autofill.browser.model.BrowserAutofillSettingsOption
 import io.mockk.every
@@ -46,6 +48,9 @@ class AutoFillViewModelTest : BaseViewModelTest() {
     }
 
     private val mutableFirstTimeStateFlow = MutableStateFlow(FirstTimeState())
+    private val vaultRepository: VaultRepository = mockk {
+        every { decryptCipherListResultStateFlow } returns MutableStateFlow(DataState.Loading)
+    }
     private val firstTimeActionManager: FirstTimeActionManager = mockk {
         every { firstTimeStateFlow } returns mutableFirstTimeStateFlow
         every { currentOrDefaultUserFirstTimeState } answers { mutableFirstTimeStateFlow.value }
@@ -90,6 +95,7 @@ class AutoFillViewModelTest : BaseViewModelTest() {
     private val mutableIsFillAssistEnabledFlow = MutableStateFlow(false)
     private val settingsRepository: SettingsRepository = mockk {
         every { isInlineAutofillEnabled } returns true
+        every { excludedAutofillCipherIdsFlow } returns MutableStateFlow(emptySet())
         every { isInlineAutofillEnabled = any() } just runs
         every { isAutoCopyTotpDisabled } returns true
         every { isAutoCopyTotpDisabled = any() } just runs
@@ -667,6 +673,7 @@ class AutoFillViewModelTest : BaseViewModelTest() {
         featureFlagManager = featureFlagManager,
         autofillPromptManager = autofillPromptManager,
         fillAssistManager = fillAssistManager,
+        vaultRepository = vaultRepository,
     )
 }
 

@@ -78,6 +78,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -107,7 +108,7 @@ class SearchViewModel @AssistedInject constructor(
     private val environmentRepo: EnvironmentRepository,
     private val premiumStateManager: PremiumStateManager,
     private val featureFlagManager: FeatureFlagManager,
-    settingsRepo: SettingsRepository,
+    private val settingsRepo: SettingsRepository,
     snackbarRelayManager: SnackbarRelayManager<SnackbarRelay>,
     specialCircumstanceManager: SpecialCircumstanceManager,
 ) : BaseViewModel<SearchState, SearchEvent, SearchAction>(
@@ -173,6 +174,13 @@ class SearchViewModel @AssistedInject constructor(
         settingsRepo
             .isIconLoadingDisabledFlow
             .map { SearchAction.Internal.IconLoadingSettingReceive(it) }
+            .onEach(::sendAction)
+            .launchIn(viewModelScope)
+
+        settingsRepo
+            .excludedAutofillCipherIdsFlow
+            .drop(1)
+            .map { SearchAction.Internal.AutofillExclusionUpdateReceive }
             .onEach(::sendAction)
             .launchIn(viewModelScope)
 
@@ -438,6 +446,14 @@ class SearchViewModel @AssistedInject constructor(
             is ListingItemOverflowAction.VaultAction.UnarchiveClick -> {
                 handleUnarchiveClick(overflowAction)
             }
+
+            is ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick -> {
+                handleExcludeFromAutofillClick(cipherId = overflowAction.cipherId, excluded = true)
+            }
+
+            is ListingItemOverflowAction.VaultAction.IncludeInAutofillClick -> {
+                handleExcludeFromAutofillClick(cipherId = overflowAction.cipherId, excluded = false)
+            }
         }
     }
 
@@ -517,6 +533,26 @@ class SearchViewModel @AssistedInject constructor(
                 )
             }
         }
+    }
+
+    private fun handleExcludeFromAutofillClick(
+        cipherId: String,
+        excluded: Boolean,
+    ) {
+        settingsRepo.setCipherExcludedFromAutofill(
+            cipherId = cipherId,
+            excluded = excluded,
+        )
+        recalculateViewState()
+        sendEvent(
+            SearchEvent.ShowSnackbar(
+                message = if (excluded) {
+                    BitwardenString.excluded_from_autofill_snackbar.asText()
+                } else {
+                    BitwardenString.included_in_autofill_snackbar.asText()
+                },
+            ),
+        )
     }
 
     private fun handleUnarchiveClick(action: ListingItemOverflowAction.VaultAction.UnarchiveClick) {
@@ -730,6 +766,10 @@ class SearchViewModel @AssistedInject constructor(
         when (action) {
             is SearchAction.Internal.IconLoadingSettingReceive -> {
                 handleIconLoadingSettingReceive(action)
+            }
+
+            SearchAction.Internal.AutofillExclusionUpdateReceive -> {
+                recalculateViewState()
             }
 
             is SearchAction.Internal.DeleteSendResultReceive -> {
@@ -1135,9 +1175,17 @@ class SearchViewModel @AssistedInject constructor(
                     ),
                 viewState = when (val searchType = currentState.searchType) {
                     is SearchTypeData.Vault -> {
+                        val excludedAutofillIds = settingsRepo.excludedAutofillCipherIds
                         vaultData
                             .decryptCipherListResult
                             .successes
+                            .let { list ->
+                                if (state.isAutofill && excludedAutofillIds.isNotEmpty()) {
+                                    list.filterNot { it.id != null && it.id in excludedAutofillIds }
+                                } else {
+                                    list
+                                }
+                            }
                             .filterAndOrganize(searchType, state.searchTerm)
                             .applyRestrictItemTypesPolicy(
                                 restrictItemTypesPolicyOrgIds = state.restrictItemTypesPolicyOrgIds,
@@ -1156,6 +1204,7 @@ class SearchViewModel @AssistedInject constructor(
                                 isAutofill = state.isAutofill,
                                 isPremiumUser = state.isPremium,
                                 isVfo1FoundationEnabled = state.isVfo1FoundationEnabled,
+                                excludedAutofillCipherIds = excludedAutofillIds,
                             )
                     }
 
@@ -1607,6 +1656,11 @@ sealed class SearchAction {
         data class IconLoadingSettingReceive(
             val isIconLoadingDisabled: Boolean,
         ) : Internal()
+
+        /**
+         * Indicates that the local excluded-from-autofill cipher set has changed.
+         */
+        data object AutofillExclusionUpdateReceive : Internal()
 
         /**
          * Indicates a result for deleting the send has been received.

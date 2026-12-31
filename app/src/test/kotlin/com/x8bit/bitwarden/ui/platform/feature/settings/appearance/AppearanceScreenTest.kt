@@ -7,15 +7,19 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.net.toUri
 import com.bitwarden.core.data.repository.util.bufferedMutableSharedFlow
 import com.bitwarden.core.util.isBuildVersionAtLeast
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppLanguage
 import com.bitwarden.ui.platform.feature.settings.appearance.model.AppTheme
+import com.bitwarden.ui.platform.feature.settings.appearance.model.ThemeColorSource
 import com.bitwarden.ui.platform.manager.IntentManager
+import com.bitwarden.ui.platform.theme.color.CustomThemeColorHelper
 import com.bitwarden.ui.util.assertNoDialogExists
 import com.x8bit.bitwarden.ui.platform.base.BitwardenComposeTest
 import io.mockk.every
@@ -84,12 +88,10 @@ class AppearanceScreenTest : BitwardenComposeTest() {
 
     @Test
     fun `on language selection dialog item click should send LanguageChange`() {
-        // Clicking the Language row shows the language selection dialog
         composeTestRule
             .onNodeWithContentDescription(label = "Default (System). Language")
             .performScrollTo()
             .performClick()
-        // Selecting a language dismisses this dialog and displays the confirmation
         composeTestRule
             .onAllNodesWithText("Afrikaans")
             .filterToOne(hasAnyAncestor(isDialog()))
@@ -168,6 +170,76 @@ class AppearanceScreenTest : BitwardenComposeTest() {
     }
 
     @Test
+    fun `black background switch should be hidden in light theme`() {
+        composeTestRule.onNodeWithTag("OledBlackSwitch").assertIsDisplayed()
+
+        mutableStateFlow.update { it.copy(theme = AppTheme.LIGHT) }
+        composeTestRule.onNodeWithTag("OledBlackSwitch").assertDoesNotExist()
+    }
+
+    @Test
+    fun `wallpaper option should be hidden below API 31`() {
+        mutableStateFlow.update {
+            it.copy(
+                isDynamicColorsSupported = false,
+                dialogState = AppearanceState.DialogState.AccentColorPicker,
+            )
+        }
+        composeTestRule.onNodeWithTag("AccentColorDefaultOption").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("AccentColorWallpaperOption").assertDoesNotExist()
+    }
+
+    @Test
+    fun `accent color row click should send AccentColorRowClick`() {
+        composeTestRule
+            .onNodeWithTag("AccentColorRow")
+            .performScrollTo()
+            .performClick()
+        verify { viewModel.trySendAction(AppearanceAction.AccentColorRowClick) }
+    }
+
+    @Test
+    fun `accent color picker dialog swatch click should send preset action`() {
+        mutableStateFlow.update {
+            it.copy(dialogState = AppearanceState.DialogState.AccentColorPicker)
+        }
+        composeTestRule
+            .onNodeWithTag("SeedColorSwatch_Crimson")
+            .assertIsDisplayed()
+            .performClick()
+        verify {
+            viewModel.trySendAction(
+                AppearanceAction.CustomThemeSeedPresetClick(0xFFDC2626.toInt()),
+            )
+        }
+    }
+
+    @Test
+    fun `custom hex dialog save click should send CustomSeedHexSave`() {
+        mutableStateFlow.update {
+            it.copy(dialogState = AppearanceState.DialogState.CustomHexInput)
+        }
+        composeTestRule
+            .onNodeWithTag("CustomSeedHexInput")
+            .performTextReplacement("#4F46E5")
+        composeTestRule
+            .onNodeWithTag("SaveCustomSeedHexButton")
+            .performClick()
+        verify {
+            viewModel.trySendAction(AppearanceAction.CustomSeedHexSave("#4F46E5"))
+        }
+    }
+
+    @Test
+    fun `on OledBlackSwitch click should send OledBlackToggle`() {
+        composeTestRule
+            .onNodeWithTag("OledBlackSwitch")
+            .performScrollTo()
+            .performClick()
+        verify { viewModel.trySendAction(AppearanceAction.OledBlackToggle(true)) }
+    }
+
+    @Test
     fun `on show website icons row click should send ShowWebsiteIconsToggled`() {
         composeTestRule.onNodeWithText("Show website icons")
             .performScrollTo()
@@ -201,27 +273,6 @@ class AppearanceScreenTest : BitwardenComposeTest() {
     }
 
     @Test
-    fun `use dynamic colors should be displayed based on state`() {
-        composeTestRule.onNodeWithText("Use dynamic colors")
-            .performScrollTo()
-            .assertIsDisplayed()
-
-        mutableStateFlow.update {
-            it.copy(isDynamicColorsSupported = false)
-        }
-        composeTestRule.onNodeWithText("Use dynamic colors")
-            .assertIsNotDisplayed()
-    }
-
-    @Test
-    fun `on DynamicColorsToggle should send DynamicColorsToggle`() {
-        composeTestRule.onNodeWithText("Use dynamic colors")
-            .performScrollTo()
-            .performClick()
-        verify { viewModel.trySendAction(AppearanceAction.DynamicColorsToggle(true)) }
-    }
-
-    @Test
     fun `on ConfirmEnableDynamicColorsClick should send ConfirmEnableDynamicColorsClick`() {
         mutableStateFlow.update {
             it.copy(dialogState = AppearanceState.DialogState.EnableDynamicColors)
@@ -250,5 +301,9 @@ private val DEFAULT_STATE = AppearanceState(
     theme = AppTheme.DEFAULT,
     isDynamicColorsEnabled = false,
     isDynamicColorsSupported = true,
+    themeColorSource = ThemeColorSource.DEFAULT,
+    customThemeSeedColor = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
+    isCustomSeedHexInvalid = false,
+    isOledBlackEnabled = false,
     dialogState = null,
 )

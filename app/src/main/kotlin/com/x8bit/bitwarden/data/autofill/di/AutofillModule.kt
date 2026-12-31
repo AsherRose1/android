@@ -164,12 +164,14 @@ object AutofillModule {
         cipherMatchingManager: CipherMatchingManager,
         vaultRepository: VaultRepository,
         policyManager: PolicyManager,
+        settingsRepository: SettingsRepository,
     ): AutofillCipherProvider =
         AutofillCipherProviderImpl(
             authRepository = authRepository,
             cipherMatchingManager = cipherMatchingManager,
             vaultRepository = vaultRepository,
             policyManager = policyManager,
+            settingsRepository = settingsRepository,
         )
 
     @Singleton
@@ -226,9 +228,11 @@ object AutofillModule {
     fun providesTotpVaultGateway(
         autofillCipherProvider: AutofillCipherProvider,
         vaultRepository: VaultRepository,
+        settingsRepository: SettingsRepository,
     ): TotpVaultGateway = TotpVaultGatewayImpl(
         autofillCipherProvider = autofillCipherProvider,
         vaultRepository = vaultRepository,
+        settingsRepository = settingsRepository,
     )
 
     @Singleton
