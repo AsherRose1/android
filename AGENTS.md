@@ -29,6 +29,21 @@ commit unrelated formatting churn.
 
 ## Code Review Rules
 
+### Review breadth
+
+- Review broadly, not only for merge-blocking P0/P1 defects. Also report
+  P2 issues that could plausibly matter: correctness bugs, security
+  hardening gaps, data-loss or account-lockout risks, autofill and
+  Credential Manager edge cases, accessibility and D-pad/keypad usability
+  problems, and maintainability issues likely to cause future bugs.
+- For each finding, give the file and line, explain the concrete failure
+  scenario (inputs/state, what goes wrong, who is affected), and suggest
+  the smallest fix or test that would settle it. Prefer a few well-evidenced
+  findings over speculation; label uncertain findings as questions.
+- Do not spend review comments on pure style nits already covered by
+  detekt/lint (line length, magic numbers, formatting, naming taste) unless
+  the style issue hides a real bug or security problem.
+
 ### Security
 
 - Flag any weakening of authentication or unlock: master password, PIN,
