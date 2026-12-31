@@ -33,6 +33,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitwarden.core.data.manager.biometrics.model.BiometricSupportStatus
 import com.bitwarden.ui.platform.base.util.EventsEffect
+import com.bitwarden.ui.platform.base.util.toAnnotatedString
 import com.bitwarden.ui.platform.base.util.standardHorizontalMargin
 import com.bitwarden.ui.platform.components.account.dialog.BitwardenLogoutConfirmationDialog
 import com.bitwarden.ui.platform.components.appbar.BitwardenTopAppBar
@@ -61,7 +62,7 @@ import com.bitwarden.ui.platform.manager.util.startAppSettingsActivity
 import com.bitwarden.ui.platform.resource.BitwardenDrawable
 import com.bitwarden.ui.platform.resource.BitwardenString
 import com.bitwarden.ui.platform.theme.BitwardenTheme
-import com.x8bit.bitwarden.ui.platform.feature.settings.accountsecurity.model.UnlockWithPinState
+import com.x8bit.bitwarden.ui.platform.components.toggle.UnlockWithPinState
 import com.bitwarden.ui.util.Text
 import com.bitwarden.ui.util.asText
 import com.x8bit.bitwarden.data.auth.repository.model.PolicyInformation
@@ -309,7 +310,7 @@ fun AccountSecurityScreen(
                 Spacer(modifier = Modifier.height(height = 8.dp))
                 BitwardenTextRow(
                     text = stringResource(id = BitwardenString.unlock_with_pin),
-                    description = stringResource(id = BitwardenString.unlock_with_pin_description),
+                    description = BitwardenString.unlock_with_pin_description.toAnnotatedString(),
                     onClick = {
                         if (state.isUnlockWithPinEnabled) {
                             onNavigateToPinSettings()

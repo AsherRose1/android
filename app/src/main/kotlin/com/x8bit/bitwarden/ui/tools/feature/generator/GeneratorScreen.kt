@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.AnnotatedString
 import com.bitwarden.ui.platform.base.util.EventsEffect
 import com.bitwarden.ui.platform.base.util.LifecycleEventEffect
 import com.bitwarden.ui.platform.base.util.scrolledContainerBottomDivider
@@ -860,7 +861,6 @@ private fun CoachMarkScope<ExploreGeneratorCoachMark>.MainStateOptionsItem(
 //region PasswordType Composables
 
 @Suppress("LongMethod")
-@Suppress("LongMethod")
 @Composable
 private fun PasswordTypeContent(
     passwordTypeState: GeneratorState.MainType.Password,
@@ -983,7 +983,7 @@ private fun PasswordTypeContent(
             Spacer(modifier = Modifier.height(8.dp))
             BitwardenTextRow(
                 text = stringResource(id = BitwardenString.symbols),
-                description = passwordTypeState.customSpecialChars.ifEmpty { "!@#\$%^&*" },
+                description = AnnotatedString(passwordTypeState.customSpecialChars.ifEmpty { "!@#\$%^&*" }),
                 onClick = { showSymbolsDialog = true },
                 cardStyle = CardStyle.Full,
                 modifier = Modifier

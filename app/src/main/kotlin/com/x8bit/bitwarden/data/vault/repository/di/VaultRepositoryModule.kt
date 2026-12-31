@@ -43,7 +43,7 @@ object VaultRepositoryModule {
         environmentRepository: EnvironmentRepository,
     ): DuressWipeManager = DuressWipeManagerImpl(
         authDiskSource = authDiskSource,
-        duressWipeManager = duressWipeManager,
+        userLogoutManager = userLogoutManager,
         vaultLockManager = vaultLockManager,
         environmentRepository = environmentRepository,
     )
@@ -72,7 +72,7 @@ object VaultRepositoryModule {
         vaultSdkSource = vaultSdkSource,
         authDiskSource = authDiskSource,
         duressPinManager = duressPinManager,
-        userLogoutManager = userLogoutManager,
+        duressWipeManager = duressWipeManager,
         cipherManager = cipherManager,
         folderManager = folderManager,
         sendManager = sendManager,

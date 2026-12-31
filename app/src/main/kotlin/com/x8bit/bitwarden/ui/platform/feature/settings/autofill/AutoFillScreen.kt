@@ -181,6 +181,7 @@ fun AutoFillScreen(
         AutoFillScreenContent(
             state = state,
             autoFillHandlers = autoFillHandlers,
+            onNavigateToExcludedAutofill = onNavigateToExcludedAutofill,
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
@@ -193,6 +194,7 @@ fun AutoFillScreen(
 private fun AutoFillScreenContent(
     state: AutoFillState,
     autoFillHandlers: AutoFillHandlers,
+    onNavigateToExcludedAutofill: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
