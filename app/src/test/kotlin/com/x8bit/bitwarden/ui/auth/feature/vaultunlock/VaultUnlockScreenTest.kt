@@ -695,7 +695,32 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
     }
 
     @Test
-    fun `hardware direction center should not submit when PIN field is not focused`() {
+    fun `hardware direction center should submit with PIN input and no field focus`() {
+        mutableStateFlow.update {
+            it.copy(
+                vaultUnlockType = VaultUnlockType.PIN,
+                isBiometricEnabled = true,
+                input = "1234",
+            )
+        }
+        composeTestRule
+            .onNodeWithTag("PinEntry")
+            .performKeyPress(
+                KeyEvent(
+                    NativeKeyEvent(
+                        NativeKeyEvent.ACTION_DOWN,
+                        NativeKeyEvent.KEYCODE_DPAD_CENTER,
+                    ),
+                ),
+            )
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(VaultUnlockAction.UnlockClick)
+        }
+    }
+
+    @Test
+    fun `hardware direction center should not submit when another control is focused`() {
         mutableStateFlow.update {
             it.copy(
                 vaultUnlockType = VaultUnlockType.PIN,

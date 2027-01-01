@@ -15,7 +15,9 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -205,6 +207,24 @@ class PinSettingsViewModelTest : BaseViewModelTest() {
         assertTrue(viewModel.stateFlow.value.isUnlocked)
         assertEquals(0, viewModel.stateFlow.value.failedGateAttempts)
         assertEquals(0, persistedGateAttempts)
+    }
+
+    @Test
+    fun `delayed gate success after AppBackgrounded should not unlock gate`() = runTest {
+        val validation = CompletableDeferred<ValidatePinResult>()
+        coEvery { authRepository.validatePinUserKey(pin = "1234") } coAnswers {
+            validation.await()
+        }
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(PinSettingsAction.GateInputChange("1234"))
+        viewModel.trySendAction(PinSettingsAction.GateSubmitClick)
+        viewModel.trySendAction(PinSettingsAction.AppBackgrounded)
+        validation.complete(ValidatePinResult.Success(isValid = true))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.stateFlow.value.isUnlocked)
+        assertEquals("", viewModel.stateFlow.value.gateInput)
     }
 
     @Test

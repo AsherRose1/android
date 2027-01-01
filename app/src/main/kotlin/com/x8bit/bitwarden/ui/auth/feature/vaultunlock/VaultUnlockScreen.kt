@@ -208,6 +208,16 @@ fun VaultUnlockScreen(
     }
 
     var isPinFieldFocused by remember { mutableStateOf(false) }
+    var focusedOtherControls by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val otherControlFocusModifier: (String) -> Modifier = { control ->
+        Modifier.onFocusChanged { focusState ->
+            focusedOtherControls = if (focusState.hasFocus) {
+                focusedOtherControls + control
+            } else {
+                focusedOtherControls - control
+            }
+        }
+    }
 
     // Content
     BitwardenScaffold(
@@ -219,6 +229,7 @@ fun VaultUnlockScreen(
                     state = state,
                     accountMenuVisible = accountMenuVisible,
                     isPinFieldFocused = isPinFieldFocused,
+                    isOtherControlFocused = focusedOtherControls.isNotEmpty(),
                     onInputChanged = { viewModel.trySendAction(VaultUnlockAction.InputChanged(it)) },
                     onUnlockClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
                 )
@@ -243,9 +254,11 @@ fun VaultUnlockScreen(
                                 focusManager.clearFocus()
                                 accountMenuVisible = !accountMenuVisible
                             },
+                            modifier = otherControlFocusModifier("account"),
                         )
                     }
                     BitwardenOverflowActionItem(
+                        modifier = otherControlFocusModifier("overflow"),
                         menuItemDataList = persistentListOf(
                             OverflowMenuItemData(
                                 text = stringResource(id = BitwardenString.log_out),
@@ -356,7 +369,7 @@ fun VaultUnlockScreen(
                         },
                     ),
                     onClick = { viewModel.trySendAction(VaultUnlockAction.BiometricsUnlockClick) },
-                    modifier = Modifier
+                    modifier = otherControlFocusModifier("biometrics")
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -376,7 +389,7 @@ fun VaultUnlockScreen(
                     label = stringResource(id = BitwardenString.unlock),
                     onClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
                     isEnabled = state.input.isNotEmpty(),
-                    modifier = Modifier
+                    modifier = otherControlFocusModifier("unlock")
                         .testTag("UnlockVaultButton")
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
@@ -392,6 +405,7 @@ private fun handlePinHardwareKeyEvent(
     state: VaultUnlockState,
     accountMenuVisible: Boolean,
     isPinFieldFocused: Boolean,
+    isOtherControlFocused: Boolean,
     onInputChanged: (String) -> Unit,
     onUnlockClick: () -> Unit,
 ): Boolean {
@@ -407,7 +421,9 @@ private fun handlePinHardwareKeyEvent(
     val isDelete = key == Key.Backspace || key == Key.Delete
     val isSubmit = key == Key.Enter ||
         key == Key.NumPadEnter ||
-        (key == Key.DirectionCenter && isPinFieldFocused)
+        (key == Key.DirectionCenter &&
+            (isPinFieldFocused ||
+                (state.input.isNotEmpty() && !isOtherControlFocused)))
 
     if (digit == null && !isDelete && !isSubmit) {
         return false

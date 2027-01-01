@@ -12,6 +12,7 @@ import com.x8bit.bitwarden.data.auth.repository.model.ValidatePinResult
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -44,6 +45,9 @@ class PinSettingsViewModel @Inject constructor(
         )
     },
 ) {
+
+    private var gateValidationJob: Job? = null
+    private var gateValidationGeneration: Long = 0L
 
     override fun handleAction(action: PinSettingsAction) {
         when (action) {
@@ -86,6 +90,11 @@ class PinSettingsViewModel @Inject constructor(
     }
 
     private fun handleAppBackgrounded() {
+        // Invalidate any in-flight gate validation so a delayed success cannot
+        // re-open the gate after the background reset.
+        gateValidationGeneration++
+        gateValidationJob?.cancel()
+        gateValidationJob = null
         mutableStateFlow.update {
             it.copy(
                 isUnlocked = false,
@@ -114,7 +123,8 @@ class PinSettingsViewModel @Inject constructor(
         mutableStateFlow.update {
             it.copy(dialog = PinSettingsState.Dialog.Loading(BitwardenString.loading.asText()))
         }
-        viewModelScope.launch {
+        val generation = ++gateValidationGeneration
+        gateValidationJob = viewModelScope.launch {
             val isValid = if (state.useMasterPasswordGate) {
                 when (val res = authRepository.validatePassword(password = input)) {
                     is ValidatePasswordResult.Success -> res.isValid
@@ -129,6 +139,7 @@ class PinSettingsViewModel @Inject constructor(
                 }
             }
 
+            if (generation != gateValidationGeneration) return@launch
             if (isValid) {
                 settingsRepository.pinSettingsGateAttempts = 0
                 mutableStateFlow.update {

@@ -1319,6 +1319,47 @@ class SettingsRepositoryTest {
 
     @Suppress("MaxLineLength")
     @Test
+    fun `setupBiometricsKey superseded by Secure PIN during SDK lookup should not clear PIN`() =
+        runTest {
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            val encryptionKey = CompletableDeferred<Result<String>>()
+            val cipher = mockk<Cipher> {
+                every { doFinal(any()) } returns byteArrayOf(1, 1)
+                every { iv } returns byteArrayOf(2, 2)
+            }
+            coEvery {
+                vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+            } coAnswers { encryptionKey.await() }
+            coEvery {
+                vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+            } returns EnrollPinResponse(
+                pinProtectedUserKeyEnvelope = "envelope",
+                userKeyEncryptedPin = "encryptedPin",
+            ).asSuccess()
+
+            var setupResult: BiometricsKeyResult? = null
+            val setupJob = launch {
+                setupResult = settingsRepository.setupBiometricsKey(cipher = cipher)
+            }
+            // Let setup capture its intent and suspend in the SDK lookup, then
+            // request Secure PIN; the later PIN choice must win.
+            settingsRepository.storeUnlockPin(
+                pin = "1234",
+                shouldRequireMasterPasswordOnRestart = false,
+            )
+            encryptionKey.complete("asdf1234".asSuccess())
+            setupJob.join()
+
+            assertTrue(setupResult is BiometricsKeyResult.Error)
+            fakeAuthDiskSource.assertEncryptedPin(
+                userId = USER_ID,
+                encryptedPin = "encryptedPin",
+            )
+            assertNull(fakeAuthDiskSource.getUserBiometricUnlockKey(userId = USER_ID))
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
     fun `storeUnlockPin when the master password on restart is required should only save an encrypted PIN to disk`() {
         val pin = "1234"
         val userKeyEncryptedPin = "encryptedPin"

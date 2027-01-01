@@ -757,10 +757,21 @@ class SettingsRepositoryImpl(
     ): BiometricsKeyResult {
         val userId = activeUserId
             ?: return BiometricsKeyResult.Error(error = NoActiveUserException())
+        // Capture setup intent before the suspendable SDK lookup so a later
+        // Secure PIN request supersedes this older device-login setup instead
+        // of being cleared by it when the lookup eventually returns.
+        val setupGeneration = unlockMethodGeneration.incrementAndGet()
         return unlockMethodMutex.withLock {
             vaultSdkSource
                 .getUserEncryptionKey(userId = userId)
                 .onSuccess { biometricsKey ->
+                    if (unlockMethodGeneration.get() != setupGeneration) {
+                        return@withLock BiometricsKeyResult.Error(
+                            error = IllegalStateException(
+                                "Biometric setup superseded by a newer unlock method request",
+                            ),
+                        )
+                    }
                     val encryptedKey = try {
                         cipher
                             .doFinal(biometricsKey.encodeToByteArray())
@@ -769,7 +780,6 @@ class SettingsRepositoryImpl(
                         Timber.w(e, "setupKeystoreUnlockKey failed to encrypt unlock key")
                         return@withLock BiometricsKeyResult.Error(error = e)
                     }
-                    unlockMethodGeneration.incrementAndGet()
                     authDiskSource.storeUserBiometricUnlockKey(
                         userId = userId,
                         biometricsKey = encryptedKey,
