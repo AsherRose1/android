@@ -133,11 +133,22 @@ jobs:
           # APK to that tag and ignore --target, publishing a build whose
           # source does not match the tag. Refuse unless the existing tag
           # points at the commit that was just built.
-          if existing_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha 2>/dev/null); then
+          if existing_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha 2>&1); then
             if [ "$existing_sha" != "$GITHUB_SHA" ]; then
               echo "::error::Tag $RELEASE_TAG already exists at $existing_sha, not the built commit $GITHUB_SHA. Refusing to publish."
               exit 1
             fi
+          else
+            # Fail closed: only an HTTP 404 means the tag is absent and
+            # safe to create. Any other lookup failure (auth, network,
+            # rate limit) must not be treated as tag-absent.
+            case "$existing_sha" in
+              *"HTTP 404"*) ;;
+              *)
+                echo "::error::Could not verify whether tag $RELEASE_TAG exists: $existing_sha. Refusing to publish."
+                exit 1
+                ;;
+            esac
           fi
           gh release create "$RELEASE_TAG" \
             "app/build/outputs/apk/fdroid/release/com.x8bit.bitwarden.fork-fdroid-signed.apk" \
