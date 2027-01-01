@@ -1,5 +1,6 @@
 package com.x8bit.bitwarden.ui.auth.feature.vaultunlock
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -207,6 +210,12 @@ fun VaultUnlockScreen(
         )
     }
 
+    val rootFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(state.vaultUnlockType) {
+        if (state.vaultUnlockType == VaultUnlockType.PIN) {
+            rootFocusRequester.requestFocus()
+        }
+    }
     var isPinFieldFocused by remember { mutableStateOf(false) }
     var focusedOtherControls by remember { mutableStateOf<Set<String>>(emptySet()) }
     val otherControlFocusModifier: (String) -> Modifier = { control ->
@@ -223,6 +232,9 @@ fun VaultUnlockScreen(
     BitwardenScaffold(
         modifier = Modifier
             .fillMaxSize()
+            .testTag("VaultUnlockRoot")
+            .focusRequester(rootFocusRequester)
+            .focusable()
             .onPreviewKeyEvent { keyEvent ->
                 handlePinHardwareKeyEvent(
                     keyEvent = keyEvent,

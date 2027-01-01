@@ -703,8 +703,10 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
                 input = "1234",
             )
         }
+        composeTestRule.waitForIdle()
         composeTestRule
-            .onNodeWithTag("PinEntry")
+            .onNodeWithTag("VaultUnlockRoot")
+            .assertIsFocused()
             .performKeyPress(
                 KeyEvent(
                     NativeKeyEvent(

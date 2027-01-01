@@ -55,6 +55,7 @@ import io.mockk.unmockkConstructor
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -1343,6 +1344,7 @@ class SettingsRepositoryTest {
             }
             // Let setup capture its intent and suspend in the SDK lookup, then
             // request Secure PIN; the later PIN choice must win.
+            runCurrent()
             settingsRepository.storeUnlockPin(
                 pin = "1234",
                 shouldRequireMasterPasswordOnRestart = false,
