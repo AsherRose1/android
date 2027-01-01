@@ -1089,7 +1089,7 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
         }
 
     @Test
-    fun `on EnableDeviceCredentialClick when Secure PIN is enabled should show confirmation dialog`() =
+    fun `on EnableDeviceCredentialClick with Secure PIN shows confirmation dialog`() =
         runTest {
             val initialState = DEFAULT_STATE.copy(isUnlockWithPinEnabled = true)
             val viewModel = createViewModel(initialState = initialState)

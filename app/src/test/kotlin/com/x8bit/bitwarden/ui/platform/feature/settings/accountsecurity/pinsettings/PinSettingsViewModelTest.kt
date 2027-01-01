@@ -168,7 +168,7 @@ class PinSettingsViewModelTest : BaseViewModelTest() {
     }
 
     @Test
-    fun `failed gate attempts should persist across re-entry and lock on fifth cumulative failure`() =
+    fun `failed gate attempts persist across re-entry and lock on fifth failure`() =
         runTest {
             coEvery { authRepository.validatePinUserKey(pin = any()) } returns
                 ValidatePinResult.Success(isValid = false)

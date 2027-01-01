@@ -227,9 +227,11 @@ fun VaultUnlockScreen(
                 handlePinHardwareKeyEvent(
                     keyEvent = keyEvent,
                     state = state,
-                    accountMenuVisible = accountMenuVisible,
-                    isPinFieldFocused = isPinFieldFocused,
-                    isOtherControlFocused = focusedOtherControls.isNotEmpty(),
+                    context = PinHardwareKeyContext(
+                        accountMenuVisible = accountMenuVisible,
+                        isPinFieldFocused = isPinFieldFocused,
+                        isOtherControlFocused = focusedOtherControls.isNotEmpty(),
+                    ),
                     onInputChanged = { viewModel.trySendAction(VaultUnlockAction.InputChanged(it)) },
                     onUnlockClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
                 )
@@ -400,30 +402,29 @@ fun VaultUnlockScreen(
     }
 }
 
+/**
+ * Focus and menu state that decides how hardware keys are handled on the PIN unlock screen.
+ */
+private data class PinHardwareKeyContext(
+    val accountMenuVisible: Boolean,
+    val isPinFieldFocused: Boolean,
+    val isOtherControlFocused: Boolean,
+)
+
 private fun handlePinHardwareKeyEvent(
     keyEvent: KeyEvent,
     state: VaultUnlockState,
-    accountMenuVisible: Boolean,
-    isPinFieldFocused: Boolean,
-    isOtherControlFocused: Boolean,
+    context: PinHardwareKeyContext,
     onInputChanged: (String) -> Unit,
     onUnlockClick: () -> Unit,
 ): Boolean {
-    if (state.hideInput ||
-        state.vaultUnlockType != VaultUnlockType.PIN ||
-        state.dialog != null ||
-        accountMenuVisible
-    ) {
+    if (!state.canHandlePinHardwareKeys(context.accountMenuVisible)) {
         return false
     }
     val key = keyEvent.key
     val digit = key.toDigitCharOrNull()
     val isDelete = key == Key.Backspace || key == Key.Delete
-    val isSubmit = key == Key.Enter ||
-        key == Key.NumPadEnter ||
-        (key == Key.DirectionCenter &&
-            (isPinFieldFocused ||
-                (state.input.isNotEmpty() && !isOtherControlFocused)))
+    val isSubmit = key.isPinSubmitKey(state = state, context = context)
 
     if (digit == null && !isDelete && !isSubmit) {
         return false
@@ -431,13 +432,45 @@ private fun handlePinHardwareKeyEvent(
 
     // Consume both KeyUp and repeated KeyDown for handled keys so the TextField does not
     // duplicate digits or fire submit twice; dispatch the action once on initial KeyDown.
-    if (keyEvent.type != KeyEventType.KeyDown) {
-        return true
-    }
-    if (keyEvent.nativeKeyEvent.repeatCount > 0) {
+    if (keyEvent.type != KeyEventType.KeyDown || keyEvent.nativeKeyEvent.repeatCount > 0) {
         return true
     }
 
+    applyPinHardwareKeyAction(
+        digit = digit,
+        isDelete = isDelete,
+        isSubmit = isSubmit,
+        state = state,
+        onInputChanged = onInputChanged,
+        onUnlockClick = onUnlockClick,
+    )
+    return true
+}
+
+private fun VaultUnlockState.canHandlePinHardwareKeys(accountMenuVisible: Boolean): Boolean =
+    !hideInput &&
+        vaultUnlockType == VaultUnlockType.PIN &&
+        dialog == null &&
+        !accountMenuVisible
+
+private fun Key.isPinSubmitKey(
+    state: VaultUnlockState,
+    context: PinHardwareKeyContext,
+): Boolean =
+    this == Key.Enter ||
+        this == Key.NumPadEnter ||
+        (this == Key.DirectionCenter &&
+            (context.isPinFieldFocused ||
+                (state.input.isNotEmpty() && !context.isOtherControlFocused)))
+
+private fun applyPinHardwareKeyAction(
+    digit: Char?,
+    isDelete: Boolean,
+    isSubmit: Boolean,
+    state: VaultUnlockState,
+    onInputChanged: (String) -> Unit,
+    onUnlockClick: () -> Unit,
+) {
     when {
         digit != null -> onInputChanged(state.input + digit)
         isDelete -> if (state.input.isNotEmpty()) {
@@ -448,7 +481,6 @@ private fun handlePinHardwareKeyEvent(
             onUnlockClick()
         }
     }
-    return true
 }
 
 private fun Key.toDigitCharOrNull(): Char? = when (this) {

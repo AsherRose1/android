@@ -303,6 +303,10 @@ sealed class PinSettingsEvent {
 }
 
 sealed class PinSettingsAction {
+    /**
+     * The app moved to the background, so the PIN settings gate must re-lock and any
+     * in-flight gate validation must be invalidated.
+     */
     data object AppBackgrounded : PinSettingsAction()
     data object BackClick : PinSettingsAction()
     data object DismissDialog : PinSettingsAction()

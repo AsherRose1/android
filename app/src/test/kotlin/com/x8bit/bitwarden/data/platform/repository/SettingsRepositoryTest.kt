@@ -2103,7 +2103,7 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun `setupDeviceCredentialKey while enrollPin is suspended should leave device credential exclusive`() =
+    fun `setupDeviceCredentialKey during enrollPin leaves device credential exclusive`() =
         runTest {
             val enrollGate = CompletableDeferred<Result<EnrollPinResponse>>()
             fakeAuthDiskSource.userState = MOCK_USER_STATE
