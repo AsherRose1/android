@@ -726,7 +726,9 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
         mutableStateFlow.update {
             it.copy(
                 vaultUnlockType = VaultUnlockType.PIN,
-                isBiometricEnabled = false,
+                // Biometric login suppresses PIN autofocus, which would otherwise
+                // steal focus back from the overflow button during waitForIdle.
+                isBiometricEnabled = true,
                 input = "1234",
             )
         }

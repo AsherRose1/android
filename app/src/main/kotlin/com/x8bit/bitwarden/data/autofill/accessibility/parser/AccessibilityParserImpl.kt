@@ -26,7 +26,9 @@ internal class AccessibilityParserImpl(
             .findAccessibilityNodeInfoList(rootNode = rootNode) {
                 it.isEditText || it.isPassword || it.isTotp
             }
-        val passwordNodes = nodes.filter { it.isPassword }
+        // A TOTP field is often also a password field; it must only ever be
+        // treated as a TOTP field, never filled with the password.
+        val passwordNodes = nodes.filter { it.isPassword && !it.isTotp }
         return FillableFields(
             usernameField = accessibilityNodeInfoManager.findUsernameAccessibilityNodeInfo(
                 uri = uri,

@@ -168,6 +168,43 @@ class AccessibilityParserTest : BaseRobolectricTest() {
     }
 
     @Test
+    fun `parseForFillableFields with password TOTP field should not return it as password`() {
+        val uri = mockk<Uri>()
+        val rootNode = mockk<AccessibilityNodeInfo>()
+        val totpField = mockk<AccessibilityNodeInfo>(relaxed = true) {
+            every { isPassword } returns true
+            every { viewIdResourceName } returns "authentication-code"
+        }
+        every {
+            accessibilityNodeInfoManager.findAccessibilityNodeInfoList(
+                rootNode = rootNode,
+                predicate = any(),
+            )
+        } returns listOf(totpField)
+        every {
+            accessibilityNodeInfoManager.findUsernameAccessibilityNodeInfo(
+                uri = uri,
+                allNodes = emptyList(),
+                passwordNodes = emptyList(),
+            )
+        } returns null
+
+        val result = accessibilityParser.parseForFillableFields(
+            rootNode = rootNode,
+            uri = uri,
+        )
+
+        assertEquals(
+            FillableFields(
+                usernameField = null,
+                passwordFields = emptyList(),
+                totpFields = listOf(totpField),
+            ),
+            result,
+        )
+    }
+
+    @Test
     fun `parseForFillableFields should include TOTP fields in the node search`() {
         val uri = mockk<Uri>()
         val rootNode = mockk<AccessibilityNodeInfo>()
