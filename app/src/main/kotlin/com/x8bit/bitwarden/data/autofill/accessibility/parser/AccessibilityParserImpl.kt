@@ -30,7 +30,7 @@ internal class AccessibilityParserImpl(
         return FillableFields(
             usernameField = accessibilityNodeInfoManager.findUsernameAccessibilityNodeInfo(
                 uri = uri,
-                allNodes = nodes,
+                allNodes = nodes.filterNot { it.isTotp },
                 passwordNodes = passwordNodes,
             ),
             passwordFields = passwordNodes,

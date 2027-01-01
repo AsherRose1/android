@@ -149,7 +149,7 @@ class AccessibilityParserTest : BaseRobolectricTest() {
         every {
             accessibilityNodeInfoManager.findUsernameAccessibilityNodeInfo(
                 uri = uri,
-                allNodes = allFields,
+                allNodes = emptyList(),
                 passwordNodes = emptyList(),
             )
         } returns null

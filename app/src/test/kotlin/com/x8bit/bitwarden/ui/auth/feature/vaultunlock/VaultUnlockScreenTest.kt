@@ -730,8 +730,9 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
                 input = "1234",
             )
         }
+        composeTestRule.waitForIdle()
         composeTestRule
-            .onNodeWithTag("UnlockVaultButton")
+            .onNodeWithTag("VaultUnlockOverflow")
             .requestFocus()
             .performKeyPress(
                 KeyEvent(

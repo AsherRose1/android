@@ -83,6 +83,23 @@ class DigitalAssetLinkServiceTest : BaseServiceTest() {
         assertEquals("/.well-known/assetlinks.json", server.takeRequest().path)
     }
 
+    @Test
+    fun `Google timeout should follow included statement lists`() = runTest {
+        server.enqueue(
+            statementResponse(
+                body = "[{\"include\":\"https://example.com/other-statements.json\"}]",
+            ),
+        )
+        server.enqueue(statementResponse())
+
+        assertEquals(
+            true,
+            checkRelations(api = failingGoogleApi(SocketTimeoutException())).getOrThrow().linked,
+        )
+        assertEquals("/.well-known/assetlinks.json", server.takeRequest().path)
+        assertEquals("/other-statements.json", server.takeRequest().path)
+    }
+
     @ParameterizedTest
     @CsvSource(
         "android_app, web",
@@ -164,7 +181,6 @@ private const val FINGERPRINT =
 
 private val STATEMENT_LIST_JSON = """
 [
-    {"include":"https://example.com/other-statements.json"},
     {
         "relation": ["delegate_permission/common.handle_all_urls"],
         "target": {

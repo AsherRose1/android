@@ -272,7 +272,7 @@ fun VaultUnlockScreen(
                         )
                     }
                     BitwardenOverflowActionItem(
-                        modifier = otherControlFocusModifier("overflow"),
+                        modifier = otherControlFocusModifier("overflow").testTag("VaultUnlockOverflow"),
                         menuItemDataList = persistentListOf(
                             OverflowMenuItemData(
                                 text = stringResource(id = BitwardenString.log_out),

@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 internal data class DigitalAssetLinkStatementJson(
+    @SerialName("include")
+    val include: String? = null,
     @SerialName("relation")
     val relations: List<String> = emptyList(),
     @SerialName("target")
