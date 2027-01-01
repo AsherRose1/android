@@ -100,6 +100,46 @@ class DigitalAssetLinkServiceTest : BaseServiceTest() {
         assertEquals("/other-statements.json", server.takeRequest().path)
     }
 
+    @Test
+    fun `Google timeout should follow a chain of ten included statement lists`() = runTest {
+        repeat(10) { index ->
+            server.enqueue(includeStatementResponse(path = "/include-${index + 1}.json"))
+        }
+        server.enqueue(statementResponse())
+
+        assertEquals(
+            true,
+            checkRelations(api = failingGoogleApi(SocketTimeoutException())).getOrThrow().linked,
+        )
+        assertEquals(11, server.requestCount)
+    }
+
+    @Test
+    fun `Google timeout should reject an eleventh included statement list`() = runTest {
+        repeat(11) { index ->
+            server.enqueue(includeStatementResponse(path = "/include-${index + 1}.json"))
+        }
+
+        val result = checkRelations(api = failingGoogleApi(SocketTimeoutException()))
+
+        assertTrue(result.isFailure)
+        assertEquals(11, server.requestCount)
+    }
+
+    @Test
+    fun `Google timeout should apply the include budget across branches`() = runTest {
+        val includes = (1..11).joinToString(prefix = "[", postfix = "]") { index ->
+            "{\"include\":\"https://example.com/include-$index.json\"}"
+        }
+        server.enqueue(statementResponse(body = includes))
+        repeat(10) { server.enqueue(statementResponse(body = "[]")) }
+
+        val result = checkRelations(api = failingGoogleApi(SocketTimeoutException()))
+
+        assertTrue(result.isFailure)
+        assertEquals(11, server.requestCount)
+    }
+
     @ParameterizedTest
     @CsvSource(
         "android_app, web",
@@ -173,6 +213,9 @@ class DigitalAssetLinkServiceTest : BaseServiceTest() {
 
     private fun statementResponse(body: String = STATEMENT_LIST_JSON): MockResponse =
         MockResponse().setHeader("Content-Type", "application/json; charset=utf-8").setBody(body)
+
+    private fun includeStatementResponse(path: String): MockResponse =
+        statementResponse(body = "[{\"include\":\"https://example.com$path\"}]")
 }
 
 private const val FINGERPRINT =

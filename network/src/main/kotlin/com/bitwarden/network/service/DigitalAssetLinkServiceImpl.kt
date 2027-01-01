@@ -12,7 +12,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private const val ASSET_LINK_STATEMENTS_PATH = "/.well-known/assetlinks.json"
 private const val ANDROID_APP_NAMESPACE = "android_app"
-private const val MAX_INCLUDE_DEPTH = 5
+// The Digital Asset Links specification allows at most 10 included statement lists
+// in a complete statement-list tree.
+private const val MAX_INCLUDED_STATEMENT_LISTS = 10
 
 /**
  * Primary implementation of [DigitalAssetLinkService].
@@ -62,7 +64,7 @@ internal class DigitalAssetLinkServiceImpl(
             ?: return IllegalArgumentException("Expected an HTTPS Digital Asset Links origin")
                 .asFailure()
         val statementsUrl = sourceUrl.newBuilder().encodedPath(ASSET_LINK_STATEMENTS_PATH).build()
-        return fetchStatements(url = statementsUrl, depth = 0, visited = mutableSetOf())
+        return fetchStatements(url = statementsUrl)
             .map { statements ->
                 val grantedRelations = statements
                     .asSequence()
@@ -87,36 +89,49 @@ internal class DigitalAssetLinkServiceImpl(
     }
 
     /**
-     * Fetches a statement list and recursively follows `include` entries, which delegate to
-     * another statement list (possibly on a different HTTPS origin). Includes are bounded by
-     * depth and de-duplicated by URL so a cyclic or self-including list cannot loop forever.
-     * Any fetch or validation failure fails the whole check rather than silently ignoring
-     * statements that might grant (or withhold) the relations.
+     * Fetches a statement list and follows `include` entries, which delegate to another
+     * statement list (possibly on a different HTTPS origin). The specification's budget of
+     * [MAX_INCLUDED_STATEMENT_LISTS] includes applies across the complete tree, whether the
+     * includes form a chain or branch from one list. Fetches are de-duplicated by URL so a
+     * cyclic or self-including list cannot loop forever. Any fetch or validation failure
+     * fails the whole check rather than silently ignoring statements that might grant (or
+     * withhold) the relations.
      */
     private suspend fun fetchStatements(
         url: HttpUrl,
-        depth: Int,
-        visited: MutableSet<String>,
     ): Result<List<DigitalAssetLinkStatementJson>> {
-        if (!visited.add(url.toString())) return Result.success(emptyList())
-        val statements = digitalAssetLinkStatementsApi.getStatements(url = url).toResult()
-            .getOrElse { return Result.failure(it) }
-        val all = statements.toMutableList()
-        for (include in statements.mapNotNull { it.include }) {
-            if (depth >= MAX_INCLUDE_DEPTH) {
-                return IllegalArgumentException("Digital Asset Links include depth exceeded")
-                    .asFailure()
-            }
-            val includeUrl = include.toHttpUrlOrNull()?.takeIf { candidate ->
-                candidate.isHttps &&
-                    candidate.username.isEmpty() &&
-                    candidate.password.isEmpty()
-            } ?: return IllegalArgumentException(
-                "Expected an HTTPS Digital Asset Links include URL",
-            ).asFailure()
-            all += fetchStatements(url = includeUrl, depth = depth + 1, visited = visited)
+        val visited = mutableSetOf<String>()
+        val pending = ArrayDeque<HttpUrl>().apply { addLast(url) }
+        val all = mutableListOf<DigitalAssetLinkStatementJson>()
+        var includeCount = 0
+
+        while (pending.isNotEmpty()) {
+            val currentUrl = pending.removeLast()
+            if (!visited.add(currentUrl.toString())) continue
+
+            val statements = digitalAssetLinkStatementsApi.getStatements(url = currentUrl)
+                .toResult()
                 .getOrElse { return Result.failure(it) }
+            all += statements
+
+            for (include in statements.mapNotNull { it.include }) {
+                includeCount++
+                if (includeCount > MAX_INCLUDED_STATEMENT_LISTS) {
+                    return IllegalArgumentException(
+                        "Digital Asset Links include limit exceeded",
+                    ).asFailure()
+                }
+                val includeUrl = include.toHttpUrlOrNull()?.takeIf { candidate ->
+                    candidate.isHttps &&
+                        candidate.username.isEmpty() &&
+                        candidate.password.isEmpty()
+                } ?: return IllegalArgumentException(
+                    "Expected an HTTPS Digital Asset Links include URL",
+                ).asFailure()
+                pending.addLast(includeUrl)
+            }
         }
+
         return Result.success(all)
     }
 }
