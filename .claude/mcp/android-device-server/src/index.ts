@@ -20,6 +20,28 @@ import tapElement from './tools/tap-element.js';
 import navigate from './tools/navigate.js';
 import inputText from './tools/input-text.js';
 
+/**
+ * Largest combined number of array elements and object members a single
+ * tools/call arguments payload may contain. Mirrors the SDK's
+ * maxToolInputElements mitigation (GHSA-46jr-4wx8-v453), which is only
+ * exposed on the high-level McpServer, not the low-level Server used here.
+ * This tool is stdio-only with small, flat arguments, so the cap is generous.
+ */
+const MAX_TOOL_INPUT_ELEMENTS = 10_000;
+
+function countInputElements(value: unknown, budget: { remaining: number }): boolean {
+  if (Array.isArray(value)) {
+    budget.remaining -= value.length;
+    return budget.remaining >= 0 && value.every((item) => countInputElements(item, budget));
+  }
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.values(value);
+    budget.remaining -= entries.length;
+    return budget.remaining >= 0 && entries.every((item) => countInputElements(item, budget));
+  }
+  return true;
+}
+
 const tools: ToolDefinition[] = [capture, findElement, tapAt, tapElement, navigate, inputText];
 
 async function main() {
@@ -38,6 +60,10 @@ async function main() {
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
+
+    if (!countInputElements(args ?? {}, { remaining: MAX_TOOL_INPUT_ELEMENTS })) {
+      throw new Error(`Tool arguments exceed ${MAX_TOOL_INPUT_ELEMENTS} elements`);
+    }
     const tool = tools.find(t => t.name === name);
 
     if (!tool) {

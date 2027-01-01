@@ -50,6 +50,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import javax.crypto.Cipher
@@ -737,10 +738,6 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
             }
         }
 
-
-
-
-
     @Suppress("MaxLineLength")
     @Test
     fun `on UnlockWithPinToggle Disabled should set pin unlock to false and clear the PIN in settings`() {
@@ -1062,7 +1059,6 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
         )
 
         verify(exactly = 1) {
-            authRepository.clearBiometrics(userId = DEFAULT_USER_STATE.activeUserId)
             settingsRepository.storeUnlockPin(
                 pin = "1234",
                 shouldRequireMasterPasswordOnRestart = false,
@@ -1072,6 +1068,73 @@ class AccountSecurityViewModelTest : BaseViewModelTest() {
         assertEquals(false, viewModel.stateFlow.value.isUnlockWithDeviceCredentialEnabled)
         assertEquals(true, viewModel.stateFlow.value.isUnlockWithPinEnabled)
     }
+
+    @Test
+    fun `on EnableBiometricsClick when Secure PIN is enabled should show confirmation dialog`() =
+        runTest {
+            val initialState = DEFAULT_STATE.copy(isUnlockWithPinEnabled = true)
+            val viewModel = createViewModel(initialState = initialState)
+
+            viewModel.trySendAction(AccountSecurityAction.EnableBiometricsClick)
+
+            assertEquals(
+                AccountSecurityDialog.ConfirmDisablePinForDeviceLogin(
+                    isDeviceCredential = false,
+                ),
+                viewModel.stateFlow.value.dialog,
+            )
+            verify(exactly = 0) {
+                authRepository.createCipherOrNull(userId = any())
+            }
+        }
+
+    @Test
+    fun `on EnableDeviceCredentialClick with Secure PIN shows confirmation dialog`() =
+        runTest {
+            val initialState = DEFAULT_STATE.copy(isUnlockWithPinEnabled = true)
+            val viewModel = createViewModel(initialState = initialState)
+
+            viewModel.trySendAction(AccountSecurityAction.EnableDeviceCredentialClick)
+
+            assertEquals(
+                AccountSecurityDialog.ConfirmDisablePinForDeviceLogin(
+                    isDeviceCredential = true,
+                ),
+                viewModel.stateFlow.value.dialog,
+            )
+            verify(exactly = 0) {
+                authRepository.createDeviceCredentialCipherOrNull(userId = any())
+            }
+        }
+
+    @Test
+    fun `on ConfirmEnableDeviceLoginClick should dismiss dialog and prompt device credential`() =
+        runTest {
+            val cipher = mockk<Cipher>()
+            every {
+                authRepository.createDeviceCredentialCipherOrNull(userId = DEFAULT_USER_ID)
+            } returns cipher
+            val initialState = DEFAULT_STATE.copy(
+                isUnlockWithPinEnabled = true,
+                dialog = AccountSecurityDialog.ConfirmDisablePinForDeviceLogin(
+                    isDeviceCredential = true,
+                ),
+            )
+            val viewModel = createViewModel(initialState = initialState)
+
+            viewModel.eventFlow.test {
+                viewModel.trySendAction(
+                    AccountSecurityAction.ConfirmEnableDeviceLoginClick(
+                        isDeviceCredential = true,
+                    ),
+                )
+                assertEquals(
+                    AccountSecurityEvent.ShowDeviceCredentialPrompt(cipher = cipher),
+                    awaitItem(),
+                )
+            }
+            assertNull(viewModel.stateFlow.value.dialog)
+        }
 
 
     private fun createViewModel(

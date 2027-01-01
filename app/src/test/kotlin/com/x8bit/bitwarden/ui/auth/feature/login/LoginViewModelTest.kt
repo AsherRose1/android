@@ -659,6 +659,19 @@ class LoginViewModelTest : BaseViewModelTest() {
         }
 
     @Test
+    fun `PasswordInputChanged should strip only terminal pasted line breaks`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.trySendAction(LoginAction.PasswordInputChanged("pass\nword\r\n\r\n"))
+        assertEquals(
+            DEFAULT_STATE.copy(
+                passwordInput = "pass\nword",
+                isLoginButtonEnabled = true,
+            ),
+            viewModel.stateFlow.value,
+        )
+    }
+
+    @Test
     fun `PasswordInputChanged should update input and disable button if password is blank`() =
         runTest {
             val input = "input"

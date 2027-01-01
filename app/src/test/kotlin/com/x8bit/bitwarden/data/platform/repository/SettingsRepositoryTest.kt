@@ -34,6 +34,7 @@ import com.x8bit.bitwarden.data.autofill.manager.AutofillEnabledManager
 import com.x8bit.bitwarden.data.autofill.manager.AutofillEnabledManagerImpl
 import com.x8bit.bitwarden.data.platform.datasource.disk.util.FakeSettingsDiskSource
 import com.x8bit.bitwarden.data.platform.error.NoActiveUserException
+import com.x8bit.bitwarden.data.platform.manager.BiometricsEncryptionManager
 import com.x8bit.bitwarden.data.platform.manager.PolicyManager
 import com.x8bit.bitwarden.data.platform.repository.model.BiometricsKeyResult
 import com.x8bit.bitwarden.data.platform.repository.model.ClearClipboardFrequency
@@ -52,6 +53,9 @@ import io.mockk.mockkConstructor
 import io.mockk.runs
 import io.mockk.unmockkConstructor
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -62,6 +66,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.security.GeneralSecurityException
 import java.time.Instant
 import javax.crypto.Cipher
 
@@ -82,6 +87,7 @@ class SettingsRepositoryTest {
         } returns mutableActivePolicyFlow
     }
     private val flightRecorderManager = mockk<FlightRecorderManager>()
+    private val biometricsEncryptionManager: BiometricsEncryptionManager = mockk(relaxed = true)
     private val buildInfoManager: BuildInfoManager = mockk {
         every { isFdroid } returns false
     }
@@ -110,6 +116,7 @@ class SettingsRepositoryTest {
         autofillManager = autofillManager,
         autofillEnabledManager = autofillEnabledManager,
         authDiskSource = fakeAuthDiskSource,
+        biometricsEncryptionManager = biometricsEncryptionManager,
         duressPinManager = duressPinManager,
         settingsDiskSource = fakeSettingsDiskSource,
         vaultSdkSource = vaultSdkSource,
@@ -1313,6 +1320,98 @@ class SettingsRepositoryTest {
 
     @Suppress("MaxLineLength")
     @Test
+    fun `setupBiometricsKey superseded by Secure PIN during SDK lookup should not clear PIN`() =
+        runTest {
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            val encryptionKey = CompletableDeferred<Result<String>>()
+            val cipher = mockk<Cipher> {
+                every { doFinal(any()) } returns byteArrayOf(1, 1)
+                every { iv } returns byteArrayOf(2, 2)
+            }
+            coEvery {
+                vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+            } coAnswers { encryptionKey.await() }
+            coEvery {
+                vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+            } returns EnrollPinResponse(
+                pinProtectedUserKeyEnvelope = "envelope",
+                userKeyEncryptedPin = "encryptedPin",
+            ).asSuccess()
+
+            var setupResult: BiometricsKeyResult? = null
+            val setupJob = launch {
+                setupResult = settingsRepository.setupBiometricsKey(cipher = cipher)
+            }
+            // Let setup capture its intent and suspend in the SDK lookup, then
+            // request Secure PIN; the later PIN choice must win.
+            runCurrent()
+            settingsRepository.storeUnlockPin(
+                pin = "1234",
+                shouldRequireMasterPasswordOnRestart = false,
+            )
+            encryptionKey.complete("asdf1234".asSuccess())
+            setupJob.join()
+
+            assertTrue(setupResult is BiometricsKeyResult.Error)
+            fakeAuthDiskSource.assertEncryptedPin(
+                userId = USER_ID,
+                encryptedPin = "encryptedPin",
+            )
+            assertNull(fakeAuthDiskSource.getUserBiometricUnlockKey(userId = USER_ID))
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `setupBiometricsKey should not be superseded by Secure PIN for another account`() =
+        runTest {
+            val secondUserId = "secondUserId"
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            val encryptionKey = CompletableDeferred<Result<String>>()
+            val cipher = mockk<Cipher> {
+                every { doFinal(any()) } returns byteArrayOf(1, 1)
+                every { iv } returns byteArrayOf(2, 2)
+            }
+            coEvery {
+                vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+            } coAnswers { encryptionKey.await() }
+            coEvery {
+                vaultSdkSource.enrollPin(userId = secondUserId, pin = "1234")
+            } returns EnrollPinResponse(
+                pinProtectedUserKeyEnvelope = "envelope",
+                userKeyEncryptedPin = "encryptedPin",
+            ).asSuccess()
+
+            var setupResult: BiometricsKeyResult? = null
+            val setupJob = launch {
+                setupResult = settingsRepository.setupBiometricsKey(cipher = cipher)
+            }
+            runCurrent()
+            // A Secure PIN request for a different account must not cancel
+            // this account's in-flight biometric setup.
+            fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(
+                activeUserId = secondUserId,
+                accounts = MOCK_USER_STATE.accounts + (secondUserId to MOCK_ACCOUNT),
+            )
+            settingsRepository.storeUnlockPin(
+                pin = "1234",
+                shouldRequireMasterPasswordOnRestart = false,
+            )
+            encryptionKey.complete("asdf1234".asSuccess())
+            setupJob.join()
+            runCurrent()
+
+            assertEquals(BiometricsKeyResult.Success, setupResult)
+            assertTrue(
+                fakeAuthDiskSource.getUserBiometricUnlockKey(userId = USER_ID) != null,
+            )
+            fakeAuthDiskSource.assertEncryptedPin(
+                userId = secondUserId,
+                encryptedPin = "encryptedPin",
+            )
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
     fun `storeUnlockPin when the master password on restart is required should only save an encrypted PIN to disk`() {
         val pin = "1234"
         val userKeyEncryptedPin = "encryptedPin"
@@ -1974,6 +2073,216 @@ class SettingsRepositoryTest {
         settingsRepository.setCipherExcludedFromAutofill(cipherId = "cipher-1", excluded = false)
         assertEquals(emptySet<String>(), settingsRepository.excludedAutofillCipherIds)
         assertEquals(setOf("user2-cipher"), settingsRepository.getExcludedAutofillCipherIds(user2))
+    }
+
+    @Test
+    fun `storeUnlockPin should clear biometrics and device credential on success`() {
+        val pin = "1234"
+        val enrollResponse = EnrollPinResponse(
+            pinProtectedUserKeyEnvelope = "envelope",
+            userKeyEncryptedPin = "encryptedPin",
+        )
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = pin)
+        } returns enrollResponse.asSuccess()
+
+        settingsRepository.storeUnlockPin(
+            pin = pin,
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+
+        verify(exactly = 1) {
+            biometricsEncryptionManager.clearBiometrics(userId = USER_ID)
+        }
+        assertTrue(settingsRepository.isUnlockWithPinEnabled)
+    }
+
+    @Test
+    fun `setupDeviceCredentialKey should clear Secure PIN and duress PIN on success`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        fakeAuthDiskSource.storeEncryptedPin(userId = USER_ID, encryptedPin = "encryptedPin")
+        fakeAuthDiskSource.storePersistentPinProtectedUserKeyEnvelope(
+            userId = USER_ID,
+            pinProtectedUserKeyEnvelope = "envelope",
+        )
+        settingsRepository.storeDuressPin(pin = "9999")
+        assertTrue(settingsRepository.isUnlockWithPinEnabled)
+        assertTrue(settingsRepository.isDuressPinEnabled)
+
+        val cipher = mockk<javax.crypto.Cipher> {
+            every { doFinal(any()) } returns "encryptedKey".encodeToByteArray()
+            every { iv } returns byteArrayOf(1, 2, 3, 4)
+        }
+        coEvery {
+            vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+        } returns "userKey".asSuccess()
+
+        val result = settingsRepository.setupDeviceCredentialKey(cipher = cipher)
+
+        assertEquals(BiometricsKeyResult.Success, result)
+        assertTrue(settingsRepository.isUnlockWithDeviceCredentialEnabled)
+        assertFalse(settingsRepository.isUnlockWithPinEnabled)
+        assertFalse(settingsRepository.isDuressPinEnabled)
+    }
+
+    @Test
+    fun `clearUnlockPin while enrollPin is suspended should not recreate the PIN`() = runTest {
+        val enrollGate = CompletableDeferred<Result<EnrollPinResponse>>()
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+        } coAnswers { enrollGate.await() }
+
+        settingsRepository.storeUnlockPin(
+            pin = "1234",
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+        settingsRepository.clearUnlockPin()
+
+        enrollGate.complete(
+            EnrollPinResponse(
+                pinProtectedUserKeyEnvelope = "envelope",
+                userKeyEncryptedPin = "encryptedPin",
+            ).asSuccess(),
+        )
+
+        assertFalse(settingsRepository.isUnlockWithPinEnabled)
+        assertNull(fakeAuthDiskSource.getEncryptedPin(userId = USER_ID))
+        verify(exactly = 0) {
+            biometricsEncryptionManager.clearBiometrics(userId = USER_ID)
+        }
+    }
+
+    @Test
+    fun `superseded storeUnlockPin should not clear colliding duress PIN`() = runTest {
+        val enrollGate = CompletableDeferred<Result<EnrollPinResponse>>()
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        settingsRepository.storeDuressPin(pin = "1234")
+        assertTrue(settingsRepository.isDuressPinEnabled)
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+        } coAnswers { enrollGate.await() }
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = "5678")
+        } returns EnrollPinResponse(
+            pinProtectedUserKeyEnvelope = "envelope",
+            userKeyEncryptedPin = "encryptedPin",
+        ).asSuccess()
+
+        // The first request collides with the duress PIN but is superseded by the
+        // second request while its enrollment is suspended, so it must not clear
+        // the duress PIN.
+        settingsRepository.storeUnlockPin(
+            pin = "1234",
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+        settingsRepository.storeUnlockPin(
+            pin = "5678",
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+        enrollGate.complete(
+            EnrollPinResponse(
+                pinProtectedUserKeyEnvelope = "envelope",
+                userKeyEncryptedPin = "encryptedPin",
+            ).asSuccess(),
+        )
+
+        assertTrue(settingsRepository.isUnlockWithPinEnabled)
+        assertTrue(settingsRepository.isDuressPinEnabled)
+    }
+
+    @Test
+    fun `storeUnlockPin colliding with duress PIN should clear it on success`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        settingsRepository.storeDuressPin(pin = "1234")
+        assertTrue(settingsRepository.isDuressPinEnabled)
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+        } returns EnrollPinResponse(
+            pinProtectedUserKeyEnvelope = "envelope",
+            userKeyEncryptedPin = "encryptedPin",
+        ).asSuccess()
+
+        settingsRepository.storeUnlockPin(
+            pin = "1234",
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+
+        assertTrue(settingsRepository.isUnlockWithPinEnabled)
+        assertFalse(settingsRepository.isDuressPinEnabled)
+    }
+
+    @Test
+    fun `setupDeviceCredentialKey during enrollPin leaves device credential exclusive`() =
+        runTest {
+            val enrollGate = CompletableDeferred<Result<EnrollPinResponse>>()
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            coEvery {
+                vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+            } coAnswers { enrollGate.await() }
+            val cipher = mockk<javax.crypto.Cipher> {
+                every { doFinal(any()) } returns "encryptedKey".encodeToByteArray()
+                every { iv } returns byteArrayOf(1, 2, 3, 4)
+            }
+            coEvery {
+                vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+            } returns "userKey".asSuccess()
+
+            settingsRepository.storeUnlockPin(
+                pin = "1234",
+                shouldRequireMasterPasswordOnRestart = false,
+            )
+            var deviceResult: BiometricsKeyResult? = null
+            val deviceJob = launch {
+                deviceResult = settingsRepository.setupDeviceCredentialKey(cipher = cipher)
+            }
+
+            enrollGate.complete(
+                EnrollPinResponse(
+                    pinProtectedUserKeyEnvelope = "envelope",
+                    userKeyEncryptedPin = "encryptedPin",
+                ).asSuccess(),
+            )
+            deviceJob.join()
+
+            assertEquals(BiometricsKeyResult.Success, deviceResult)
+            assertTrue(settingsRepository.isUnlockWithDeviceCredentialEnabled)
+            assertFalse(settingsRepository.isUnlockWithPinEnabled)
+        }
+
+    @Test
+    fun `setupDeviceCredentialKey failure should preserve existing Secure PIN`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        fakeAuthDiskSource.storeEncryptedPin(userId = USER_ID, encryptedPin = "encryptedPin")
+        fakeAuthDiskSource.storePersistentPinProtectedUserKeyEnvelope(
+            userId = USER_ID,
+            pinProtectedUserKeyEnvelope = "envelope",
+        )
+        val cipher = mockk<javax.crypto.Cipher> {
+            every { doFinal(any()) } throws GeneralSecurityException("keystore failure")
+        }
+        coEvery {
+            vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+        } returns "userKey".asSuccess()
+
+        val result = settingsRepository.setupDeviceCredentialKey(cipher = cipher)
+
+        assertTrue(result is BiometricsKeyResult.Error)
+        assertTrue(settingsRepository.isUnlockWithPinEnabled)
+        assertFalse(settingsRepository.isUnlockWithDeviceCredentialEnabled)
+    }
+
+    @Test
+    fun `pinSettingsGateAttempts should persist per user and clear on clearData`() {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        assertEquals(0, settingsRepository.pinSettingsGateAttempts)
+
+        settingsRepository.pinSettingsGateAttempts = 3
+        assertEquals(3, settingsRepository.pinSettingsGateAttempts)
+
+        fakeAuthDiskSource.clearData(userId = USER_ID)
+        assertEquals(0, settingsRepository.pinSettingsGateAttempts)
     }
 }
 

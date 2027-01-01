@@ -46,7 +46,6 @@ fun VaultData.toViewState(
     restrictItemTypesPolicyOrgIds: List<String>,
     validTotpIds: Set<String>,
     isNewItemTypesEnabled: Boolean,
-    isVfo1FoundationEnabled: Boolean = false,
     excludedAutofillCipherIds: Set<String> = emptySet(),
 ): VaultState.ViewState {
     val allCipherViews =
@@ -112,7 +111,6 @@ fun VaultData.toViewState(
                     baseIconUrl = baseIconUrl,
                     isPremiumUser = isPremium,
                     hasDecryptionError = false,
-                    isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                     excludedAutofillCipherIds = excludedAutofillCipherIds,
                 )
             }
@@ -126,7 +124,6 @@ fun VaultData.toViewState(
                             baseIconUrl = baseIconUrl,
                             isPremiumUser = isPremium,
                             hasDecryptionError = true,
-                            isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                         )
                     },
             )
@@ -163,7 +160,6 @@ fun VaultData.toViewState(
                         baseIconUrl = baseIconUrl,
                         isPremiumUser = isPremium,
                         hasDecryptionError = false,
-                        isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                         excludedAutofillCipherIds = excludedAutofillCipherIds,
                     )
                 }
@@ -177,7 +173,6 @@ fun VaultData.toViewState(
                                 baseIconUrl = baseIconUrl,
                                 isPremiumUser = isPremium,
                                 hasDecryptionError = true,
-                                isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                             )
                         },
                 ),
@@ -293,7 +288,6 @@ private fun CipherListView.toVaultItemOrNull(
     baseIconUrl: String,
     isPremiumUser: Boolean,
     hasDecryptionError: Boolean,
-    isVfo1FoundationEnabled: Boolean = false,
     excludedAutofillCipherIds: Set<String> = emptySet(),
 ): VaultState.ViewState.VaultItem? {
     val id = this.id ?: return null
@@ -322,7 +316,6 @@ private fun CipherListView.toVaultItemOrNull(
                 )
             },
             extraIconList = toLabelIcons(
-                isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                 isExcludedFromAutofill = isExcludedFromAutofill,
             ),
             shouldShowMasterPasswordReprompt = hasMasterPassword &&
@@ -337,7 +330,7 @@ private fun CipherListView.toVaultItemOrNull(
                 hasMasterPassword = hasMasterPassword,
                 isPremiumUser = isPremiumUser,
             ),
-            extraIconList = toLabelIcons(isVfo1FoundationEnabled = isVfo1FoundationEnabled),
+            extraIconList = toLabelIcons(),
             shouldShowMasterPasswordReprompt = hasMasterPassword &&
                 reprompt == CipherRepromptType.PASSWORD,
             hasDecryptionError = hasDecryptionError,
@@ -353,7 +346,6 @@ private fun CipherListView.toVaultItemOrNull(
                 excludedAutofillCipherIds = excludedAutofillCipherIds,
             ),
             extraIconList = toLabelIcons(
-                isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                 isExcludedFromAutofill = isExcludedFromAutofill,
             ),
             shouldShowMasterPasswordReprompt = hasMasterPassword &&
@@ -371,7 +363,6 @@ private fun CipherListView.toVaultItemOrNull(
                 excludedAutofillCipherIds = excludedAutofillCipherIds,
             ),
             extraIconList = toLabelIcons(
-                isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                 isExcludedFromAutofill = isExcludedFromAutofill,
             ),
             shouldShowMasterPasswordReprompt = hasMasterPassword &&
@@ -382,7 +373,7 @@ private fun CipherListView.toVaultItemOrNull(
         CipherListViewType.SshKey -> VaultState.ViewState.VaultItem.SshKey(
             id = id,
             name = name.asText(),
-            extraIconList = toLabelIcons(isVfo1FoundationEnabled = isVfo1FoundationEnabled),
+            extraIconList = toLabelIcons(),
             overflowOptions = toOverflowActions(
                 hasMasterPassword = hasMasterPassword,
                 isPremiumUser = isPremiumUser,
@@ -399,7 +390,7 @@ private fun CipherListView.toVaultItemOrNull(
                 hasMasterPassword = hasMasterPassword,
                 isPremiumUser = isPremiumUser,
             ),
-            extraIconList = toLabelIcons(isVfo1FoundationEnabled = isVfo1FoundationEnabled),
+            extraIconList = toLabelIcons(),
             shouldShowMasterPasswordReprompt = hasMasterPassword &&
                 reprompt == CipherRepromptType.PASSWORD,
             hasDecryptionError = hasDecryptionError,
@@ -412,7 +403,7 @@ private fun CipherListView.toVaultItemOrNull(
                 hasMasterPassword = hasMasterPassword,
                 isPremiumUser = isPremiumUser,
             ),
-            extraIconList = toLabelIcons(isVfo1FoundationEnabled = isVfo1FoundationEnabled),
+            extraIconList = toLabelIcons(),
             shouldShowMasterPasswordReprompt = hasMasterPassword &&
                 reprompt == CipherRepromptType.PASSWORD,
             hasDecryptionError = hasDecryptionError,
@@ -425,7 +416,7 @@ private fun CipherListView.toVaultItemOrNull(
                 hasMasterPassword = hasMasterPassword,
                 isPremiumUser = isPremiumUser,
             ),
-            extraIconList = toLabelIcons(isVfo1FoundationEnabled = isVfo1FoundationEnabled),
+            extraIconList = toLabelIcons(),
             shouldShowMasterPasswordReprompt = hasMasterPassword &&
                 reprompt == CipherRepromptType.PASSWORD,
             hasDecryptionError = hasDecryptionError,

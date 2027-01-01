@@ -442,7 +442,6 @@ class CustomFieldFillResponseBuilderTest {
                 bindings = match { it.size == 2 && it.map { b -> b.autofillId } == listOf(firstId, lastId) },
             )
         }
-
     }
 
     @Test

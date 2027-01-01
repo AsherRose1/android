@@ -1,32 +1,44 @@
-Bitwarden believes that working with security researchers across the globe is crucial to keeping our
-users safe. If you believe you've found a security issue in our product or service, we encourage you
-to please submit a report through our [HackerOne Program](https://hackerone.com/bitwarden/). We
-welcome working with you to resolve the issue promptly. Thanks in advance!
+# Security Policy
 
-# Disclosure Policy
+Steward is an independent fork of the Bitwarden Android app. It is not
+affiliated with, endorsed by, or supported by Bitwarden Inc., and Steward
+does not operate Bitwarden's security program.
 
-- Let us know as soon as possible upon discovery of a potential security issue, and we'll make every
-  effort to quickly resolve the issue.
-- Provide us a reasonable amount of time to resolve the issue before any disclosure to the public or
-  a third-party. We may publicly disclose the issue before resolving it, if appropriate.
-- Make a good faith effort to avoid privacy violations, destruction of data, and interruption or
-  degradation of our service. Only interact with accounts you own or with explicit permission of the
-  account holder.
-- If you would like to encrypt your report, please use the PGP key with long ID
-  `0xDE6887086F892325FEC04CC0D847525B6931381F` (available in the public keyserver pool).
+## Reporting a Steward-specific issue
 
-While researching, we'd like to ask you to refrain from:
+If you believe you have found a security issue in Steward-specific code or
+behavior (for example its autofill changes, Secure PIN / duress handling,
+exclude-from-autofill, themes, or server presets), please report it privately
+first:
 
-- Denial of service
-- Spamming
-- Social engineering (including phishing) of Bitwarden staff or contractors
-- Any physical attempts against Bitwarden property or data centers
+1. Preferred: use GitHub private vulnerability reporting for this repository
+   if it is available — go to the repository's **Security** tab and choose
+   **Report a vulnerability**.
+2. If that option is not available, contact the maintainer through GitHub
+   (@AsherRose1) and ask for a private channel before sending details.
 
-# We want to help you!
+Please do not open a public issue with exploit details, and do not include
+real vault contents, master passwords, tokens, or other people's data in a
+report. A minimal reproduction with a test account is enough.
 
-If you have something that you feel is close to exploitation, or if you'd like some information
-regarding the internal API, or generally have any questions regarding the app that would help in
-your efforts, please email us at https://bitwarden.com/contact and ask for that information. As
-stated above, Bitwarden wants to help you find issues, and is more than willing to help.
+Give the maintainer a reasonable amount of time to investigate and fix the
+issue before public disclosure.
 
-Thank you for helping keep Bitwarden and our users safe!
+## Upstream Bitwarden issues
+
+Issues that affect upstream Bitwarden itself (not just this fork) should be
+reported to Bitwarden through Bitwarden's own channels, not here. Steward
+cannot accept reports on Bitwarden's behalf, and reports sent here about
+upstream-only issues may simply be redirected upstream.
+
+Likewise, account, billing, and support questions for bitwarden.com /
+bitwarden.eu or any other server belong with that server's operator, not
+with this repository.
+
+## Scope notes
+
+- Only interact with accounts and servers you own or have explicit permission
+  to test.
+- Denial of service, spamming, and social engineering are out of scope.
+- Steward is an early fork and has not had a formal third-party security
+  audit. Keep your master password known and keep backups of your vault.

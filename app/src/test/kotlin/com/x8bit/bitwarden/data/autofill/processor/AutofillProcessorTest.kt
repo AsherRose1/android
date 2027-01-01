@@ -314,7 +314,9 @@ class AutofillProcessorTest {
         val saveCallback: SaveCallback = mockk {
             every { onSuccess() } just runs
         }
-        val saveRequest: SaveRequest = mockk()
+        val saveRequest: SaveRequest = mockk {
+            every { fillContexts } returns emptyList()
+        }
         every { settingsRepository.isAutofillSavePromptDisabled } returns true
 
         // Test
@@ -337,7 +339,9 @@ class AutofillProcessorTest {
         val saveCallback: SaveCallback = mockk {
             every { onSuccess() } just runs
         }
-        val saveRequest: SaveRequest = mockk()
+        val saveRequest: SaveRequest = mockk {
+            every { fillContexts } returns emptyList()
+        }
         every { settingsRepository.isAutofillSavePromptDisabled } returns true
 
         // Test
@@ -357,7 +361,9 @@ class AutofillProcessorTest {
         val saveCallback: SaveCallback = mockk {
             every { onSuccess() } just runs
         }
-        val saveRequest: SaveRequest = mockk()
+        val saveRequest: SaveRequest = mockk {
+            every { fillContexts } returns emptyList()
+        }
         val policies: List<Policy> = listOf(mockk())
         every { settingsRepository.isAutofillSavePromptDisabled } returns false
         every {

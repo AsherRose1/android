@@ -414,6 +414,11 @@ interface SettingsRepository : FlightRecorderManager {
     fun clearDuressPin()
 
     /**
+     * The persisted count of consecutive failed PIN Settings gate attempts for the active user.
+     */
+    var pinSettingsGateAttempts: Int
+
+    /**
      * The local set of cipher IDs excluded from autofill for the active user.
      */
     val excludedAutofillCipherIds: Set<String>

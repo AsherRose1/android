@@ -669,6 +669,57 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
             viewModel.trySendAction(VaultUnlockAction.InputChanged(input = "123"))
         }
     }
+
+    @Test
+    fun `hardware direction center should submit when PIN field is focused`() {
+        mutableStateFlow.update {
+            it.copy(
+                vaultUnlockType = VaultUnlockType.PIN,
+                isBiometricEnabled = false,
+                input = "1234",
+            )
+        }
+        val pinNode = composeTestRule.onNodeWithTag("PinEntry").requestFocus()
+        pinNode.performKeyPress(
+            KeyEvent(
+                NativeKeyEvent(
+                    NativeKeyEvent.ACTION_DOWN,
+                    NativeKeyEvent.KEYCODE_DPAD_CENTER,
+                ),
+            ),
+        )
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(VaultUnlockAction.UnlockClick)
+        }
+    }
+
+    @Test
+    fun `hardware direction center should submit with PIN input and no field focus`() {
+        mutableStateFlow.update {
+            it.copy(
+                vaultUnlockType = VaultUnlockType.PIN,
+                isBiometricEnabled = true,
+                input = "1234",
+            )
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule
+            .onNodeWithTag("VaultUnlockRoot")
+            .assertIsFocused()
+            .performKeyPress(
+                KeyEvent(
+                    NativeKeyEvent(
+                        NativeKeyEvent.ACTION_DOWN,
+                        NativeKeyEvent.KEYCODE_DPAD_CENTER,
+                    ),
+                ),
+            )
+
+        verify(exactly = 1) {
+            viewModel.trySendAction(VaultUnlockAction.UnlockClick)
+        }
+    }
 }
 
 private const val DEFAULT_ENVIRONMENT_URL: String = "vault.bitwarden.com"

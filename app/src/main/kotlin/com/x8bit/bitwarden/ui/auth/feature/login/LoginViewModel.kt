@@ -285,10 +285,15 @@ class LoginViewModel @AssistedInject constructor(
     }
 
     private fun handlePasswordInputChanged(action: LoginAction.PasswordInputChanged) {
+        // A master password copied from a terminal often carries trailing
+        // newlines. Drop only those terminal line breaks so login does not
+        // fail with invisible extra characters, while preserving any
+        // internal newlines that are part of the password itself.
+        val input = action.input.trimEnd('\r', '\n')
         mutableStateFlow.update {
             it.copy(
-                passwordInput = action.input,
-                isLoginButtonEnabled = action.input.isNotBlank(),
+                passwordInput = input,
+                isLoginButtonEnabled = input.isNotBlank(),
             )
         }
     }

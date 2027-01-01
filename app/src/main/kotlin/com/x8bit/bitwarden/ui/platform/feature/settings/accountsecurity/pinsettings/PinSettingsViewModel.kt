@@ -12,6 +12,7 @@ import com.x8bit.bitwarden.data.auth.repository.model.ValidatePinResult
 import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
 import com.x8bit.bitwarden.data.vault.repository.VaultRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -33,6 +34,7 @@ class PinSettingsViewModel @Inject constructor(
         val activeAccount = authRepository.userStateFlow.value?.activeAccount
         PinSettingsState(
             userId = activeAccount?.userId.orEmpty(),
+            failedGateAttempts = settingsRepository.pinSettingsGateAttempts,
             isUnlockWithPasswordEnabled = activeAccount?.hasMasterPassword ?: true,
             isDuressPinEnabled = settingsRepository.isDuressPinEnabled,
             isPasswordOnRestartRequiredWithPin =
@@ -44,8 +46,12 @@ class PinSettingsViewModel @Inject constructor(
     },
 ) {
 
+    private var gateValidationJob: Job? = null
+    private var gateValidationGeneration: Long = 0L
+
     override fun handleAction(action: PinSettingsAction) {
         when (action) {
+            PinSettingsAction.AppBackgrounded -> handleAppBackgrounded()
             PinSettingsAction.BackClick -> handleBackClick()
             PinSettingsAction.DismissDialog -> mutableStateFlow.update { it.copy(dialog = null) }
             is PinSettingsAction.GateInputChange -> {
@@ -83,6 +89,24 @@ class PinSettingsViewModel @Inject constructor(
         }
     }
 
+    private fun handleAppBackgrounded() {
+        // Invalidate any in-flight gate validation so a delayed success cannot
+        // re-open the gate after the background reset.
+        gateValidationGeneration++
+        gateValidationJob?.cancel()
+        gateValidationJob = null
+        mutableStateFlow.update {
+            it.copy(
+                isUnlocked = false,
+                gateInput = "",
+                gateError = null,
+                isDuressSetupVisible = false,
+                isRecoveryCodeChecked = false,
+                dialog = null,
+            )
+        }
+    }
+
     private fun handleBackClick() {
         if (state.isDuressSetupVisible) {
             mutableStateFlow.update {
@@ -99,7 +123,8 @@ class PinSettingsViewModel @Inject constructor(
         mutableStateFlow.update {
             it.copy(dialog = PinSettingsState.Dialog.Loading(BitwardenString.loading.asText()))
         }
-        viewModelScope.launch {
+        val generation = ++gateValidationGeneration
+        gateValidationJob = viewModelScope.launch {
             val isValid = if (state.useMasterPasswordGate) {
                 when (val res = authRepository.validatePassword(password = input)) {
                     is ValidatePasswordResult.Success -> res.isValid
@@ -114,7 +139,9 @@ class PinSettingsViewModel @Inject constructor(
                 }
             }
 
+            if (generation != gateValidationGeneration) return@launch
             if (isValid) {
+                settingsRepository.pinSettingsGateAttempts = 0
                 mutableStateFlow.update {
                     it.copy(
                         isUnlocked = true,
@@ -126,6 +153,7 @@ class PinSettingsViewModel @Inject constructor(
                 }
             } else {
                 val attempts = state.failedGateAttempts + 1
+                settingsRepository.pinSettingsGateAttempts = attempts
                 if (attempts >= MAX_GATE_ATTEMPTS) {
                     mutableStateFlow.update {
                         it.copy(
@@ -162,10 +190,9 @@ class PinSettingsViewModel @Inject constructor(
                 }
                 return@launch
             }
-            // Enabling/changing Secure PIN disables biometric and system-PIN device logins,
-            // and stores the new PIN directly without calling clearUnlockPin() so the duress PIN
-            // is preserved.
-            authRepository.clearBiometrics(userId = state.userId)
+            // SettingsRepository.storeUnlockPin disables biometric and system-PIN device logins
+            // atomically on enrollment success and preserves the duress PIN when not calling
+            // clearUnlockPin().
             settingsRepository.storeUnlockPin(
                 pin = action.pin,
                 shouldRequireMasterPasswordOnRestart = action.shouldRequireMasterPasswordOnRestart,
@@ -276,6 +303,11 @@ sealed class PinSettingsEvent {
 }
 
 sealed class PinSettingsAction {
+    /**
+     * The app moved to the background, so the PIN settings gate must re-lock and any
+     * in-flight gate validation must be invalidated.
+     */
+    data object AppBackgrounded : PinSettingsAction()
     data object BackClick : PinSettingsAction()
     data object DismissDialog : PinSettingsAction()
     data class GateInputChange(val input: String) : PinSettingsAction()

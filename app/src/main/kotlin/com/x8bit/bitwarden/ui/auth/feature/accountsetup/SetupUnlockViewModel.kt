@@ -174,13 +174,19 @@ class SetupUnlockViewModel @AssistedInject constructor(
     }
 
     private fun handleUnlockWithPinToggle(action: SetupUnlockAction.UnlockWithPinToggle) {
-        mutableStateFlow.update {
-            it.copy(isUnlockWithPinEnabled = action.state.isUnlockWithPinEnabled)
-        }
-
         when (val state = action.state) {
-            UnlockWithPinState.PendingEnabled -> Unit
-            UnlockWithPinState.Disabled -> settingsRepository.clearUnlockPin()
+            UnlockWithPinState.PendingEnabled -> {
+                mutableStateFlow.update {
+                    it.copy(isUnlockWithPinEnabled = true)
+                }
+            }
+
+            UnlockWithPinState.Disabled -> {
+                mutableStateFlow.update {
+                    it.copy(isUnlockWithPinEnabled = false)
+                }
+                settingsRepository.clearUnlockPin()
+            }
 
             is UnlockWithPinState.Enabled -> {
                 settingsRepository.storeUnlockPin(
@@ -188,6 +194,12 @@ class SetupUnlockViewModel @AssistedInject constructor(
                     shouldRequireMasterPasswordOnRestart =
                         state.shouldRequireMasterPasswordOnRestart,
                 )
+                mutableStateFlow.update {
+                    it.copy(
+                        isUnlockWithPinEnabled = true,
+                        isUnlockWithBiometricsEnabled = false,
+                    )
+                }
             }
         }
     }
@@ -222,6 +234,7 @@ class SetupUnlockViewModel @AssistedInject constructor(
                     it.copy(
                         dialogState = null,
                         isUnlockWithBiometricsEnabled = true,
+                        isUnlockWithPinEnabled = false,
                     )
                 }
             }

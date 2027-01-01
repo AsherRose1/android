@@ -1,0 +1,547 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AccountSecurityScreen.kt$biometricSupportStatus != BiometricSupportStatus.NOT_SUPPORTED || isDeviceCredentialSupported || state.isUnlockWithDeviceCredentialEnabled || !state.removeUnlockWithPinPolicyEnabled || state.isUnlockWithPinEnabled</ID>
+    <ID>ComplexCondition:AutofillParserImpl.kt$AutofillParserImpl$!forSave &amp;&amp; fillRequest != null &amp;&amp; resolvedPartition is AutofillPartition.Login &amp;&amp; (effectiveFocusedView is AutofillView.Login.Username || effectiveFocusedView is AutofillView.Login.Email)</ID>
+    <ID>ComplexCondition:AutofillProcessorImpl.kt$AutofillProcessorImpl$fallbackCustom != null &amp;&amp; activeRequest.partition is AutofillPartition.Login &amp;&amp; !filledData.isVaultLocked &amp;&amp; filledData.filledPartitions.isEmpty()</ID>
+    <ID>ComplexCondition:GeneratorScreen.kt$showMinNumbers || showMinSpecial || showAvoidAmbiguous || showSymbolsRow</ID>
+    <ID>ComplexCondition:IdentityFieldMatcher.kt$IdentityFieldMatcher$rawHintTokens.any { token -&gt; token.startsWith("cc-") || token.contains("creditcard") || token.contains("credit_card") || token.contains("credit-card") }</ID>
+    <ID>ComplexCondition:OtpFieldDetector.kt$OtpFieldDetector$!node.isEditable || !node.isVisible || !node.isEnabled || node.isAlreadyClaimed</ID>
+    <ID>ComplexCondition:VaultUnlockScreen.kt$state.hideInput || state.vaultUnlockType != VaultUnlockType.PIN || state.dialog != null || accountMenuVisible</ID>
+    <ID>CyclomaticComplexMethod:AboutScreen.kt$@Suppress("LongMethod") @Composable fun AboutScreen( onNavigateBack: () -&gt; Unit, onNavigateToFlightRecorder: () -&gt; Unit, onNavigateToRecordedLogs: () -&gt; Unit, viewModel: AboutViewModel = hiltViewModel(), intentManager: IntentManager = LocalIntentManager.current, )</ID>
+    <ID>CyclomaticComplexMethod:AutofillNodeScanner.kt$AutofillNodeScanner$@Suppress("LongParameterList") private fun snapshotTree( node: AssistStructure.ViewNode, inheritedWebDomain: String?, inheritedWebScheme: String?, ancestorVisible: Boolean, windowIndex: Int, structurePackage: String?, nodeLookup: MutableMap&lt;AutofillId, AssistStructure.ViewNode&gt;, depth: Int, visitedCount: IntArray, ): AutofillScannedNode?</ID>
+    <ID>CyclomaticComplexMethod:AutofillNodeScanner.kt$AutofillNodeScanner$internal fun findFocusedEditableInTrees( roots: List&lt;AutofillScannedNode&gt;, claimedAutofillIds: Set&lt;AutofillId&gt;, allowedClaimedAutofillIds: Set&lt;AutofillId&gt; = emptySet(), allowClaimedContainerFallback: Boolean = false, ): AutofillScannedNode?</ID>
+    <ID>CyclomaticComplexMethod:AutofillParserImpl.kt$AutofillParserImpl$@Suppress("LongMethod") private fun parseInternal( assistStructure: AssistStructure, autofillAppInfo: AutofillAppInfo, fillRequest: FillRequest?, forSave: Boolean = false, ): AutofillRequest</ID>
+    <ID>CyclomaticComplexMethod:AutofillProcessorImpl.kt$AutofillProcessorImpl$private suspend fun process( autofillAppInfo: AutofillAppInfo, fillCallback: FillCallback, fillRequest: FillRequest, )</ID>
+    <ID>CyclomaticComplexMethod:BitwardenTheme.kt$@Composable fun BitwardenTheme( context: Context = LocalContext.current, theme: AppTheme = AppTheme.DEFAULT, dynamicColor: Boolean = false, themeColorSource: ThemeColorSource = if (dynamicColor) { ThemeColorSource.WALLPAPER } else { ThemeColorSource.DEFAULT }, customThemeSeedColor: Int? = null, isOledBlackEnabled: Boolean = false, content: @Composable () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:CardExpiryMatcher.kt$CardExpiryMatcher$fun match(node: AutofillScannedNode): CardExpiryFormat?</ID>
+    <ID>CyclomaticComplexMethod:CustomFieldFillHandler.kt$CustomFieldFillHandler$suspend fun resolveInitial( token: String?, liveUri: String?, isBrowserPackageFallback: Boolean = false, ): CustomFieldFillOutcome</ID>
+    <ID>CyclomaticComplexMethod:CustomFieldFillResponseBuilder.kt$CustomFieldFillResponseBuilder$suspend fun build( autofillAppInfo: AutofillAppInfo, autofillRequest: AutofillRequest.Fillable, customFieldPartition: AutofillPartition.CustomField, saveInfo: SaveInfo? = null, trailingDataset: Dataset? = null, ): FillResponse?</ID>
+    <ID>CyclomaticComplexMethod:CustomFieldMatcher.kt$CustomFieldMatcher$fun match( node: AutofillScannedNode, candidates: List&lt;ResolvedFillField&gt;, ): List&lt;CustomFieldMatchResult&gt;</ID>
+    <ID>CyclomaticComplexMethod:CustomFieldParserHelper.kt$CustomFieldParserHelper$private fun isPlausibleCustomTarget(node: AutofillScannedNode): Boolean</ID>
+    <ID>CyclomaticComplexMethod:CustomFieldPickerActivity.kt$@Composable private fun CustomFieldPickerSheet( hostLabel: String, isBrowserFallback: Boolean, loginGroups: List&lt;PickerItemGroup&gt;, identityGroups: List&lt;PickerItemGroup&gt;, onSelectField: (FillFieldKey) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:CustomFieldVaultGatewayImpl.kt$CustomFieldVaultGatewayImpl$override suspend fun resolveFieldAtFillTime( key: FillFieldKey, liveUri: String, ): ResolvedFillField?</ID>
+    <ID>CyclomaticComplexMethod:FieldMatchCoordinator.kt$FieldMatchCoordinator$fun matchForSingleNode( focusedNode: AutofillScannedNode, uriMatchedCustomFields: List&lt;ResolvedFillField&gt;, orderedIdentityFields: List&lt;ResolvedFillField&gt;, orderedCardExpiryFields: List&lt;ResolvedFillField&gt; = emptyList(), maxAutoOffers: Int = DEFAULT_MAX_AUTO_OFFERS, ): List&lt;AutoOfferFieldDescriptor&gt;</ID>
+    <ID>CyclomaticComplexMethod:GeneratorScreen.kt$@Suppress("LongMethod") @Composable private fun CoachMarkScope&lt;ExploreGeneratorCoachMark&gt;.ScrollContent( state: GeneratorState, onRegenerateClick: () -&gt; Unit, onCopyClick: () -&gt; Unit, onSaveClick: () -&gt; Unit, onCreateLoginClick: () -&gt; Unit, onUsernameSubStateOptionClicked: (GeneratorState.MainType.Username.UsernameTypeOption) -&gt; Unit, passwordHandlers: PasswordHandlers, passphraseHandlers: PassphraseHandlers, usernameTypeHandlers: UsernameTypeHandlers, forwardedEmailAliasHandlers: ForwardedEmailAliasHandlers, plusAddressedEmailHandlers: PlusAddressedEmailHandlers, catchAllEmailHandlers: CatchAllEmailHandlers, randomWordHandlers: RandomWordHandlers, lazyListState: LazyListState, onShowNextCoachMark: () -&gt; Unit, onShowPreviousCoachMark: () -&gt; Unit, onDismissCoachMark: () -&gt; Unit, onCoachMarkComplete: () -&gt; Unit, onUpgradedToPremiumCardClick: () -&gt; Unit, onUpgradedToPremiumCardDismiss: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>CyclomaticComplexMethod:GeneratorScreen.kt$@Suppress("LongMethod") @Composable private fun PasswordTypeContent( passwordTypeState: GeneratorState.MainType.Password, passwordHandlers: PasswordHandlers, modifier: Modifier = Modifier, )</ID>
+    <ID>CyclomaticComplexMethod:IdentityClassFillPlanner.kt$IdentityClassFillPlanner$fun plan( offer: AutoOfferFieldDescriptor, focusedNode: AutofillScannedNode, formNodes: List&lt;AutofillScannedNode&gt;, orderedIdentityFields: List&lt;ResolvedFillField&gt;, blockedSecondaryAutofillIds: Set&lt;AutofillId&gt; = emptySet(), loginUsernameAutofillIds: Set&lt;AutofillId&gt; = emptySet(), ): ClassScopedIdentityPlan?</ID>
+    <ID>CyclomaticComplexMethod:IdentityFieldMatcher.kt$IdentityFieldMatcher$fun match(node: AutofillScannedNode): IdentityFieldKind?</ID>
+    <ID>CyclomaticComplexMethod:LiveStructureUriExtractor.kt$LiveStructureUriExtractor$@Suppress("LongParameterList") private fun scanNodeForUri( node: AssistStructure.ViewNode, inheritedDomain: String?, inheritedScheme: String?, isKnownBrowser: Boolean, inWebView: Boolean, allowedUrlBarIds: Set&lt;String&gt;, depth: Int, visitedCount: IntArray, onNodeWebUri: (isFocused: Boolean, uri: String) -&gt; Unit, onUrlBar: (String) -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:LiveStructureUriExtractor.kt$LiveStructureUriExtractor$internal fun normalizeUrlBarText(raw: String): String?</ID>
+    <ID>CyclomaticComplexMethod:TotpAutofillParserHelper.kt$TotpAutofillParserHelper$fun parseFocusedTotpPartition( structure: AssistStructure, claimedAutofillIds: Set&lt;AutofillId&gt;, toAutofillViewData: (node: AssistStructure.ViewNode, parentWebsite: String?) -&gt; AutofillView.Data?, hardClaimedAutofillIds: Set&lt;AutofillId&gt; = emptySet(), ): AutofillPartition.Totp?</ID>
+    <ID>CyclomaticComplexMethod:VaultUnlockScreen.kt$private fun handlePinHardwareKeyEvent( keyEvent: KeyEvent, state: VaultUnlockState, accountMenuVisible: Boolean, isPinFieldFocused: Boolean, isOtherControlFocused: Boolean, onInputChanged: (String) -&gt; Unit, onUnlockClick: () -&gt; Unit, ): Boolean</ID>
+    <ID>FinalNewline:AutofillNodeScanner.kt$com.x8bit.bitwarden.data.autofill.parser.AutofillNodeScanner.kt</ID>
+    <ID>FinalNewline:CustomFieldDatasetFactory.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldDatasetFactory.kt</ID>
+    <ID>FinalNewline:CustomFieldFillHandler.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillHandler.kt</ID>
+    <ID>FinalNewline:CustomFieldFillHandlerTest.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillHandlerTest.kt</ID>
+    <ID>FinalNewline:CustomFieldFillResponseBuilder.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder.kt</ID>
+    <ID>FinalNewline:CustomFieldMatcher.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldMatcher.kt</ID>
+    <ID>FinalNewline:CustomFieldMatcherTest.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldMatcherTest.kt</ID>
+    <ID>FinalNewline:CustomFieldPendingFillStore.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldPendingFillStore.kt</ID>
+    <ID>FinalNewline:CustomFieldPendingIntentContract.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldPendingIntentContract.kt</ID>
+    <ID>FinalNewline:CustomFieldPickerActivity.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldPickerActivity.kt</ID>
+    <ID>FinalNewline:CustomFieldResolver.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldResolver.kt</ID>
+    <ID>FinalNewline:CustomFieldResolverTest.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldResolverTest.kt</ID>
+    <ID>FinalNewline:CustomFieldVaultGateway.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldVaultGateway.kt</ID>
+    <ID>FinalNewline:CustomFieldVaultGatewayImpl.kt$com.x8bit.bitwarden.data.autofill.customfield.CustomFieldVaultGatewayImpl.kt</ID>
+    <ID>FinalNewline:FieldFillModels.kt$com.x8bit.bitwarden.data.autofill.customfield.FieldFillModels.kt</ID>
+    <ID>FinalNewline:FieldMatchCoordinator.kt$com.x8bit.bitwarden.data.autofill.customfield.FieldMatchCoordinator.kt</ID>
+    <ID>FinalNewline:IdentityFieldMatcher.kt$com.x8bit.bitwarden.data.autofill.customfield.IdentityFieldMatcher.kt</ID>
+    <ID>FinalNewline:IdentityFieldResolver.kt$com.x8bit.bitwarden.data.autofill.customfield.IdentityFieldResolver.kt</ID>
+    <ID>FinalNewline:IdentityFieldResolverTest.kt$com.x8bit.bitwarden.data.autofill.customfield.IdentityFieldResolverTest.kt</ID>
+    <ID>FinalNewline:LiveStructureUriExtractor.kt$com.x8bit.bitwarden.data.autofill.customfield.LiveStructureUriExtractor.kt</ID>
+    <ID>FinalNewline:LiveStructureUriExtractorTest.kt$com.x8bit.bitwarden.data.autofill.customfield.LiveStructureUriExtractorTest.kt</ID>
+    <ID>FinalNewline:OtpFieldDetector.kt$com.x8bit.bitwarden.data.autofill.parser.OtpFieldDetector.kt</ID>
+    <ID>FinalNewline:TotpVsCustomFieldPriorityTest.kt$com.x8bit.bitwarden.data.autofill.customfield.TotpVsCustomFieldPriorityTest.kt</ID>
+    <ID>LargeClass:AutofillCipherProviderTest.kt$AutofillCipherProviderTest</ID>
+    <ID>LargeClass:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest</ID>
+    <ID>LargeClass:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest</ID>
+    <ID>LargeClass:UserLogoutManagerTest.kt$UserLogoutManagerTest</ID>
+    <ID>LongMethod:AppearanceScreen.kt$@Composable private fun CustomSeedHexDialog( initialHex: String, isHexInvalid: Boolean, onSaveClick: (String) -&gt; Unit, onDismissRequest: () -&gt; Unit, )</ID>
+    <ID>LongMethod:AutofillNodeScanner.kt$AutofillNodeScanner$@Suppress("LongParameterList") private fun snapshotTree( node: AssistStructure.ViewNode, inheritedWebDomain: String?, inheritedWebScheme: String?, ancestorVisible: Boolean, windowIndex: Int, structurePackage: String?, nodeLookup: MutableMap&lt;AutofillId, AssistStructure.ViewNode&gt;, depth: Int, visitedCount: IntArray, ): AutofillScannedNode?</ID>
+    <ID>LongMethod:AutofillProcessorImpl.kt$AutofillProcessorImpl$private suspend fun process( autofillAppInfo: AutofillAppInfo, fillCallback: FillCallback, fillRequest: FillRequest, )</ID>
+    <ID>LongMethod:BitwardenMasterPasswordDialog.kt$@Composable fun BitwardenMasterPasswordDialog( title: String = stringResource(id = BitwardenString.password_confirmation), message: String = stringResource(id = BitwardenString.password_confirmation_desc), confirmButtonText: String = stringResource(id = BitwardenString.submit), dismissButtonText: String = stringResource(id = BitwardenString.cancel), onConfirmClick: (masterPassword: String) -&gt; Unit, onDismissRequest: () -&gt; Unit, )</ID>
+    <ID>LongMethod:BitwardenTextEntryDialog.kt$@Composable fun BitwardenTextEntryDialog( title: String?, textFieldLabel: String, onConfirmClick: (String) -&gt; Unit, onDismissRequest: () -&gt; Unit, autoFocus: Boolean = false, initialText: String? = null, )</ID>
+    <ID>LongMethod:BitwardenTheme.kt$@Composable fun BitwardenTheme( context: Context = LocalContext.current, theme: AppTheme = AppTheme.DEFAULT, dynamicColor: Boolean = false, themeColorSource: ThemeColorSource = if (dynamicColor) { ThemeColorSource.WALLPAPER } else { ThemeColorSource.DEFAULT }, customThemeSeedColor: Int? = null, isOledBlackEnabled: Boolean = false, content: @Composable () -&gt; Unit, )</ID>
+    <ID>LongMethod:CardExpiryMatcher.kt$CardExpiryMatcher$fun match(node: AutofillScannedNode): CardExpiryFormat?</ID>
+    <ID>LongMethod:CipherManagerImpl.kt$CipherManagerImpl$@Suppress("CyclomaticComplexMethod") private suspend fun syncCipherIfNecessary(syncCipherUpsertData: SyncCipherUpsertData)</ID>
+    <ID>LongMethod:CustomFieldFillHandler.kt$CustomFieldFillHandler$suspend fun resolveInitial( token: String?, liveUri: String?, isBrowserPackageFallback: Boolean = false, ): CustomFieldFillOutcome</ID>
+    <ID>LongMethod:CustomFieldFillResponseBuilder.kt$CustomFieldFillResponseBuilder$suspend fun build( autofillAppInfo: AutofillAppInfo, autofillRequest: AutofillRequest.Fillable, customFieldPartition: AutofillPartition.CustomField, saveInfo: SaveInfo? = null, trailingDataset: Dataset? = null, ): FillResponse?</ID>
+    <ID>LongMethod:CustomFieldPickerActivity.kt$@Composable private fun CustomFieldPickerSheet( hostLabel: String, isBrowserFallback: Boolean, loginGroups: List&lt;PickerItemGroup&gt;, identityGroups: List&lt;PickerItemGroup&gt;, onSelectField: (FillFieldKey) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongMethod:ExcludedAutofillScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ExcludedAutofillScreen( onNavigateBack: () -&gt; Unit, viewModel: ExcludedAutofillViewModel = hiltViewModel(), )</ID>
+    <ID>LongMethod:FieldMatchCoordinator.kt$FieldMatchCoordinator$fun matchForSingleNode( focusedNode: AutofillScannedNode, uriMatchedCustomFields: List&lt;ResolvedFillField&gt;, orderedIdentityFields: List&lt;ResolvedFillField&gt;, orderedCardExpiryFields: List&lt;ResolvedFillField&gt; = emptyList(), maxAutoOffers: Int = DEFAULT_MAX_AUTO_OFFERS, ): List&lt;AutoOfferFieldDescriptor&gt;</ID>
+    <ID>LongMethod:FilledDataExtensions.kt$fun FilledData.buildVaultItemDataset( autofillAppInfo: AutofillAppInfo, ): Dataset</ID>
+    <ID>LongMethod:GeneratorScreen.kt$@Composable private fun PasswordCustomSpecialCharsDialog( initialSymbols: String, onDismiss: () -&gt; Unit, onSave: (String) -&gt; Unit, )</ID>
+    <ID>LongMethod:IdentityClassFillPlanner.kt$IdentityClassFillPlanner$fun plan( offer: AutoOfferFieldDescriptor, focusedNode: AutofillScannedNode, formNodes: List&lt;AutofillScannedNode&gt;, orderedIdentityFields: List&lt;ResolvedFillField&gt;, blockedSecondaryAutofillIds: Set&lt;AutofillId&gt; = emptySet(), loginUsernameAutofillIds: Set&lt;AutofillId&gt; = emptySet(), ): ClassScopedIdentityPlan?</ID>
+    <ID>LongMethod:PinSettingsScreen.kt$@Composable private fun DuressSetupContent( state: PinSettingsState, onRecoveryCheckedChange: (Boolean) -&gt; Unit, onSubmit: (String) -&gt; Unit, )</ID>
+    <ID>LongMethod:PinSettingsScreen.kt$@Composable private fun PinGateContent( state: PinSettingsState, onInputChange: (String) -&gt; Unit, onSubmitClick: () -&gt; Unit, onToggleMethodClick: () -&gt; Unit, )</ID>
+    <ID>LongMethod:TotpFillResponseBuilder.kt$TotpFillResponseBuilder$suspend fun build( autofillAppInfo: AutofillAppInfo, autofillRequest: AutofillRequest.Fillable, totpPartition: AutofillPartition.Totp, ): FillResponse?</ID>
+    <ID>LongParameterList:AccountSecurityNavigation.kt$( onNavigateBack: () -&gt; Unit, onNavigateToDeleteAccount: () -&gt; Unit, onNavigateToPendingRequests: () -&gt; Unit, onNavigateToSetupUnlockScreen: () -&gt; Unit, onNavigateToManageDevices: () -&gt; Unit, onNavigateToPinSettings: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:AccountSecurityViewModelTest.kt$AccountSecurityViewModelTest$( initialState: AccountSecurityState? = DEFAULT_STATE, authRepository: AuthRepository = this.authRepository, vaultRepository: VaultRepository = this.vaultRepository, environmentRepository: EnvironmentRepository = this.fakeEnvironmentRepository, settingsRepository: SettingsRepository = this.settingsRepository, featureFlagManager: FeatureFlagManager = this.featureFlagManager, policyManager: PolicyManager = this.policyManager, )</ID>
+    <ID>LongParameterList:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$( autofillId: AutofillId? = mockk(), isFocused: Boolean = false, isEditable: Boolean = false, isVisible: Boolean = true, isEnabled: Boolean = true, autofillType: Int = View.AUTOFILL_TYPE_TEXT, inputType: Int = InputType.TYPE_CLASS_TEXT, maxTextLength: Int = -1, className: String? = "android.widget.EditText", autofillHints: List&lt;String&gt; = emptyList(), idEntry: String? = null, hint: String? = null, contentDescription: String? = null, htmlTag: String? = null, htmlAttributes: Map&lt;String, String&gt; = emptyMap(), inheritedWebDomain: String? = null, inheritedWebScheme: String? = null, children: List&lt;AutofillScannedNode&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$( context: Context, autofillId: AutofillId, expectedUri: String, isVaultLocked: Boolean, hasAutoOffersAlongside: Boolean, iconRes: Int, inlinePresentationSpec: InlinePresentationSpec?, buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -&gt; RemoteViews, )</ID>
+    <ID>LongParameterList:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$( context: Context, descriptor: AutoOfferFieldDescriptor, autofillId: AutofillId, expectedUri: String, iconRes: Int, inlinePresentationSpec: InlinePresentationSpec?, buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -&gt; RemoteViews, bindings: List&lt;FieldFillBinding&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$( context: Context, token: String, autofillId: AutofillId, extraAutofillIds: List&lt;AutofillId&gt; = emptyList(), title: String, subtitle: String, iconRes: Int, inlinePresentationSpec: InlinePresentationSpec?, buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -&gt; RemoteViews, )</ID>
+    <ID>LongParameterList:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$( context: Context, token: String, title: String, subtitle: String, iconRes: Int, spec: InlinePresentationSpec, )</ID>
+    <ID>LongParameterList:CustomFieldParserHelper.kt$CustomFieldParserHelper$( structure: AssistStructure, claimedAutofillIds: Set&lt;AutofillId&gt;, allowedUsernameAutofillIds: Set&lt;AutofillId&gt;, isManualRequest: Boolean, toAutofillViewData: (AssistStructure.ViewNode, String?) -&gt; AutofillView.Data?, blockedSecondaryAutofillIds: Set&lt;AutofillId&gt; = emptySet(), loginUsernameAutofillIds: Set&lt;AutofillId&gt; = emptySet(), )</ID>
+    <ID>LongParameterList:CustomFieldParserHelper.kt$CustomFieldParserHelper$( structure: AssistStructure, claimedAutofillIds: Set&lt;AutofillId&gt;, isManualRequest: Boolean, toAutofillViewData: (AssistStructure.ViewNode, String?) -&gt; AutofillView.Data?, identityOnlyClaimedAutofillIds: Set&lt;AutofillId&gt; = emptySet(), blockedSecondaryAutofillIds: Set&lt;AutofillId&gt; = emptySet(), loginUsernameAutofillIds: Set&lt;AutofillId&gt; = emptySet(), )</ID>
+    <ID>LongParameterList:CustomFieldParserHelperTest.kt$CustomFieldParserHelperTest$( htmlAttributes: Map&lt;String, String&gt; = emptyMap(), autofillHints: List&lt;String&gt; = emptyList(), idEntry: String? = null, hint: String? = null, htmlTag: String? = "input", inputType: Int = InputType.TYPE_CLASS_TEXT, )</ID>
+    <ID>LongParameterList:CustomFieldResolverTest.kt$CustomFieldResolverTest$( id: String? = "cipher-1", name: String = "Corp Portal", type: CipherType = CipherType.LOGIN, deletedDate: Instant? = null, reprompt: CipherRepromptType = CipherRepromptType.NONE, username: String? = "asher@corp.example", password: String? = "SuperSecret!99", fields: List&lt;FieldView&gt;? = emptyList(), )</ID>
+    <ID>LongParameterList:CustomFieldVaultGatewayImpl.kt$CustomFieldVaultGatewayImpl$( private val autofillCipherProvider: AutofillCipherProvider, private val vaultRepository: VaultRepository, private val cipherMatchingManager: CipherMatchingManager, private val policyManager: PolicyManager, private val settingsRepository: SettingsRepository, private val customFieldResolver: CustomFieldResolver, private val identityFieldResolver: IdentityFieldResolver, private val cardExpiryFieldResolver: CardExpiryFieldResolver, )</ID>
+    <ID>LongParameterList:IdentityClassFillPlanner.kt$IdentityClassFillPlanner$( offer: AutoOfferFieldDescriptor, focusedNode: AutofillScannedNode, formNodes: List&lt;AutofillScannedNode&gt;, orderedIdentityFields: List&lt;ResolvedFillField&gt;, blockedSecondaryAutofillIds: Set&lt;AutofillId&gt; = emptySet(), loginUsernameAutofillIds: Set&lt;AutofillId&gt; = emptySet(), )</ID>
+    <ID>LongParameterList:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$( id: AutofillId = mockk(), name: String? = null, autocomplete: String? = null, isVisible: Boolean = true, isEnabled: Boolean = true, isEditable: Boolean = true, width: Int = 200, height: Int = 48, alpha: Float = 1f, windowIndex: Int = 0, domain: String? = "shop.example.com", scheme: String? = "https", appPackage: String? = "com.android.chrome", )</ID>
+    <ID>LongParameterList:IdentityFieldMatcherTest.kt$IdentityFieldMatcherTest$( isEditable: Boolean = true, isVisible: Boolean = true, isEnabled: Boolean = true, inputType: Int = InputType.TYPE_CLASS_TEXT, autofillHints: List&lt;String&gt; = emptyList(), idEntry: String? = null, hint: String? = null, contentDescription: String? = null, htmlTag: String? = "input", htmlAttributes: Map&lt;String, String&gt; = emptyMap(), )</ID>
+    <ID>LongParameterList:IdentityFieldResolverTest.kt$IdentityFieldResolverTest$( id: String = "id-1", name: String = "Personal", favorite: Boolean = false, revisionDate: Instant = Instant.parse("2026-12-01T00:00:00Z"), reprompt: CipherRepromptType = CipherRepromptType.NONE, deletedDate: Instant? = null, firstName: String? = "Asher", middleName: String? = null, lastName: String? = "Rose", company: String? = "Acme", email: String? = "asher@example.com", phone: String? = "555-0100", username: String? = "asher_r", address1: String? = "123 Main St", address2: String? = "Apt 4", address3: String? = null, city: String? = "Lakewood", state: String? = "NJ", postalCode: String? = "08701", country: String? = "US", ssn: String? = "123-45-6789", passportNumber: String? = "P9999999", licenseNumber: String? = "DL-88888", )</ID>
+    <ID>LongParameterList:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$( isEditable: Boolean = true, isVisible: Boolean = true, isEnabled: Boolean = true, isAlreadyClaimed: Boolean = false, inputType: Int = InputType.TYPE_CLASS_TEXT, maxTextLength: Int = -1, autofillHints: List&lt;String&gt; = emptyList(), idEntry: String? = null, hint: String? = null, contentDescription: String? = null, htmlTag: String? = null, htmlAttributes: Map&lt;String, String&gt; = emptyMap(), )</ID>
+    <ID>LongParameterList:TotpAutofillParserHelperTest.kt$TotpAutofillParserHelperTest$( autofillId: AutofillId, className: String, focused: Boolean = false, autofillType: Int = View.AUTOFILL_TYPE_NONE, inputType: Int = InputType.TYPE_NULL, idEntry: String? = null, html: HtmlInfo? = null, children: List&lt;AssistStructure.ViewNode&gt; = emptyList(), webDomain: String? = null, )</ID>
+    <ID>LongParameterList:VaultItemViewModelTest.kt$VaultItemViewModelTest$( state: VaultItemState?, vaultItemId: String = VAULT_ITEM_ID, vaultItemCipherType: VaultItemCipherType = VaultItemCipherType.LOGIN, showCreatedSnackbar: Boolean = false, bitwardenClipboardManager: BitwardenClipboardManager = clipboardManager, authRepository: AuthRepository = authRepo, vaultRepository: VaultRepository = vaultRepo, fileManager: FileManager = mockFileManager, eventManager: OrganizationEventManager = organizationEventManager, tempAttachmentFile: File? = null, environmentRepository: EnvironmentRepository = mockEnvironmentRepository, settingsRepository: SettingsRepository = mockSettingsRepository, )</ID>
+    <ID>LongParameterList:VaultUnlockScreen.kt$( keyEvent: KeyEvent, state: VaultUnlockState, accountMenuVisible: Boolean, isPinFieldFocused: Boolean, isOtherControlFocused: Boolean, onInputChanged: (String) -&gt; Unit, onUnlockClick: () -&gt; Unit, )</ID>
+    <ID>LoopWithTooManyJumpStatements:AutofillNodeScanner.kt$AutofillNodeScanner$for</ID>
+    <ID>LoopWithTooManyJumpStatements:CustomFieldMatcher.kt$CustomFieldMatcher$for</ID>
+    <ID>LoopWithTooManyJumpStatements:IdentityClassFillPlanner.kt$IdentityClassFillPlanner$for</ID>
+    <ID>LoopWithTooManyJumpStatements:LiveStructureUriExtractor.kt$LiveStructureUriExtractor$for</ID>
+    <ID>LoopWithTooManyJumpStatements:TotpAutofillParserHelper.kt$TotpAutofillParserHelper$for</ID>
+    <ID>MagicNumber:AboutScreen.kt$20_000</ID>
+    <ID>MagicNumber:AppearanceScreen.kt$0xFFFFFF</ID>
+    <ID>MagicNumber:AppearanceScreen.kt$4.5</ID>
+    <ID>MagicNumber:CardExpiryFieldResolver.kt$CardExpiryFieldResolver.Companion$100</ID>
+    <ID>MagicNumber:CardExpiryFieldResolver.kt$CardExpiryFieldResolver.Companion$1000</ID>
+    <ID>MagicNumber:CardExpiryFieldResolver.kt$CardExpiryFieldResolver.Companion$12</ID>
+    <ID>MagicNumber:CardExpiryFieldResolver.kt$CardExpiryFieldResolver.Companion$2000</ID>
+    <ID>MagicNumber:CardExpiryFieldResolver.kt$CardExpiryFieldResolver.Companion$4</ID>
+    <ID>MagicNumber:CardExpiryFieldResolver.kt$CardExpiryFieldResolver.Companion$99</ID>
+    <ID>MagicNumber:CardExpiryFieldResolver.kt$CardExpiryFieldResolver.Companion$9999</ID>
+    <ID>MagicNumber:CustomFieldParserHelper.kt$CustomFieldParserHelper$3</ID>
+    <ID>MagicNumber:CustomFieldPickerActivity.kt$8</ID>
+    <ID>MagicNumber:DuressPinManagerImpl.kt$DuressPinManagerImpl$3</ID>
+    <ID>MagicNumber:GeneratorScreen.kt$3</ID>
+    <ID>MagicNumber:LiveStructureUriExtractor.kt$LiveStructureUriExtractor$65535</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.015f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.03928</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.05</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.055</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.06f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.0722</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.08f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.09f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.10f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.13f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.14f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.16f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.18f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.19f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.2126</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.22f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.25f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.26f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.35f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.40f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.45f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.6f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.70f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.7152</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.7f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.85f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.86f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.88f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.90f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.92f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.93f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0.96f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF000000</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF060606</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF0A0A0A</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF121212</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF141414</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF161A22</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF1A1A1A</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF1C1C1C</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF252B37</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF262626</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF2B060A</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF333333</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF39414F</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF535D6E</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF747E90</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF7B8494</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFF8A8F99</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFB0B8C5</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFCB263A</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFCFD6E2</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFE6E9EF</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFF2F4F8</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFFAFBFD</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFFF6B7A</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFFFFF</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$0xFFFFFFFF</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$1.055</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$12.92</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$120f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$16</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$180f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$2.4</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$24</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$240f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$255</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$255.0</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$255f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$3</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$300f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$30f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$360f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$4f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$6</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$60f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$6f</ID>
+    <ID>MagicNumber:SeedColorScheme.kt$CustomThemeColorHelper$8</ID>
+    <ID>MatchingDeclarationName:SeedColorScheme.kt$CustomThemeColorHelper</ID>
+    <ID>MaxLineLength:AboutScreen.kt$// B8: use remember (not rememberSaveable) so large logs never crash TransactionTooLargeException.</ID>
+    <ID>MaxLineLength:AboutScreen.kt$subtext = "Fork debug: minimal flags/verdicts only (no URLs or values); clears on disable/logout"</ID>
+    <ID>MaxLineLength:AboutScreen.kt$val</ID>
+    <ID>MaxLineLength:AppearanceScreen.kt$(preset.argb and 0xFFFFFF) == (selectedSeedArgb and 0xFFFFFF)</ID>
+    <ID>MaxLineLength:AppearanceScreen.kt$placeholder = stringResource(id = BitwardenString.custom_theme_seed_hex_placeholder)</ID>
+    <ID>MaxLineLength:AppearanceScreen.kt$supportingText = stringResource(id = BitwardenString.oled_true_black_description)</ID>
+    <ID>MaxLineLength:AppearanceViewModelTest.kt$AppearanceViewModelTest$fun</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$children.forEachIndexed { idx, child -&gt; io.mockk.every { getChildAt(idx) } returns child }</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$fun</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$io.mockk.every { autofillType } returns if (editable) View.AUTOFILL_TYPE_TEXT else View.AUTOFILL_TYPE_NONE</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$io.mockk.every { className } returns if (editable) "android.widget.EditText" else "android.widget.LinearLayout"</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$io.mockk.every { inputType } returns if (editable) InputType.TYPE_CLASS_TEXT else InputType.TYPE_NULL</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$node(autofillId = disabledId, isEditable = true, isEnabled = false, idEntry = "disabled_input")</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$node(autofillId = firstInputId, isFocused = false, isEditable = true, idEntry = "first")</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$node(autofillId = invisibleId, isEditable = true, isVisible = false, idEntry = "hidden_input")</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$node(autofillId = otherFieldId, isFocused = false, isEditable = true, idEntry = "company_id")</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$node(autofillId = secondInputId, isFocused = true, isEditable = true, idEntry = "second")</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$node(autofillId = usernameId, isFocused = true, isEditable = true, idEntry = "username")</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$node(autofillId = visibleId, isEditable = true, isVisible = true, isEnabled = true, idEntry = "postal_code")</ID>
+    <ID>MaxLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$val visibleChild = viewNode(visibleChildId, View.VISIBLE, editable = true, w = 220, h = 50, a = 0.9f)</ID>
+    <ID>MaxLineLength:AutofillParserImpl.kt$AutofillParserImpl$if</ID>
+    <ID>MaxLineLength:AutofillParserImpl.kt$AutofillParserImpl$is AutofillView.CustomField -&gt; AutofillPartition.CustomField(view = effectiveFocusedView)</ID>
+    <ID>MaxLineLength:AutofillParserTests.kt$AutofillParserTests$customFieldParserHelper = com.x8bit.bitwarden.data.autofill.customfield.CustomFieldParserHelper()</ID>
+    <ID>MaxLineLength:AutofillParserTests.kt$AutofillParserTests$fun</ID>
+    <ID>MaxLineLength:AutofillParserTests.kt$AutofillParserTests$org.junit.jupiter.api.Assertions.assertTrue(actual.fallbackPartition is AutofillPartition.Identity)</ID>
+    <ID>MaxLineLength:AutofillParserTests.kt$AutofillParserTests$org.junit.jupiter.api.Assertions.assertTrue(actual.partition is AutofillPartition.CustomField)</ID>
+    <ID>MaxLineLength:AutofillParserTests.kt$AutofillParserTests$org.junit.jupiter.api.Assertions.assertTrue(usernameRes.partition is AutofillPartition.Login)</ID>
+    <ID>MaxLineLength:AutofillParserTests.kt$AutofillParserTests$realParser.parseForSave(autofillAppInfo, assistStructure) as AutofillRequest.Fillable</ID>
+    <ID>MaxLineLength:AutofillProcessorImpl.kt$AutofillProcessorImpl$TotpDebugLog.log("processor fillRequest id=${request.id} contexts=${request.fillContexts.size}")</ID>
+    <ID>MaxLineLength:AutofillProcessorTest.kt$AutofillProcessorTest$autofillProcessor.processFillRequest(appInfo, cancellationSignal, fillCallback, fillRequest)</ID>
+    <ID>MaxLineLength:AutofillProcessorTest.kt$AutofillProcessorTest$every { saveInfoBuilder.build(loginPartition, fillRequest, PACKAGE_NAME) } returns saveInfo</ID>
+    <ID>MaxLineLength:AutofillProcessorTest.kt$AutofillProcessorTest$every { saveInfoBuilder.build(upstreamPartition, fillRequest, PACKAGE_NAME) } returns saveInfo</ID>
+    <ID>MaxLineLength:AutofillProcessorTest.kt$AutofillProcessorTest$fun</ID>
+    <ID>MaxLineLength:AutofillProcessorTest.kt$AutofillProcessorTest$private val customFieldFillResponseBuilder: com.x8bit.bitwarden.data.autofill.customfield.CustomFieldFillResponseBuilder = mockk()</ID>
+    <ID>MaxLineLength:AutofillProcessorTest.kt$AutofillProcessorTest$val loginView = mockk&lt;com.x8bit.bitwarden.data.autofill.model.AutofillView.Login.Username&gt;(relaxed = true)</ID>
+    <ID>MaxLineLength:BiometricsEncryptionManagerImpl.kt$BiometricsEncryptionManagerImpl$Timber.w(iape, "generateDeviceCredentialKeyOrNull failed to initialize and generate key")</ID>
+    <ID>MaxLineLength:CardExpiryMatcher.kt$CardExpiryMatcher.Companion$Regex("\\b(passport|licen[cs]e|driver|ssn|token|session|years|coupon|promo|offer|warranty|domain|cert|certificate|trial|subscription)\\b")</ID>
+    <ID>MaxLineLength:CardExpiryTest.kt$CardExpiryTest$assertNull(CardExpiryFieldResolver.renderExpiry("13", "2027", CardExpiryFormat.COMBINED_MM_YY))</ID>
+    <ID>MaxLineLength:CardExpiryTest.kt$CardExpiryTest$assertNull(CardExpiryFieldResolver.renderExpiry("3", "abc", CardExpiryFormat.COMBINED_MM_YY))</ID>
+    <ID>MaxLineLength:CardExpiryTest.kt$CardExpiryTest$matcher.match(node(autofillHints = listOf(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE)))</ID>
+    <ID>MaxLineLength:CardExpiryTest.kt$CardExpiryTest$matcher.match(node(autofillHints = listOf(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_MONTH)))</ID>
+    <ID>MaxLineLength:CardExpiryTest.kt$CardExpiryTest$matcher.match(node(autofillHints = listOf(View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR)))</ID>
+    <ID>MaxLineLength:CardExpiryTest.kt$CardExpiryTest$matcher.match(node(htmlAttributes = mapOf("type" to "text", "label" to "Card expiration date")))</ID>
+    <ID>MaxLineLength:CipherListViewExtensionsTest.kt$CipherListViewExtensionsTest$ListingItemOverflowAction.VaultAction.ExcludeFromAutofillClick(cipherId = "mockId-1")</ID>
+    <ID>MaxLineLength:CipherManagerImpl.kt$CipherManagerImpl$vaultDiskSource.saveCipher(userId = userId, cipher = response.cipher)</ID>
+    <ID>MaxLineLength:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$hasAutoOffersAlongside -&gt; context.getString(BitwardenString.fork_custom_field_autofill_more_title)</ID>
+    <ID>MaxLineLength:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$isVaultLocked -&gt; context.getString(BitwardenString.fork_custom_field_autofill_unlock_subtitle)</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.loadUriMatchedLoginCustomFields("https://shop.example.com", any(), any()) } returns emptyList()</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(addr1Key, "https://formfillerapp.com") }</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(cityKey, "https://formfillerapp.com") }</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(customKey, "androidapp://org.cromite.cromite") } returns resolved</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(idKey, "androidapp://org.cromite.cromite") } returns idField</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(idKey, "https://shop.example.com") } returns idField</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(key, "https://portal.example.com") }</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(primaryKey, "https://shop.example.com") }</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(stateKey, "https://formfillerapp.com") }</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coEvery { vaultGateway.resolveFieldAtFillTime(validLastKey, "https://shop.example.com") }</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$coVerify(exactly = 2) { vaultGateway.resolveFieldAtFillTime(key, "https://portal.example.com") }</ID>
+    <ID>MaxLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$fun</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilder.kt$CustomFieldFillResponseBuilder$setInt(R.id.container, "setBackgroundColor", colorScheme.background.primary.toArgb())</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilder.kt$CustomFieldFillResponseBuilder$val</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$VaultFillItemGroup("id-1", "Personal", "Asher Rose", true, listOf(emailField, phoneField))</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$baseNode.copy(autofillId = addr1Id, isFocused = false, idEntry = "address1", htmlAttributes = mapOf("autocomplete" to "address-line1"))</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$baseNode.copy(autofillId = cityId, isFocused = false, idEntry = "city", htmlAttributes = mapOf("autocomplete" to "address-level2"))</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$baseNode.copy(autofillId = stateId, isFocused = false, idEntry = "state", htmlAttributes = mapOf("autocomplete" to "address-level1"))</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$baseNode.copy(autofillId = zipId, isFocused = false, idEntry = "zip", htmlAttributes = mapOf("autocomplete" to "postal-code"))</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$bindings = match { it.size == 2 &amp;&amp; it.map { b -&gt; b.autofillId } == listOf(firstId, lastId) }</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$coEvery { vaultGateway.loadUriMatchedLoginCustomFields("https://portal.example.com", any(), any()) }</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$coEvery { vaultGateway.loadUriMatchedLoginCustomFields("https://portal.example.com", any(), any()) } returns emptyList()</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$coEvery { vaultGateway.loadUriMatchedLoginCustomFields(any(), any(), any()) } returns emptyList()</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any(), any())</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$every { this@mockk.autofillId } returns this@CustomFieldFillResponseBuilderTest.autofillId</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$formNodes = listOf(focused, lastNode, crossDomainMiddle, hiddenAddress, claimedEmail)</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$fun</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$it.key == customField.key &amp;&amp; it.title == "Father's name" &amp;&amp; it.subtitle == "Personal"</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$private val uriExtractor: LiveStructureUriExtractor = LiveStructureUriExtractor(mockk(relaxed = true))</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$runCatching { builder.build(appInfo, request, partition, trailingDataset = trailingDataset) }</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$verify(exactly = 0) { datasetFactory.buildAutoOfferDataset(any(), any(), any(), any(), any(), any(), any(), any()) }</ID>
+    <ID>MaxLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$verify(exactly = 0) { datasetFactory.buildManualPickerDataset(any(), any(), any(), any(), any(), any(), any(), any()) }</ID>
+    <ID>MaxLineLength:CustomFieldMatcher.kt$CustomFieldMatchTier.TIER_A_EXACT$/** Exact case-insensitive match on a target attribute (allowed for Text and Linked-Password). */</ID>
+    <ID>MaxLineLength:CustomFieldMatcher.kt$CustomFieldMatchTier.TIER_B_NORMALIZED$/** Conservative camelCase/separator-normalized match, length &gt;= 3 (Text &amp; Linked-Username ONLY). */</ID>
+    <ID>MaxLineLength:CustomFieldMatcher.kt$CustomFieldMatcher$*</ID>
+    <ID>MaxLineLength:CustomFieldMatcher.kt$CustomFieldMatcher$if</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$@ValueSource(strings = ["id", "key", "pin", "code", "note", "notes", "name", "text", "value", "ab"])</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "address")), listOf(field("addres"))).isEmpty())</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "class")), listOf(field("clas"))).isEmpty())</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "id")), listOf(field("id's"))).isEmpty())</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "items")), listOf(field("item"))).isEmpty())</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "mother's_name")), motherCustom).isEmpty())</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$assertTrue(matcher.match(node(htmlAttributes = mapOf("name" to "status")), listOf(field("statu"))).isEmpty())</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$field("admin_pass", value = "s3cr3t", sensitivity = FillFieldSensitivity.LINKED_PASSWORD)</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$fun</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$listOf("father_name", "fathers_name", "fatherName", "fathersName", "father's_name")</ID>
+    <ID>MaxLineLength:CustomFieldMatcherTest.kt$CustomFieldMatcherTest$val exact = matcher.match(node(htmlAttributes = mapOf("aria-label" to "father's name")), fatherCustom)</ID>
+    <ID>MaxLineLength:CustomFieldParserHelperTest.kt$CustomFieldParserHelperTest$fun</ID>
+    <ID>MaxLineLength:CustomFieldParserHelperTest.kt$CustomFieldParserHelperTest$htmlAttributes = mapOf("name" to "username", "type" to "text", "autocomplete" to "username")</ID>
+    <ID>MaxLineLength:CustomFieldParserHelperTest.kt$CustomFieldParserHelperTest$htmlAttributes = mapOf("name" to token, "type" to "text", "autocomplete" to token)</ID>
+    <ID>MaxLineLength:CustomFieldParserHelperTest.kt$CustomFieldParserHelperTest$node = node(htmlAttributes = mapOf("name" to "first_name", "autocomplete" to "given-name"))</ID>
+    <ID>MaxLineLength:CustomFieldPendingFillStore.kt$PendingCustomFieldFillRequest$*</ID>
+    <ID>MaxLineLength:CustomFieldPendingFillStore.kt$PendingFieldFillMode.AUTO_MATCHED_FIELD$/** User tapped an auto-offered dataset: fill [preselectedKey] immediately without showing UI. */</ID>
+    <ID>MaxLineLength:CustomFieldPickerActivity.kt$CustomFieldPickerActivity$isBrowserPackageFallback = liveUri?.let(liveStructureUriExtractor::isBrowserPackageFallbackUri) ?: false</ID>
+    <ID>MaxLineLength:CustomFieldPickerActivity.kt$CustomFieldPickerActivity$val hostLabel = liveUri?.let(liveStructureUriExtractor::formatHostLabel).orEmpty()</ID>
+    <ID>MaxLineLength:CustomFieldPickerActivity.kt$text = stringResource(BitwardenString.fork_custom_field_picker_search_hint)</ID>
+    <ID>MaxLineLength:CustomFieldPickerActivity.kt$text = stringResource(BitwardenString.fork_custom_field_section_identities)</ID>
+    <ID>MaxLineLength:CustomFieldPickerActivity.kt$text = stringResource(BitwardenString.fork_custom_field_section_logins)</ID>
+    <ID>MaxLineLength:CustomFieldResolver.kt$CustomFieldResolver$val resolvedKey = resolved.key as? FillFieldKey.LoginCustomField ?: return@firstOrNull false</ID>
+    <ID>MaxLineLength:CustomFieldResolverTest.kt$CustomFieldResolverTest$fun</ID>
+    <ID>MaxLineLength:CustomFieldResolverTest.kt$CustomFieldResolverTest$mockField("Admin Pass", null, FieldType.LINKED, CustomFieldResolver.LINKED_ID_LOGIN_PASSWORD)</ID>
+    <ID>MaxLineLength:CustomFieldResolverTest.kt$CustomFieldResolverTest$mockField("Alt Login", null, FieldType.LINKED, CustomFieldResolver.LINKED_ID_LOGIN_USERNAME)</ID>
+    <ID>MaxLineLength:CustomFieldResolverTest.kt$CustomFieldResolverTest$val repromptCipher = mockLoginCipher(reprompt = CipherRepromptType.PASSWORD, fields = textField)</ID>
+    <ID>MaxLineLength:CustomSpecialCharsHelperTest.kt$CustomSpecialCharsHelperTest$fun</ID>
+    <ID>MaxLineLength:DuressWipeManagerTest.kt$DuressWipeManagerTest$fun</ID>
+    <ID>MaxLineLength:EnvironmentExtensionsTest.kt$EnvironmentExtensionsTest$assertEquals(selfHostedEquivalent.baseIdentityUrl, Environment.Prod.Vaultwarden.baseIdentityUrl)</ID>
+    <ID>MaxLineLength:EnvironmentExtensionsTest.kt$EnvironmentExtensionsTest$assertEquals(selfHostedEquivalent.baseWebSendUrl, Environment.Prod.Vaultwarden.baseWebSendUrl)</ID>
+    <ID>MaxLineLength:EnvironmentUrlsDataJsonExtensionsTest.kt$EnvironmentUrlsDataJsonExtensionsTest$fun</ID>
+    <ID>MaxLineLength:ExcludedAutofillViewModelTest.kt$ExcludedAutofillViewModelTest$private val decryptFlow = MutableStateFlow&lt;DataState&lt;DecryptCipherListResult&gt;&gt;(DataState.Loading)</ID>
+    <ID>MaxLineLength:FieldFillModels.kt$ResolvedFillField$"ResolvedFillField(key=$key, itemName=$itemName, label=$label, sensitivity=$sensitivity, value=&lt;redacted&gt;)"</ID>
+    <ID>MaxLineLength:GeneratorScreen.kt$description = AnnotatedString(passwordTypeState.customSpecialChars.ifEmpty { "!@#\$%^&amp;*" })</ID>
+    <ID>MaxLineLength:IdentityClassFillPlanner.kt$IdentityClassFillPlanner$val</ID>
+    <ID>MaxLineLength:IdentityClassFillPlanner.kt$IdentityClassFillPlanner$val kind = (field.key as? FillFieldKey.IdentityField)?.kind ?: return@mapNotNull null</ID>
+    <ID>MaxLineLength:IdentityClassFillPlanner.kt$IdentityClassFillPlanner.Companion$"(?:^|;)\\s*(?:display\\s*:\\s*none|visibility\\s*:\\s*hidden|opacity\\s*:\\s*0(?:\\.0+)?(?:\\s*;|$))"</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$// ADDRESS binds all 5 address fields (matching Desktop site mode behavior) and skips blocked + contact.</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$// CONTACT binds EMAIL + PHONE when focusing PHONE (even when EMAIL is 0x0 and claimed as Login.Email/Username).</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$// Two phone nodes? No, otherApp is filtered out BEFORE duplicate check so only sameApp remains.</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$assertEquals(listOf(IdentityFieldKind.ADDRESS_1, IdentityFieldKind.POSTAL_CODE), plan.boundKinds)</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$assertEquals(listOf(IdentityFieldKind.FIRST_NAME, IdentityFieldKind.LAST_NAME), plan.boundKinds)</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$assertEquals(listOf(IdentityFieldKind.PHONE, IdentityFieldKind.EMAIL), contactPlan.boundKinds)</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$formNodes = listOf(emailFocused, phoneSibling, node(id = dupPhoneId, autocomplete = "tel"))</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$formNodes = listOf(emailFocused, phoneSibling.copy(inheritedWebDomain = "other.example.com"))</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$fun</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$htmlAttributes = mapOf("autocomplete" to "tel", "style" to "color: red; opacity: 0")</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$node(id = addr2SmsOtpAttrId, name = "address2").copy(autofillHints = listOf("smsOTPCode"))</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$node(id = otherAppPhoneId, autocomplete = "tel", domain = null, scheme = null, appPackage = "com.evil.other")</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$node(id = sameAppPhoneId, autocomplete = "tel", domain = null, scheme = null, appPackage = "com.example.app")</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$val</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$val offscreenCity = node(id = cityId, autocomplete = "address-level2", width = 0, height = 0)</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$val offscreenCountry = node(id = countryId, autocomplete = "country-name", width = 0, height = 0)</ID>
+    <ID>MaxLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$val offscreenState = node(id = stateId, autocomplete = "address-level1", width = 0, height = 0)</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher$*</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher$// Tier 3.5: Example-email placeholder/hint (e.g. "you@example.com") when no other signal matched</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher$if</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_PERSON_NAME_FAMILY.lowercase() to IdentityFieldKind.LAST_NAME</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_PERSON_NAME_GIVEN.lowercase() to IdentityFieldKind.FIRST_NAME</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_PERSON_NAME_MIDDLE.lowercase() to IdentityFieldKind.MIDDLE_NAME</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_POSTAL_ADDRESS.lowercase() to IdentityFieldKind.FULL_ADDRESS</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_POSTAL_ADDRESS_COUNTRY.lowercase() to IdentityFieldKind.COUNTRY</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_POSTAL_ADDRESS_EXTENDED_ADDRESS.lowercase() to IdentityFieldKind.ADDRESS_2</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_POSTAL_ADDRESS_LOCALITY.lowercase() to IdentityFieldKind.CITY</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_POSTAL_ADDRESS_REGION.lowercase() to IdentityFieldKind.STATE</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$HintConstants.AUTOFILL_HINT_POSTAL_ADDRESS_STREET_ADDRESS.lowercase() to IdentityFieldKind.ADDRESS_1</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$Regex("\\b(address\\s+line\\s+1|address\\s*1|street\\s+address)\\b") to IdentityFieldKind.ADDRESS_1</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$Regex("\\b(address\\s+line\\s+2|address\\s*2|apt|apartment|suite)\\b") to IdentityFieldKind.ADDRESS_2</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$Regex("\\b(company|organization|organisation|employer)\\b") to IdentityFieldKind.COMPANY</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$Regex("\\b(shipping|billing|mailing|home)\\s+address\\b") to IdentityFieldKind.FULL_ADDRESS</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$Regex("\\b(zip\\s*code|postal\\s*code|postcode|\\bzip\\b)\\b") to IdentityFieldKind.POSTAL_CODE</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$Regex("\\bfull\\s+name\\b|\\byour\\s+name\\b|\\brecipient\\s+name\\b") to IdentityFieldKind.FULL_NAME</ID>
+    <ID>MaxLineLength:IdentityFieldMatcher.kt$IdentityFieldMatcher.Companion$private val PLACEHOLDER_EMAIL_REGEX = Regex("(?i)\\b[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}\\b")</ID>
+    <ID>MaxLineLength:IdentityFieldMatcherTest.kt$IdentityFieldMatcherTest$assertNull(matcher.match(node(htmlAttributes = mapOf("name" to trap, "autocomplete" to "name"))))</ID>
+    <ID>MaxLineLength:IdentityFieldMatcherTest.kt$IdentityFieldMatcherTest$fun</ID>
+    <ID>MaxLineLength:IdentityFieldMatcherTest.kt$IdentityFieldMatcherTest$matcher.match(node(autofillHints = listOf(HintConstants.AUTOFILL_HINT_PERSON_NAME_GIVEN)))</ID>
+    <ID>MaxLineLength:IdentityFieldMatcherTest.kt$IdentityFieldMatcherTest$matcher.match(node(autofillHints = listOf(HintConstants.AUTOFILL_HINT_POSTAL_ADDRESS_LOCALITY)))</ID>
+    <ID>MaxLineLength:IdentityFieldMatcherTest.kt$IdentityFieldMatcherTest$matcher.match(node(htmlAttributes = mapOf("name" to "f_1", "label" to "Street Address")))</ID>
+    <ID>MaxLineLength:IdentityFieldMatcherTest.kt$IdentityFieldMatcherTest$node(htmlAttributes = mapOf("type" to "tel", "name" to "exp-date", "autocomplete" to "cc-exp"))</ID>
+    <ID>MaxLineLength:IdentityFieldResolver.kt$IdentityFieldResolver$*</ID>
+    <ID>MaxLineLength:IdentityFieldResolverTest.kt$IdentityFieldResolverTest$fun</ID>
+    <ID>MaxLineLength:IdentityFieldResolverTest.kt$IdentityFieldResolverTest$val sorted = resolver.sortIdentityCiphers(listOf(nonFavB, olderFav, reprompted, nonFavA, newerFav))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractor.kt$LiveStructureUriExtractor.Companion$val effectiveScheme = rawScheme?.trim()?.takeIf { it.isNotEmpty() }?.lowercase() ?: "https"</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$// Malformed webDomain in browser is rejected (falls back to androidapp://com.android.chrome).</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$// Malicious native EditText setting webDomain directly -&gt; ignored, falls back to androidapp://.</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("androidapp://com.android.chrome", localExtractor.extractLiveUri(context, badDomainStructure))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("androidapp://com.android.chrome", localExtractor.extractLiveUri(context, deepStructure))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("androidapp://com.evil.nativeapp", localExtractor.extractLiveUri(context, nativeStructure))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("androidapp://com.evil.nativeapp", localExtractor.extractLiveUri(context, structure))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("http://localhost", LiveStructureUriExtractor.sanitizeWebUri("localhost", "HTTP"))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("http://localhost:8080", extractor.normalizeUrlBarText("http://localhost:8080"))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("https://bank.example.com", LiveStructureUriExtractor.sanitizeWebUri("Bank.Example.COM", null))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("https://bank.example.com", localExtractor.extractLiveUri(context, focusedStructure))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("https://oauth.example.com", localExtractor.extractLiveUri(context, webViewStructure))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$assertEquals("https://portal.example.com/login", extractor.normalizeUrlBarText("portal.example.com/login"))</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { activityComponent } returns mockk { every { packageName } returns "com.android.chrome" }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { activityComponent } returns mockk { every { packageName } returns "com.evil.nativeapp" }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { activityComponent } returns mockk { every { packageName } returns "com.legit.nativeapp" }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { getWindowNodeAt(0) } returns mockk { every { rootViewNode } returns badDomainNode }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { getWindowNodeAt(0) } returns mockk { every { rootViewNode } returns rootConflictingUnfocused }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { getWindowNodeAt(0) } returns mockk { every { rootViewNode } returns rootWithFocus }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { getWindowNodeAt(0) } returns mockk { every { rootViewNode } returns spoofedNativeNode }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$every { getWindowNodeAt(0) } returns mockk { every { rootViewNode } returns webViewNode }</ID>
+    <ID>MaxLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$fun</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$?.</ID>
+    <ID>MaxLineLength:OtpFieldDetector.kt$OtpFieldDetector$"visible=${node.isVisible} enabled=${node.isEnabled} claimed=${node.isAlreadyClaimed} "</ID>
+    <ID>MaxLineLength:OtpFieldDetector.kt$OtpFieldDetector$if</ID>
+    <ID>MaxLineLength:OtpFieldDetector.kt$OtpFieldDetector.Companion$private val SMS_OTP_INDEXED_HINT_REGEX = Regex("^smsOTPCode[0-9]+$", RegexOption.IGNORE_CASE)</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$assertEquals(OtpDetectionResult.Matched(OtpDetectionTier.EXPLICIT_HINT), detector.detect(node))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$assertEquals(OtpDetectionResult.NotOtp, detector.detect(baseNode(isAlreadyClaimed = true, autofillHints = hint)))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$assertEquals(OtpDetectionResult.NotOtp, detector.detect(baseNode(isEditable = false, autofillHints = hint)))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$assertEquals(OtpDetectionResult.NotOtp, detector.detect(baseNode(isEnabled = false, autofillHints = hint)))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$assertEquals(OtpDetectionResult.NotOtp, detector.detect(baseNode(isVisible = false, autofillHints = hint)))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$baseNode(htmlTag = "input", htmlAttributes = mapOf("name" to "securityCode", "autocomplete" to "cc-csc one-time-code"))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$baseNode(htmlTag = "input", htmlAttributes = mapOf("name" to "securityCode", "autocomplete" to "cc-csc"))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$baseNode(htmlTag = "input", htmlAttributes = mapOf("type" to "password", "name" to "totpPin"))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$baseNode(htmlTag = "input", htmlAttributes = mapOf("type" to "tel", "name" to "phone"))</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$fun</ID>
+    <ID>MaxLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$htmlAttributes = mapOf("autocomplete" to "current-password", "name" to "totpPin")</ID>
+    <ID>MaxLineLength:PinSettingsViewModel.kt$PinSettingsViewModel$message = BitwardenString.duress_pin_same_as_secure_pin.asText()</ID>
+    <ID>MaxLineLength:PremiumStateManagerImpl.kt$PremiumStateManagerImpl$(environment is Environment.SelfHosted || environment is Environment.Prod.Vaultwarden) &amp;&amp; !isDebugBypassEnabled</ID>
+    <ID>MaxLineLength:PremiumStateManagerImpl.kt$PremiumStateManagerImpl$initialValue</ID>
+    <ID>MaxLineLength:SeedColorScheme.kt$CustomThemeColorHelper$*</ID>
+    <ID>MaxLineLength:SeedColorScheme.kt$CustomThemeColorHelper$* Default Steward teal seed used when the user selects Manual Seed without picking a swatch yet.</ID>
+    <ID>MaxLineLength:SeedColorScheme.kt$CustomThemeColorHelper$val</ID>
+    <ID>MaxLineLength:SeedColorSchemeTest.kt$SeedColorSchemeTest$"Expected onBackground/background &gt;= 7.0 for seed=${CustomThemeColorHelper.formatHexColor(seed)} dark=$isDark, got $textOnBg"</ID>
+    <ID>MaxLineLength:SeedColorSchemeTest.kt$SeedColorSchemeTest$"Expected onPrimary/primary &gt;= 4.5 for seed=${CustomThemeColorHelper.formatHexColor(seed)} dark=$isDark, got $onPrimaryOnPrimary"</ID>
+    <ID>MaxLineLength:SeedColorSchemeTest.kt$SeedColorSchemeTest$"Expected primary/surfaceContainer &gt;= 4.5 for seed=${CustomThemeColorHelper.formatHexColor(seed)} dark=$isDark, got $primaryOnBg"</ID>
+    <ID>MaxLineLength:SeedColorSchemeTest.kt$SeedColorSchemeTest$fun</ID>
+    <ID>MaxLineLength:SettingsRepositoryTest.kt$SettingsRepositoryTest$fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(activeUserId = user1, accounts = mapOf(user1 to MOCK_ACCOUNT))</ID>
+    <ID>MaxLineLength:SettingsRepositoryTest.kt$SettingsRepositoryTest$fun</ID>
+    <ID>MaxLineLength:TotpAutofillHandlerTest.kt$TotpAutofillHandlerTest$fun</ID>
+    <ID>MaxLineLength:TotpAutofillHandlerTest.kt$TotpAutofillHandlerTest$val token = store.put(cipherId = null, autofillId = autofillId, expectedUri = "https://example.com")</ID>
+    <ID>MaxLineLength:TotpAutofillHandlerTest.kt$TotpAutofillHandlerTest$val token = store.put(cipherId = null, autofillId = autofillId, expectedUri = "https://github.com")</ID>
+    <ID>MaxLineLength:TotpAutofillParserHelper.kt$TotpAutofillParserHelper$toAutofillViewData: (node: AssistStructure.ViewNode, parentWebsite: String?) -&gt; AutofillView.Data?</ID>
+    <ID>MaxLineLength:TotpAutofillParserHelperTest.kt$TotpAutofillParserHelperTest$fun</ID>
+    <ID>MaxLineLength:TotpAutofillTrampolineActivity.kt$TotpAutofillTrampolineActivity$// S9: protect activity and chooser dialog item names from screenshots/recents and tapjacking.</ID>
+    <ID>MaxLineLength:TotpFillResponseBuilder.kt$TotpFillResponseBuilder$"totpEnabled=${loginCiphers.count { it.isTotpEnabled }} matched=${totpCiphers.size}"</ID>
+    <ID>MaxLineLength:TotpVsCustomFieldPriorityTest.kt$TotpVsCustomFieldPriorityTest$fun</ID>
+    <ID>MaxLineLength:UserLogoutManagerTest.kt$UserLogoutManagerTest$fun</ID>
+    <ID>MaxLineLength:VaultItemListingViewModel.kt$VaultItemListingViewModel$excludedAutofillCipherIds = settingsRepository.excludedAutofillCipherIds</ID>
+    <ID>MaxLineLength:VaultRepositoryTest.kt$VaultRepositoryTest$fun</ID>
+    <ID>MaxLineLength:VaultSyncManagerTest.kt$VaultSyncManagerTest$fun</ID>
+    <ID>MaxLineLength:VaultUnlockScreen.kt$onInputChanged = { viewModel.trySendAction(VaultUnlockAction.InputChanged(it)) }</ID>
+    <ID>MaxLineLength:VaultViewModel.kt$VaultViewModel$excludedAutofillCipherIds = settingsRepository.excludedAutofillCipherIds</ID>
+    <ID>MaxLineLength:ViewStructureUtils.kt$"\\b(?i)(?:credit[\\s_-])?(?:(?:cc|card)[\\s_-](?:exp|expiration|expiry)(?:[\\s_-]date)?|(?:exp|expiration|expiry)[\\s_-]date)\\b"</ID>
+    <ID>MaximumLineLength:AutofillNodeScannerTest.kt$AutofillNodeScannerTest$ </ID>
+    <ID>MaximumLineLength:AutofillParserTests.kt$AutofillParserTests$ </ID>
+    <ID>MaximumLineLength:AutofillProcessorTest.kt$AutofillProcessorTest$ </ID>
+    <ID>MaximumLineLength:CardExpiryMatcher.kt$CardExpiryMatcher.Companion$ </ID>
+    <ID>MaximumLineLength:CustomFieldFillHandlerTest.kt$CustomFieldFillHandlerTest$ </ID>
+    <ID>MaximumLineLength:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$ </ID>
+    <ID>MaximumLineLength:CustomFieldMatcher.kt$CustomFieldMatcher$ </ID>
+    <ID>MaximumLineLength:IdentityClassFillPlannerTest.kt$IdentityClassFillPlannerTest$ </ID>
+    <ID>MaximumLineLength:IdentityFieldResolverTest.kt$IdentityFieldResolverTest$ </ID>
+    <ID>MaximumLineLength:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$ </ID>
+    <ID>MaximumLineLength:OtpFieldDetectorTest.kt$OtpFieldDetectorTest$ </ID>
+    <ID>MaximumLineLength:PremiumStateManagerImpl.kt$PremiumStateManagerImpl$ </ID>
+    <ID>MaximumLineLength:SeedColorSchemeTest.kt$SeedColorSchemeTest$ </ID>
+    <ID>MaximumLineLength:SettingsRepositoryTest.kt$SettingsRepositoryTest$ </ID>
+    <ID>MaximumLineLength:UserLogoutManagerTest.kt$UserLogoutManagerTest$ </ID>
+    <ID>MaximumLineLength:ViewStructureUtils.kt$ </ID>
+    <ID>NestedBlockDepth:AutofillNodeScanner.kt$AutofillNodeScanner$internal fun findFocusedEditableInTrees( roots: List&lt;AutofillScannedNode&gt;, claimedAutofillIds: Set&lt;AutofillId&gt;, allowedClaimedAutofillIds: Set&lt;AutofillId&gt; = emptySet(), allowClaimedContainerFallback: Boolean = false, ): AutofillScannedNode?</ID>
+    <ID>NestedBlockDepth:AutofillParserImpl.kt$AutofillParserImpl$@Suppress("LongMethod") private fun parseInternal( assistStructure: AssistStructure, autofillAppInfo: AutofillAppInfo, fillRequest: FillRequest?, forSave: Boolean = false, ): AutofillRequest</ID>
+    <ID>NestedBlockDepth:AutofillProcessorImpl.kt$AutofillProcessorImpl$private suspend fun process( autofillAppInfo: AutofillAppInfo, fillCallback: FillCallback, fillRequest: FillRequest, )</ID>
+    <ID>NoBlankLineBeforeRbrace:AutofillNodeScanner.kt$AutofillScannedNode$ </ID>
+    <ID>NoBlankLineBeforeRbrace:CustomFieldFillResponseBuilderTest.kt$CustomFieldFillResponseBuilderTest$ </ID>
+    <ID>NoConsecutiveBlankLines:AccountSecurityViewModel.kt$ </ID>
+    <ID>NoConsecutiveBlankLines:AccountSecurityViewModel.kt$AccountSecurityAction$ </ID>
+    <ID>NoConsecutiveBlankLines:AccountSecurityViewModel.kt$AccountSecurityAction.Internal$ </ID>
+    <ID>NoConsecutiveBlankLines:AccountSecurityViewModel.kt$AccountSecurityViewModel$ </ID>
+    <ID>NoConsecutiveBlankLines:AccountSecurityViewModelTest.kt$AccountSecurityViewModelTest$ </ID>
+    <ID>NoUnusedImports:GeneratorScreenTest.kt$com.x8bit.bitwarden.ui.tools.feature.generator.GeneratorScreenTest.kt</ID>
+    <ID>ParameterListWrapping:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$( domain: String, focused: Boolean, children: List&lt;AssistStructure.ViewNode&gt; = emptyList())</ID>
+    <ID>ParameterListWrapping:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$(domain: String, focused: Boolean, children: List&lt;AssistStructure.ViewNode&gt; = emptyList())</ID>
+    <ID>TooManyFunctions:CustomFieldVaultGatewayImpl.kt$CustomFieldVaultGatewayImpl : CustomFieldVaultGateway</ID>
+    <ID>TooManyFunctions:OtpFieldDetector.kt$OtpFieldDetector</ID>
+    <ID>TooManyFunctions:SeedColorScheme.kt$CustomThemeColorHelper</ID>
+    <ID>TooManyFunctions:TotpAutofillTrampolineActivity.kt$TotpAutofillTrampolineActivity : ComponentActivity</ID>
+    <ID>TrailingCommaOnDeclarationSite:EnvironmentExtensions.kt$is Environment.Prod.Vaultwarden, is Environment.SelfHosted -&gt; { this.environmentUrlData.api.sanitizeUrl ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/api" } ?: DEFAULT_US_API_URL }</ID>
+    <ID>TrailingCommaOnDeclarationSite:EnvironmentExtensions.kt$is Environment.Prod.Vaultwarden, is Environment.SelfHosted -&gt; { this.environmentUrlData.events.sanitizeUrl ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/events" } ?: DEFAULT_US_EVENTS_URL }</ID>
+    <ID>TrailingCommaOnDeclarationSite:EnvironmentExtensions.kt$is Environment.Prod.Vaultwarden, is Environment.SelfHosted -&gt; { this.environmentUrlData.icon.sanitizeUrl ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/icons" } ?: DEFAULT_US_ICON_URL }</ID>
+    <ID>TrailingCommaOnDeclarationSite:EnvironmentExtensions.kt$is Environment.Prod.Vaultwarden, is Environment.SelfHosted -&gt; { this.environmentUrlData.identity.sanitizeUrl ?: this.environmentUrlData.base.sanitizeUrl?.let { "$it/identity" } ?: DEFAULT_US_IDENTITY_URL }</ID>
+    <ID>TrailingCommaOnDeclarationSite:EnvironmentExtensions.kt$is Environment.Prod.Vaultwarden, is Environment.SelfHosted -&gt; { this.environmentUrlData.webVault.sanitizeUrl ?: this.environmentUrlData.base.sanitizeUrl }</ID>
+    <ID>TrailingCommaOnDeclarationSite:LiveStructureUriExtractorTest.kt$LiveStructureUriExtractorTest$( domain: String, focused: Boolean, children: List&lt;AssistStructure.ViewNode&gt; = emptyList() )</ID>
+    <ID>UndocumentedPublicClass:AutoFillViewModel.kt$AutoFillAction.Internal$AccessibilityEnabledUpdateReceive : Internal</ID>
+    <ID>UndocumentedPublicClass:CustomFieldMatcher.kt$CustomFieldMatchResult</ID>
+    <ID>UndocumentedPublicClass:CustomFieldPickerActivity.kt$CustomFieldPickerActivity$Companion</ID>
+    <ID>UndocumentedPublicClass:CustomFieldResolver.kt$CustomFieldResolver$Companion</ID>
+    <ID>UndocumentedPublicClass:CustomFieldVaultGateway.kt$CustomFieldVaultGateway$Companion</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillAction</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillAction$AllowAutofillClick : ExcludedAutofillAction</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillAction$BackClick : ExcludedAutofillAction</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillAction$Internal : ExcludedAutofillAction</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillAction.Internal$ItemsUpdateReceive : Internal</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillEvent</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillEvent$NavigateBack : ExcludedAutofillEvent</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillState : Parcelable</ID>
+    <ID>UndocumentedPublicClass:ExcludedAutofillViewModel.kt$ExcludedAutofillState$ExcludedItem : Parcelable</ID>
+    <ID>UndocumentedPublicClass:FieldFillModels.kt$IdentityFillClass$Companion</ID>
+    <ID>UndocumentedPublicClass:FieldMatchCoordinator.kt$FieldMatchCoordinator$Companion</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$BackClick : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$ChangePinSubmit : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$DismissDialog : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$DuressPinSubmit : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$GateInputChange : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$GateSubmitClick : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$OpenDuressSetupClick : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$RecoveryCodeCheckedChange : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$RemoveDuressPinClick : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$ToggleGateMethodClick : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsAction$TurnOffPinClick : PinSettingsAction</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsEvent</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsEvent$NavigateBack : PinSettingsEvent</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsState : Parcelable</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsState$Dialog : Parcelable</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsState.Dialog$Error : Dialog</ID>
+    <ID>UndocumentedPublicClass:PinSettingsViewModel.kt$PinSettingsState.Dialog$Loading : Dialog</ID>
+    <ID>UndocumentedPublicClass:ThemeColorSource.kt$ThemeColorSource$Companion</ID>
+    <ID>UndocumentedPublicClass:TotpAutofillHandler.kt$TotpFillOutcome</ID>
+    <ID>UndocumentedPublicClass:TotpAutofillHandler.kt$TotpFillOutcome$FillReady : TotpFillOutcome</ID>
+    <ID>UndocumentedPublicClass:TotpAutofillHandler.kt$TotpFillOutcome$NeedsCipherSelection : TotpFillOutcome</ID>
+    <ID>UndocumentedPublicClass:TotpAutofillHandler.kt$TotpFillOutcome$NeedsUnlock : TotpFillOutcome</ID>
+    <ID>UndocumentedPublicClass:TotpAutofillHandler.kt$TotpFillOutcome$Rejected : TotpFillOutcome</ID>
+    <ID>UndocumentedPublicClass:TotpAutofillTrampolineActivity.kt$TotpAutofillTrampolineActivity$Companion</ID>
+    <ID>UndocumentedPublicClass:TotpVaultGateway.kt$TotpVaultGateway</ID>
+    <ID>UndocumentedPublicClass:VaultItemViewModel.kt$VaultItemAction.Common$ArchiveClick : Common</ID>
+    <ID>UndocumentedPublicFunction:CardExpiryFieldResolver.kt$CardExpiryFieldResolver$fun resolveCardExpiry( cipherView: CipherView, format: CardExpiryFormat, ): ResolvedFillField?</ID>
+    <ID>UndocumentedPublicFunction:CardExpiryFieldResolver.kt$CardExpiryFieldResolver$fun sortCardCiphers(ciphers: List&lt;CipherView&gt;): List&lt;CipherView&gt;</ID>
+    <ID>UndocumentedPublicFunction:CardExpiryMatcher.kt$CardExpiryMatcher$fun match(node: AutofillScannedNode): CardExpiryFormat?</ID>
+    <ID>UndocumentedPublicFunction:CipherListViewExtensions.kt$@Suppress("CyclomaticComplexMethod", "LongMethod") fun CipherListView.toOverflowActions( hasMasterPassword: Boolean, isPremiumUser: Boolean, excludedAutofillCipherIds: Set&lt;String&gt; = emptySet(), ): ImmutableList&lt;ListingItemOverflowAction.VaultAction&gt;</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$fun buildAutoOfferDataset( context: Context, descriptor: AutoOfferFieldDescriptor, autofillId: AutofillId, expectedUri: String, iconRes: Int, inlinePresentationSpec: InlinePresentationSpec?, buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -&gt; RemoteViews, bindings: List&lt;FieldFillBinding&gt; = emptyList(), ): Dataset</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldDatasetFactory.kt$CustomFieldDatasetFactory$fun buildManualPickerDataset( context: Context, autofillId: AutofillId, expectedUri: String, isVaultLocked: Boolean, hasAutoOffersAlongside: Boolean, iconRes: Int, inlinePresentationSpec: InlinePresentationSpec?, buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -&gt; RemoteViews, ): Dataset</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldFillResponseBuilder.kt$CustomFieldFillResponseBuilder$suspend fun build( autofillAppInfo: AutofillAppInfo, autofillRequest: AutofillRequest.Fillable, customFieldPartition: AutofillPartition.CustomField, saveInfo: SaveInfo? = null, trailingDataset: Dataset? = null, ): FillResponse?</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldParserHelper.kt$CustomFieldParserHelper$fun parseFocusedCustomFieldPartition( structure: AssistStructure, claimedAutofillIds: Set&lt;AutofillId&gt;, isManualRequest: Boolean, toAutofillViewData: (AssistStructure.ViewNode, String?) -&gt; AutofillView.Data?, identityOnlyClaimedAutofillIds: Set&lt;AutofillId&gt; = emptySet(), blockedSecondaryAutofillIds: Set&lt;AutofillId&gt; = emptySet(), loginUsernameAutofillIds: Set&lt;AutofillId&gt; = emptySet(), ): AutofillPartition.CustomField?</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldPendingFillStore.kt$CustomFieldPendingFillStore$fun consume(token: String): PendingCustomFieldFillRequest?</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldPendingFillStore.kt$CustomFieldPendingFillStore$fun peek(token: String): PendingCustomFieldFillRequest?</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldPendingFillStore.kt$CustomFieldPendingFillStore$fun put( mode: PendingFieldFillMode, preselectedKey: FillFieldKey?, autofillId: AutofillId, expectedUri: String, bindings: List&lt;FieldFillBinding&gt; = emptyList(), ): String</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldPendingIntentContract.kt$CustomFieldPendingIntentContract$fun createAuthenticationPendingIntent( context: Context, token: String, ): PendingIntent</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldPendingIntentContract.kt$CustomFieldPendingIntentContract$fun createInlineAttributionPendingIntent( context: Context, token: String, ): PendingIntent</ID>
+    <ID>UndocumentedPublicFunction:CustomFieldVaultGateway.kt$CustomFieldVaultGateway$suspend fun isVaultLocked(): Boolean</ID>
+    <ID>UndocumentedPublicFunction:FieldFillModels.kt$IdentityFillClass.Companion$fun forKind(kind: IdentityFieldKind): IdentityFillClass?</ID>
+    <ID>UndocumentedPublicFunction:IdentityClassFillPlanner.kt$IdentityClassFillPlanner$fun plan( offer: AutoOfferFieldDescriptor, focusedNode: AutofillScannedNode, formNodes: List&lt;AutofillScannedNode&gt;, orderedIdentityFields: List&lt;ResolvedFillField&gt;, blockedSecondaryAutofillIds: Set&lt;AutofillId&gt; = emptySet(), loginUsernameAutofillIds: Set&lt;AutofillId&gt; = emptySet(), ): ClassScopedIdentityPlan?</ID>
+    <ID>UndocumentedPublicFunction:IdentityFieldMatcher.kt$IdentityFieldMatcher$fun match(node: AutofillScannedNode): IdentityFieldKind?</ID>
+    <ID>UndocumentedPublicFunction:TotpAutofillHandler.kt$TotpAutofillHandler$@Suppress("DEPRECATION") fun buildResultDataset(outcome: TotpFillOutcome.FillReady): Dataset</ID>
+    <ID>UndocumentedPublicFunction:TotpAutofillHandler.kt$TotpAutofillHandler$suspend fun resolveAtFillTime( token: String?, liveUri: String?, explicitCipherId: String? = null, ): TotpFillOutcome</ID>
+    <ID>UndocumentedPublicFunction:TotpAutofillParserHelper.kt$TotpAutofillParserHelper$fun parseFocusedTotpPartition( structure: AssistStructure, claimedAutofillIds: Set&lt;AutofillId&gt;, toAutofillViewData: (node: AssistStructure.ViewNode, parentWebsite: String?) -&gt; AutofillView.Data?, hardClaimedAutofillIds: Set&lt;AutofillId&gt; = emptySet(), ): AutofillPartition.Totp?</ID>
+    <ID>UndocumentedPublicFunction:TotpDatasetFactory.kt$TotpDatasetFactory$@Suppress("LongParameterList") fun buildLockedTotpDataset( context: Context, autofillId: AutofillId, expectedUri: String, iconRes: Int, inlinePresentationSpec: InlinePresentationSpec?, buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -&gt; RemoteViews, ): Dataset</ID>
+    <ID>UndocumentedPublicFunction:TotpDatasetFactory.kt$TotpDatasetFactory$@Suppress("LongParameterList") fun buildUnlockedTotpDataset( context: Context, cipher: AutofillCipher.Totp, autofillId: AutofillId, expectedUri: String, inlinePresentationSpec: InlinePresentationSpec?, buildMenuPresentation: (title: String, subtitle: String, iconRes: Int) -&gt; RemoteViews, ): Dataset</ID>
+    <ID>UndocumentedPublicFunction:TotpDebugLog.kt$TotpDebugLog$fun init(context: Context)</ID>
+    <ID>UndocumentedPublicFunction:TotpDebugLog.kt$TotpDebugLog$fun isEnabled(context: Context): Boolean</ID>
+    <ID>UndocumentedPublicFunction:TotpDebugLog.kt$TotpDebugLog$fun log(message: String)</ID>
+    <ID>UndocumentedPublicFunction:TotpDebugLog.kt$TotpDebugLog$fun readLog(context: Context): String</ID>
+    <ID>UndocumentedPublicFunction:TotpDebugLog.kt$TotpDebugLog$fun setEnabled(context: Context, value: Boolean)</ID>
+    <ID>UndocumentedPublicFunction:TotpFillResponseBuilder.kt$TotpFillResponseBuilder$suspend fun build( autofillAppInfo: AutofillAppInfo, autofillRequest: AutofillRequest.Fillable, totpPartition: AutofillPartition.Totp, ): FillResponse?</ID>
+    <ID>UndocumentedPublicFunction:TotpPendingFillIntentContract.kt$TotpPendingFillIntentContract$fun createAuthenticationPendingIntent( context: Context, token: String, ): PendingIntent</ID>
+    <ID>UndocumentedPublicFunction:TotpPendingFillIntentContract.kt$TotpPendingFillIntentContract$fun createInlineAttributionPendingIntent( context: Context, token: String, ): PendingIntent</ID>
+    <ID>UndocumentedPublicFunction:TotpPendingFillStore.kt$TotpPendingFillStore$fun consume(token: String): PendingTotpFillRequest?</ID>
+    <ID>UndocumentedPublicFunction:TotpPendingFillStore.kt$TotpPendingFillStore$fun peek(token: String): PendingTotpFillRequest?</ID>
+    <ID>UndocumentedPublicFunction:TotpPendingFillStore.kt$TotpPendingFillStore$fun put( cipherId: String?, autofillId: AutofillId, expectedUri: String, ): String</ID>
+    <ID>UndocumentedPublicFunction:TotpVaultGateway.kt$TotpVaultGateway$suspend fun isVaultLocked(): Boolean</ID>
+  </CurrentIssues>
+</SmellBaseline>

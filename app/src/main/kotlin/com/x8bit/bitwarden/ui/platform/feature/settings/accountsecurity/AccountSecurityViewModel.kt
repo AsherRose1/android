@@ -176,6 +176,9 @@ class AccountSecurityViewModel @Inject constructor(
         AccountSecurityAction.ConfirmLogoutClick -> handleConfirmLogoutClick()
         AccountSecurityAction.DeleteAccountClick -> handleDeleteAccountClick()
         AccountSecurityAction.DismissDialog -> handleDismissDialog()
+        is AccountSecurityAction.ConfirmEnableDeviceLoginClick -> {
+            handleConfirmEnableDeviceLoginClick(action)
+        }
         AccountSecurityAction.EnableBiometricsClick -> handleEnableBiometricsClick()
         AccountSecurityAction.EnableDeviceCredentialClick -> handleEnableDeviceCredentialClick()
         AccountSecurityAction.FingerPrintLearnMoreClick -> handleFingerPrintLearnMoreClick()
@@ -250,7 +253,32 @@ class AccountSecurityViewModel @Inject constructor(
         mutableStateFlow.update { it.copy(dialog = null) }
     }
 
+    private fun handleConfirmEnableDeviceLoginClick(
+        action: AccountSecurityAction.ConfirmEnableDeviceLoginClick,
+    ) {
+        mutableStateFlow.update { it.copy(dialog = null) }
+        if (action.isDeviceCredential) {
+            launchDeviceCredentialPrompt()
+        } else {
+            launchBiometricsPrompt()
+        }
+    }
+
     private fun handleEnableBiometricsClick() {
+        if (state.isUnlockWithPinEnabled) {
+            mutableStateFlow.update {
+                it.copy(
+                    dialog = AccountSecurityDialog.ConfirmDisablePinForDeviceLogin(
+                        isDeviceCredential = false,
+                    ),
+                )
+            }
+            return
+        }
+        launchBiometricsPrompt()
+    }
+
+    private fun launchBiometricsPrompt() {
         authRepository
             .createCipherOrNull(userId = state.userId)
             ?.let {
@@ -275,6 +303,20 @@ class AccountSecurityViewModel @Inject constructor(
     }
 
     private fun handleEnableDeviceCredentialClick() {
+        if (state.isUnlockWithPinEnabled) {
+            mutableStateFlow.update {
+                it.copy(
+                    dialog = AccountSecurityDialog.ConfirmDisablePinForDeviceLogin(
+                        isDeviceCredential = true,
+                    ),
+                )
+            }
+            return
+        }
+        launchDeviceCredentialPrompt()
+    }
+
+    private fun launchDeviceCredentialPrompt() {
         authRepository
             .createDeviceCredentialCipherOrNull(userId = state.userId)
             ?.let {
@@ -444,8 +486,8 @@ class AccountSecurityViewModel @Inject constructor(
                         }
                         return@launch
                     }
-                    // Enabling Secure PIN disables biometric and system-PIN device logins.
-                    authRepository.clearBiometrics(userId = state.userId)
+                    // SettingsRepository.storeUnlockPin disables biometric and system-PIN
+                    // device logins atomically once PIN enrollment succeeds.
                     settingsRepository.storeUnlockPin(
                         pin = pinState.pin,
                         shouldRequireMasterPasswordOnRestart =
@@ -463,8 +505,6 @@ class AccountSecurityViewModel @Inject constructor(
             }
         }
     }
-
-
 
     private fun handleManageDevicesClick() {
         sendEvent(AccountSecurityEvent.NavigateToManageDevices)
@@ -533,8 +573,6 @@ class AccountSecurityViewModel @Inject constructor(
             )
         }
     }
-
-
 
     private fun hanleBiometricUnlockUpdate(
         action: AccountSecurityAction.Internal.BiometricLockUpdate,
@@ -797,6 +835,14 @@ sealed class AccountSecurityDialog : Parcelable {
     data object ConfirmLogout : AccountSecurityDialog()
 
     /**
+     * Confirms turning off Secure PIN (and any duress PIN) before enabling a device login method.
+     */
+    @Parcelize
+    data class ConfirmDisablePinForDeviceLogin(
+        val isDeviceCredential: Boolean,
+    ) : AccountSecurityDialog()
+
+    /**
      * Allows the user to view their fingerprint phrase.
      */
     @Parcelize
@@ -927,6 +973,13 @@ sealed class AccountSecurityAction {
     data object DismissDialog : AccountSecurityAction()
 
     /**
+     * The user confirmed disabling Secure PIN to enable biometric or system-PIN unlock.
+     */
+    data class ConfirmEnableDeviceLoginClick(
+        val isDeviceCredential: Boolean,
+    ) : AccountSecurityAction()
+
+    /**
      * The user clicked to enable biometrics.
      */
     data object EnableBiometricsClick : AccountSecurityAction()
@@ -1023,8 +1076,6 @@ sealed class AccountSecurityAction {
         val unlockWithPinState: UnlockWithPinState,
     ) : AccountSecurityAction()
 
-
-
     /**
      * User has dismissed the unlock action card.
      */
@@ -1101,8 +1152,6 @@ sealed class AccountSecurityAction {
             val isPinProtected: Boolean,
         ) : Internal()
 
-
-
         /**
          * The manage devices feature flag has been updated.
          */
@@ -1111,4 +1160,3 @@ sealed class AccountSecurityAction {
         ) : Internal()
     }
 }
-

@@ -15,7 +15,9 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -27,11 +29,16 @@ class PinSettingsViewModelTest : BaseViewModelTest() {
     private val authRepository: AuthRepository = mockk(relaxed = true) {
         every { userStateFlow } returns MutableStateFlow<UserState?>(null)
     }
+    private var persistedGateAttempts: Int = 0
     private val settingsRepository: SettingsRepository = mockk(relaxed = true) {
         every { isDuressPinEnabled } returns false
         every { isPasswordOnRestartRequiredWithPin } returns false
         every { isUnlockWithBiometricsEnabled } returns false
         every { isUnlockWithDeviceCredentialEnabled } returns false
+        every { pinSettingsGateAttempts } answers { persistedGateAttempts }
+        every { pinSettingsGateAttempts = any() } answers {
+            persistedGateAttempts = firstArg()
+        }
         coEvery { isDuressPin(pin = any()) } returns false
     }
     private val vaultRepository: VaultRepository = mockk(relaxed = true)
@@ -92,7 +99,6 @@ class PinSettingsViewModelTest : BaseViewModelTest() {
         )
 
         verify(exactly = 1) {
-            authRepository.clearBiometrics(userId = any())
             settingsRepository.storeUnlockPin(
                 pin = "5678",
                 shouldRequireMasterPasswordOnRestart = false,
@@ -159,5 +165,87 @@ class PinSettingsViewModelTest : BaseViewModelTest() {
         coVerify(exactly = 0) {
             settingsRepository.storeDuressPin(pin = any())
         }
+    }
+
+    @Test
+    fun `failed gate attempts persist across re-entry and lock on fifth failure`() =
+        runTest {
+            coEvery { authRepository.validatePinUserKey(pin = any()) } returns
+                ValidatePinResult.Success(isValid = false)
+
+            val firstSession = createViewModel()
+            repeat(3) {
+                firstSession.trySendAction(PinSettingsAction.GateInputChange("0000"))
+                firstSession.trySendAction(PinSettingsAction.GateSubmitClick)
+            }
+            assertEquals(3, persistedGateAttempts)
+
+            // Backing out and re-entering creates a fresh ViewModel; failure count must persist.
+            val secondSession = createViewModel()
+            assertEquals(3, secondSession.stateFlow.value.failedGateAttempts)
+
+            repeat(2) {
+                secondSession.trySendAction(PinSettingsAction.GateInputChange("0000"))
+                secondSession.trySendAction(PinSettingsAction.GateSubmitClick)
+            }
+            assertEquals(5, persistedGateAttempts)
+            verify(exactly = 1) {
+                vaultRepository.lockVaultForCurrentUser(isUserInitiated = true)
+            }
+        }
+
+    @Test
+    fun `successful gate unlock should reset persisted failed attempts`() = runTest {
+        persistedGateAttempts = 3
+        coEvery { authRepository.validatePinUserKey(pin = "1234") } returns
+            ValidatePinResult.Success(isValid = true)
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(PinSettingsAction.GateInputChange("1234"))
+        viewModel.trySendAction(PinSettingsAction.GateSubmitClick)
+
+        assertTrue(viewModel.stateFlow.value.isUnlocked)
+        assertEquals(0, viewModel.stateFlow.value.failedGateAttempts)
+        assertEquals(0, persistedGateAttempts)
+    }
+
+    @Test
+    fun `delayed gate success after AppBackgrounded should not unlock gate`() = runTest {
+        val validation = CompletableDeferred<ValidatePinResult>()
+        coEvery { authRepository.validatePinUserKey(pin = "1234") } coAnswers {
+            validation.await()
+        }
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(PinSettingsAction.GateInputChange("1234"))
+        viewModel.trySendAction(PinSettingsAction.GateSubmitClick)
+        viewModel.trySendAction(PinSettingsAction.AppBackgrounded)
+        validation.complete(ValidatePinResult.Success(isValid = true))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.stateFlow.value.isUnlocked)
+        assertEquals("", viewModel.stateFlow.value.gateInput)
+    }
+
+    @Test
+    fun `on AppBackgrounded should re-lock gate without resetting failed attempts`() = runTest {
+        coEvery { authRepository.validatePinUserKey(pin = "0000") } returns
+            ValidatePinResult.Success(isValid = false)
+        coEvery { authRepository.validatePinUserKey(pin = "1234") } returns
+            ValidatePinResult.Success(isValid = true)
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(PinSettingsAction.GateInputChange("1234"))
+        viewModel.trySendAction(PinSettingsAction.GateSubmitClick)
+        assertTrue(viewModel.stateFlow.value.isUnlocked)
+
+        persistedGateAttempts = 2
+        viewModel.trySendAction(PinSettingsAction.OpenDuressSetupClick)
+        viewModel.trySendAction(PinSettingsAction.AppBackgrounded)
+
+        assertFalse(viewModel.stateFlow.value.isUnlocked)
+        assertFalse(viewModel.stateFlow.value.isDuressSetupVisible)
+        assertEquals("", viewModel.stateFlow.value.gateInput)
+        assertEquals(2, persistedGateAttempts)
     }
 }

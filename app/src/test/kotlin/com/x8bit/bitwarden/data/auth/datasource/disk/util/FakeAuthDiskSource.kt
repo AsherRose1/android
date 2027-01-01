@@ -47,6 +47,7 @@ class FakeAuthDiskSource : AuthDiskSource {
     private val storedIsTdeLoginComplete = mutableMapOf<String, Boolean?>()
     private val storedShouldTrustDevice = mutableMapOf<String, Boolean?>()
     private val storedInvalidUnlockAttempts = mutableMapOf<String, Int?>()
+    private val storedPinSettingsGateAttempts = mutableMapOf<String, Int?>()
     private val storedLocalUserDataKeys = mutableMapOf<String, String?>()
     private val storedTwoFactorTokens = mutableMapOf<String, String?>()
     private val storedUserAutoUnlockKeys = mutableMapOf<String, String?>()
@@ -91,6 +92,7 @@ class FakeAuthDiskSource : AuthDiskSource {
 
     override fun clearData(userId: String) {
         storedInvalidUnlockAttempts.remove(userId)
+        storedPinSettingsGateAttempts.remove(userId)
         storeDuressPinHash(userId = userId, duressPinHash = null)
         storeExcludedAutofillCipherIds(userId = userId, cipherIds = null)
         storedLocalUserDataKeys.remove(userId)
@@ -160,6 +162,16 @@ class FakeAuthDiskSource : AuthDiskSource {
         invalidUnlockAttempts: Int?,
     ) {
         storedInvalidUnlockAttempts[userId] = invalidUnlockAttempts
+    }
+
+    override fun getPinSettingsGateAttempts(userId: String): Int? =
+        storedPinSettingsGateAttempts[userId]
+
+    override fun storePinSettingsGateAttempts(
+        userId: String,
+        attempts: Int?,
+    ) {
+        storedPinSettingsGateAttempts[userId] = attempts
     }
 
     override fun getLocalUserDataKey(userId: String): String? = storedLocalUserDataKeys[userId]

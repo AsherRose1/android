@@ -1,5 +1,6 @@
 package com.x8bit.bitwarden.ui.auth.feature.vaultunlock
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -207,19 +210,43 @@ fun VaultUnlockScreen(
         )
     }
 
-    var isActionButtonFocused by remember { mutableStateOf(false) }
+    val rootFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(state.vaultUnlockType) {
+        if (state.vaultUnlockType == VaultUnlockType.PIN) {
+            rootFocusRequester.requestFocus()
+        }
+    }
+    var isPinFieldFocused by remember { mutableStateOf(false) }
+    var focusedOtherControls by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val otherControlFocusModifier: (String) -> Modifier = { control ->
+        Modifier.onFocusChanged { focusState ->
+            focusedOtherControls = if (focusState.hasFocus) {
+                focusedOtherControls + control
+            } else {
+                focusedOtherControls - control
+            }
+        }
+    }
 
     // Content
     BitwardenScaffold(
         modifier = Modifier
             .fillMaxSize()
+            .testTag("VaultUnlockRoot")
+            .focusRequester(rootFocusRequester)
+            .focusable()
             .onPreviewKeyEvent { keyEvent ->
                 handlePinHardwareKeyEvent(
                     keyEvent = keyEvent,
                     state = state,
-                    accountMenuVisible = accountMenuVisible,
-                    isActionButtonFocused = isActionButtonFocused,
-                    onInputChanged = { viewModel.trySendAction(VaultUnlockAction.InputChanged(it)) },
+                    context = PinHardwareKeyContext(
+                        accountMenuVisible = accountMenuVisible,
+                        isPinFieldFocused = isPinFieldFocused,
+                        isOtherControlFocused = focusedOtherControls.isNotEmpty(),
+                    ),
+                    onInputChanged = {
+                        viewModel.trySendAction(VaultUnlockAction.InputChanged(it))
+                    },
                     onUnlockClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
                 )
             }
@@ -243,9 +270,12 @@ fun VaultUnlockScreen(
                                 focusManager.clearFocus()
                                 accountMenuVisible = !accountMenuVisible
                             },
+                            modifier = otherControlFocusModifier("account"),
                         )
                     }
                     BitwardenOverflowActionItem(
+                        modifier = otherControlFocusModifier("overflow")
+                            .testTag("VaultUnlockOverflow"),
                         menuItemDataList = persistentListOf(
                             OverflowMenuItemData(
                                 text = stringResource(id = BitwardenString.log_out),
@@ -313,7 +343,7 @@ fun VaultUnlockScreen(
                     passwordFieldTestTag = state.vaultUnlockType.unlockScreenInputTestTag,
                     cardStyle = CardStyle.Top(),
                     modifier = Modifier
-                        .onFocusChanged { isActionButtonFocused = it.isFocused }
+                        .onFocusChanged { isPinFieldFocused = it.hasFocus }
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -356,7 +386,7 @@ fun VaultUnlockScreen(
                         },
                     ),
                     onClick = { viewModel.trySendAction(VaultUnlockAction.BiometricsUnlockClick) },
-                    modifier = Modifier
+                    modifier = otherControlFocusModifier("biometrics")
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -376,9 +406,8 @@ fun VaultUnlockScreen(
                     label = stringResource(id = BitwardenString.unlock),
                     onClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
                     isEnabled = state.input.isNotEmpty(),
-                    modifier = Modifier
+                    modifier = otherControlFocusModifier("unlock")
                         .testTag("UnlockVaultButton")
-                        .onFocusChanged { isActionButtonFocused = it.isFocused }
                         .standardHorizontalMargin()
                         .fillMaxWidth(),
                 )
@@ -388,27 +417,29 @@ fun VaultUnlockScreen(
     }
 }
 
+/**
+ * Focus and menu state that decides how hardware keys are handled on the PIN unlock screen.
+ */
+private data class PinHardwareKeyContext(
+    val accountMenuVisible: Boolean,
+    val isPinFieldFocused: Boolean,
+    val isOtherControlFocused: Boolean,
+)
+
 private fun handlePinHardwareKeyEvent(
     keyEvent: KeyEvent,
     state: VaultUnlockState,
-    accountMenuVisible: Boolean,
-    isActionButtonFocused: Boolean,
+    context: PinHardwareKeyContext,
     onInputChanged: (String) -> Unit,
     onUnlockClick: () -> Unit,
 ): Boolean {
-    if (state.hideInput ||
-        state.vaultUnlockType != VaultUnlockType.PIN ||
-        state.dialog != null ||
-        accountMenuVisible
-    ) {
+    if (!state.canHandlePinHardwareKeys(context.accountMenuVisible)) {
         return false
     }
     val key = keyEvent.key
     val digit = key.toDigitCharOrNull()
     val isDelete = key == Key.Backspace || key == Key.Delete
-    val isSubmit = key == Key.Enter ||
-        key == Key.NumPadEnter ||
-        (key == Key.DirectionCenter && !isActionButtonFocused)
+    val isSubmit = key.isPinSubmitKey(state = state, context = context)
 
     if (digit == null && !isDelete && !isSubmit) {
         return false
@@ -416,24 +447,64 @@ private fun handlePinHardwareKeyEvent(
 
     // Consume both KeyUp and repeated KeyDown for handled keys so the TextField does not
     // duplicate digits or fire submit twice; dispatch the action once on initial KeyDown.
-    if (keyEvent.type != KeyEventType.KeyDown) {
-        return true
-    }
-    if (keyEvent.nativeKeyEvent.repeatCount > 0) {
+    if (keyEvent.type != KeyEventType.KeyDown || keyEvent.nativeKeyEvent.repeatCount > 0) {
         return true
     }
 
+    applyPinHardwareKeyAction(
+        action = PinHardwareKeyAction(
+            digit = digit,
+            isDelete = isDelete,
+            isSubmit = isSubmit,
+        ),
+        state = state,
+        onInputChanged = onInputChanged,
+        onUnlockClick = onUnlockClick,
+    )
+    return true
+}
+
+private fun VaultUnlockState.canHandlePinHardwareKeys(accountMenuVisible: Boolean): Boolean =
+    !hideInput &&
+        vaultUnlockType == VaultUnlockType.PIN &&
+        dialog == null &&
+        !accountMenuVisible
+
+private fun Key.isPinSubmitKey(
+    state: VaultUnlockState,
+    context: PinHardwareKeyContext,
+): Boolean =
+    ((this == Key.Enter || this == Key.NumPadEnter) &&
+        !context.isOtherControlFocused) ||
+        (this == Key.DirectionCenter &&
+            (context.isPinFieldFocused ||
+                (state.input.isNotEmpty() && !context.isOtherControlFocused)))
+
+/**
+ * A hardware key press on the PIN unlock screen, classified for dispatch.
+ */
+private data class PinHardwareKeyAction(
+    val digit: Char?,
+    val isDelete: Boolean,
+    val isSubmit: Boolean,
+)
+
+private fun applyPinHardwareKeyAction(
+    action: PinHardwareKeyAction,
+    state: VaultUnlockState,
+    onInputChanged: (String) -> Unit,
+    onUnlockClick: () -> Unit,
+) {
     when {
-        digit != null -> onInputChanged(state.input + digit)
-        isDelete -> if (state.input.isNotEmpty()) {
+        action.digit != null -> onInputChanged(state.input + action.digit)
+        action.isDelete -> if (state.input.isNotEmpty()) {
             onInputChanged(state.input.dropLast(1))
         }
 
-        isSubmit -> if (state.input.isNotEmpty()) {
+        action.isSubmit -> if (state.input.isNotEmpty()) {
             onUnlockClick()
         }
     }
-    return true
 }
 
 private fun Key.toDigitCharOrNull(): Char? = when (this) {

@@ -1,0 +1,1 @@
+Steward beta: TOTP and custom-field autofill, class-scoped multi-field fill, exclude-from-autofill, system PIN unlock, Secure PIN (duress), themes/OLED/dynamic color, generator polish, and vaultwarden.com server preset.

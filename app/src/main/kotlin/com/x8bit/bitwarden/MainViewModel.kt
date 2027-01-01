@@ -5,7 +5,6 @@ import android.os.Parcelable
 import androidx.browser.auth.AuthTabIntent
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.bitwarden.core.data.manager.model.FlagKey
 import com.bitwarden.core.data.manager.toast.ToastManager
 import com.bitwarden.cxf.model.ImportCredentialsRequestData
 import com.bitwarden.cxf.util.getProviderImportCredentialsRequest
@@ -35,7 +34,6 @@ import com.x8bit.bitwarden.data.billing.util.getPremiumCheckoutCallbackResult
 import com.x8bit.bitwarden.data.credentials.manager.CredentialProviderRequestManager
 import com.x8bit.bitwarden.data.credentials.manager.model.CredentialProviderRequest
 import com.x8bit.bitwarden.data.platform.manager.AppResumeManager
-import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
 import com.x8bit.bitwarden.data.platform.manager.SpecialCircumstanceManager
 import com.x8bit.bitwarden.data.platform.manager.garbage.GarbageCollectionManager
 import com.x8bit.bitwarden.data.platform.manager.model.AppResumeScreenData
@@ -88,7 +86,6 @@ class MainViewModel @Inject constructor(
     private val credentialProviderRequestManager: CredentialProviderRequestManager,
     private val shareManager: ShareManager,
     private val settingsRepository: SettingsRepository,
-    private val featureFlagManager: FeatureFlagManager,
     private val vaultRepository: VaultRepository,
     private val authRepository: AuthRepository,
     private val environmentRepository: EnvironmentRepository,
@@ -105,7 +102,6 @@ class MainViewModel @Inject constructor(
         customThemeSeedColor = settingsRepository.customThemeSeedColor,
         isOledBlackEnabled = settingsRepository.isOledBlackEnabled,
         hasResizeBeenRequested = false,
-        isVfo1FoundationEnabled = featureFlagManager.getFeatureFlag(FlagKey.Vfo1Foundation),
     ),
 ) {
     private var specialCircumstance: SpecialCircumstance?
@@ -173,13 +169,6 @@ class MainViewModel @Inject constructor(
             .map { MainAction.Internal.OledBlackUpdate(it) }
             .onEach(::trySendAction)
             .launchIn(viewModelScope)
-
-        featureFlagManager
-            .getFeatureFlagFlow(FlagKey.Vfo1Foundation)
-            .map { MainAction.Internal.Vfo1FoundationUpdate(it) }
-            .onEach(::trySendAction)
-            .launchIn(viewModelScope)
-
         merge(
             authRepository
                 .userStateFlow
@@ -252,7 +241,6 @@ class MainViewModel @Inject constructor(
                 handleCustomThemeSeedColorUpdate(action)
             }
             is MainAction.Internal.OledBlackUpdate -> handleOledBlackUpdate(action)
-            is MainAction.Internal.Vfo1FoundationUpdate -> handleVfo1FoundationUpdate(action)
             is MainAction.Internal.ResizeHasBeenRequested -> handleResizeHasBeenRequested()
         }
     }
@@ -346,12 +334,6 @@ class MainViewModel @Inject constructor(
 
     private fun handleOledBlackUpdate(action: MainAction.Internal.OledBlackUpdate) {
         mutableStateFlow.update { it.copy(isOledBlackEnabled = action.isOledBlackEnabled) }
-    }
-
-    private fun handleVfo1FoundationUpdate(action: MainAction.Internal.Vfo1FoundationUpdate) {
-        mutableStateFlow.update {
-            it.copy(isVfo1FoundationEnabled = action.isVfo1FoundationEnabled)
-        }
     }
 
     private fun handleResizeHasBeenRequested() {
@@ -588,7 +570,6 @@ data class MainState(
     val isScreenCaptureAllowed: Boolean,
     val isDynamicColorsEnabled: Boolean,
     val hasResizeBeenRequested: Boolean,
-    val isVfo1FoundationEnabled: Boolean,
     val themeColorSource: ThemeColorSource = ThemeColorSource.DEFAULT,
     val customThemeSeedColor: Int = CustomThemeColorHelper.DEFAULT_SEED_ARGB,
     val isOledBlackEnabled: Boolean = false,
@@ -597,7 +578,7 @@ data class MainState(
      * Contains all feature flags that are available to the UI.
      */
     val featureFlagsState: FeatureFlagsState
-        get() = FeatureFlagsState(isVfo1FoundationEnabled = isVfo1FoundationEnabled)
+        get() = FeatureFlagsState
 }
 
 /**
@@ -731,13 +712,6 @@ sealed class MainAction {
          */
         data class OledBlackUpdate(
             val isOledBlackEnabled: Boolean,
-        ) : Internal()
-
-        /**
-         * Indicates that the VFO-1 foundation feature flag has changed.
-         */
-        data class Vfo1FoundationUpdate(
-            val isVfo1FoundationEnabled: Boolean,
         ) : Internal()
 
         /**

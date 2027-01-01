@@ -179,7 +179,6 @@ fun List<CipherListView>.toViewState(
     isIconLoadingDisabled: Boolean,
     isAutofill: Boolean,
     isPremiumUser: Boolean,
-    isVfo1FoundationEnabled: Boolean = false,
     excludedAutofillCipherIds: Set<String> = emptySet(),
 ): SearchState.ViewState =
     when {
@@ -192,7 +191,6 @@ fun List<CipherListView>.toViewState(
                     isIconLoadingDisabled = isIconLoadingDisabled,
                     isAutofill = isAutofill,
                     isPremiumUser = isPremiumUser,
-                    isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                     excludedAutofillCipherIds = excludedAutofillCipherIds,
                 ),
             )
@@ -212,7 +210,6 @@ private fun List<CipherListView>.toDisplayItemList(
     isIconLoadingDisabled: Boolean,
     isAutofill: Boolean,
     isPremiumUser: Boolean,
-    isVfo1FoundationEnabled: Boolean = false,
     excludedAutofillCipherIds: Set<String> = emptySet(),
 ): ImmutableList<SearchState.DisplayItem> =
     this
@@ -223,7 +220,6 @@ private fun List<CipherListView>.toDisplayItemList(
                 isIconLoadingDisabled = isIconLoadingDisabled,
                 isAutofill = isAutofill,
                 isPremiumUser = isPremiumUser,
-                isVfo1FoundationEnabled = isVfo1FoundationEnabled,
                 excludedAutofillCipherIds = excludedAutofillCipherIds,
             )
         }
@@ -237,7 +233,6 @@ private fun CipherListView.toDisplayItem(
     isIconLoadingDisabled: Boolean,
     isAutofill: Boolean,
     isPremiumUser: Boolean,
-    isVfo1FoundationEnabled: Boolean = false,
     excludedAutofillCipherIds: Set<String> = emptySet(),
 ): SearchState.DisplayItem =
     SearchState.DisplayItem(
@@ -251,7 +246,6 @@ private fun CipherListView.toDisplayItem(
             isIconLoadingDisabled = isIconLoadingDisabled,
         ),
         extraIconList = toLabelIcons(
-            isVfo1FoundationEnabled = isVfo1FoundationEnabled,
             isExcludedFromAutofill = this.id != null && this.id in excludedAutofillCipherIds,
         ),
         overflowOptions = toOverflowActions(

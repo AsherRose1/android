@@ -8,6 +8,7 @@ import com.x8bit.bitwarden.data.autofill.accessibility.model.FillableFields
 import com.x8bit.bitwarden.data.autofill.accessibility.parser.util.logAccessibilityNodeInfo
 import com.x8bit.bitwarden.data.autofill.accessibility.util.getSupportedBrowserOrNull
 import com.x8bit.bitwarden.data.autofill.accessibility.util.isEditText
+import com.x8bit.bitwarden.data.autofill.accessibility.util.isTotp
 import com.x8bit.bitwarden.data.autofill.accessibility.util.toUriOrNull
 import com.x8bit.bitwarden.data.platform.util.hasHttpProtocol
 
@@ -23,16 +24,19 @@ internal class AccessibilityParserImpl(
     ): FillableFields {
         val nodes = accessibilityNodeInfoManager
             .findAccessibilityNodeInfoList(rootNode = rootNode) {
-                it.isEditText || it.isPassword
+                it.isEditText || it.isPassword || it.isTotp
             }
-        val passwordNodes = nodes.filter { it.isPassword }
+        // A TOTP field is often also a password field; it must only ever be
+        // treated as a TOTP field, never filled with the password.
+        val passwordNodes = nodes.filter { it.isPassword && !it.isTotp }
         return FillableFields(
             usernameField = accessibilityNodeInfoManager.findUsernameAccessibilityNodeInfo(
                 uri = uri,
-                allNodes = nodes,
+                allNodes = nodes.filterNot { it.isTotp },
                 passwordNodes = passwordNodes,
             ),
             passwordFields = passwordNodes,
+            totpFields = nodes.filter { it.isTotp },
         )
     }
 
