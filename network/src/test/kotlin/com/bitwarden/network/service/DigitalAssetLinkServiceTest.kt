@@ -132,12 +132,13 @@ class DigitalAssetLinkServiceTest : BaseServiceTest() {
             "{\"include\":\"https://example.com/include-$index.json\"}"
         }
         server.enqueue(statementResponse(body = includes))
-        repeat(10) { server.enqueue(statementResponse(body = "[]")) }
 
         val result = checkRelations(api = failingGoogleApi(SocketTimeoutException()))
 
         assertTrue(result.isFailure)
-        assertEquals(11, server.requestCount)
+        // All eleven includes are counted while parsing the root list, so the
+        // budget is exceeded before any included list is fetched.
+        assertEquals(1, server.requestCount)
     }
 
     @ParameterizedTest
