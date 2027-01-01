@@ -833,9 +833,12 @@ class SettingsRepositoryImpl(
             unlockMethodMutex.withLock {
                 if (generation.get() != pinGeneration) return@withLock
                 // Never allow a newly set Secure PIN to collide with an existing duress PIN.
-                if (duressPinManager.verifyDuressPin(userId = userId, pin = pin)) {
-                    duressPinManager.clearDuressPin(userId = userId)
-                }
+                // Verification suspends, so recheck the generation afterwards: a request
+                // superseded while verifying must not clear the duress PIN. The clear itself
+                // is deferred until enrollment succeeds below.
+                val pinCollidesWithDuressPin =
+                    duressPinManager.verifyDuressPin(userId = userId, pin = pin)
+                if (generation.get() != pinGeneration) return@withLock
                 vaultSdkSource
                     .enrollPin(
                         userId = userId,
@@ -844,6 +847,9 @@ class SettingsRepositoryImpl(
                     .fold(
                         onSuccess = { enrollPinResponse ->
                             if (generation.get() != pinGeneration) return@fold
+                            if (pinCollidesWithDuressPin) {
+                                duressPinManager.clearDuressPin(userId = userId)
+                            }
                             authDiskSource.apply {
                                 storeEncryptedPin(
                                     userId = userId,

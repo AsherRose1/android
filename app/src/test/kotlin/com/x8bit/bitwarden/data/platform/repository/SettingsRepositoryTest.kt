@@ -2155,6 +2155,65 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `superseded storeUnlockPin should not clear colliding duress PIN`() = runTest {
+        val enrollGate = CompletableDeferred<Result<EnrollPinResponse>>()
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        settingsRepository.storeDuressPin(pin = "1234")
+        assertTrue(settingsRepository.isDuressPinEnabled)
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+        } coAnswers { enrollGate.await() }
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = "5678")
+        } returns EnrollPinResponse(
+            pinProtectedUserKeyEnvelope = "envelope",
+            userKeyEncryptedPin = "encryptedPin",
+        ).asSuccess()
+
+        // The first request collides with the duress PIN but is superseded by the
+        // second request while its enrollment is suspended, so it must not clear
+        // the duress PIN.
+        settingsRepository.storeUnlockPin(
+            pin = "1234",
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+        settingsRepository.storeUnlockPin(
+            pin = "5678",
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+        enrollGate.complete(
+            EnrollPinResponse(
+                pinProtectedUserKeyEnvelope = "envelope",
+                userKeyEncryptedPin = "encryptedPin",
+            ).asSuccess(),
+        )
+
+        assertTrue(settingsRepository.isUnlockWithPinEnabled)
+        assertTrue(settingsRepository.isDuressPinEnabled)
+    }
+
+    @Test
+    fun `storeUnlockPin colliding with duress PIN should clear it on success`() = runTest {
+        fakeAuthDiskSource.userState = MOCK_USER_STATE
+        settingsRepository.storeDuressPin(pin = "1234")
+        assertTrue(settingsRepository.isDuressPinEnabled)
+        coEvery {
+            vaultSdkSource.enrollPin(userId = USER_ID, pin = "1234")
+        } returns EnrollPinResponse(
+            pinProtectedUserKeyEnvelope = "envelope",
+            userKeyEncryptedPin = "encryptedPin",
+        ).asSuccess()
+
+        settingsRepository.storeUnlockPin(
+            pin = "1234",
+            shouldRequireMasterPasswordOnRestart = false,
+        )
+
+        assertTrue(settingsRepository.isUnlockWithPinEnabled)
+        assertFalse(settingsRepository.isDuressPinEnabled)
+    }
+
+    @Test
     fun `setupDeviceCredentialKey during enrollPin leaves device credential exclusive`() =
         runTest {
             val enrollGate = CompletableDeferred<Result<EnrollPinResponse>>()
