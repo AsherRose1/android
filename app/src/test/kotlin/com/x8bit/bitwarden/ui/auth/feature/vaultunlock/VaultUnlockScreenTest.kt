@@ -731,9 +731,14 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule.waitForIdle()
-        composeTestRule
-            .onNodeWithTag("VaultUnlockOverflow")
+        // Focus the actual overflow button inside the tagged wrapper; the wrapper
+        // itself is not focusable, so requesting focus on it would not move focus.
+        val overflowNode = composeTestRule
+            .onNodeWithTag("HeaderBarOptionsButton")
             .requestFocus()
+        composeTestRule.waitForIdle()
+        overflowNode
+            .assertIsFocused()
             .performKeyPress(
                 KeyEvent(
                     NativeKeyEvent(
@@ -742,7 +747,10 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
                     ),
                 ),
             )
+        composeTestRule.waitForIdle()
 
+        // Center activates the focused overflow control instead of submitting.
+        composeTestRule.onNode(isPopup()).assertIsDisplayed()
         verify(exactly = 0) {
             viewModel.trySendAction(VaultUnlockAction.UnlockClick)
         }

@@ -244,7 +244,9 @@ fun VaultUnlockScreen(
                         isPinFieldFocused = isPinFieldFocused,
                         isOtherControlFocused = focusedOtherControls.isNotEmpty(),
                     ),
-                    onInputChanged = { viewModel.trySendAction(VaultUnlockAction.InputChanged(it)) },
+                    onInputChanged = {
+                        viewModel.trySendAction(VaultUnlockAction.InputChanged(it))
+                    },
                     onUnlockClick = { viewModel.trySendAction(VaultUnlockAction.UnlockClick) },
                 )
             }
@@ -272,7 +274,8 @@ fun VaultUnlockScreen(
                         )
                     }
                     BitwardenOverflowActionItem(
-                        modifier = otherControlFocusModifier("overflow").testTag("VaultUnlockOverflow"),
+                        modifier = otherControlFocusModifier("overflow")
+                            .testTag("VaultUnlockOverflow"),
                         menuItemDataList = persistentListOf(
                             OverflowMenuItemData(
                                 text = stringResource(id = BitwardenString.log_out),
@@ -471,8 +474,8 @@ private fun Key.isPinSubmitKey(
     state: VaultUnlockState,
     context: PinHardwareKeyContext,
 ): Boolean =
-    this == Key.Enter ||
-        this == Key.NumPadEnter ||
+    ((this == Key.Enter || this == Key.NumPadEnter) &&
+        !context.isOtherControlFocused) ||
         (this == Key.DirectionCenter &&
             (context.isPinFieldFocused ||
                 (state.input.isNotEmpty() && !context.isOtherControlFocused)))
