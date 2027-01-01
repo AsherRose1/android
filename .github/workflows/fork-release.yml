@@ -139,11 +139,11 @@ jobs:
               exit 1
             fi
           else
-            # Fail closed: only an HTTP 404 means the tag is absent and
+            # Fail closed: only HTTP 404/422 (no commit found) means the tag is absent and
             # safe to create. Any other lookup failure (auth, network,
             # rate limit) must not be treated as tag-absent.
             case "$existing_sha" in
-              *"HTTP 404"*) ;;
+              *"HTTP 404"*|*"HTTP 422"*) ;;
               *)
                 echo "::error::Could not verify whether tag $RELEASE_TAG exists: $existing_sha. Refusing to publish."
                 exit 1
