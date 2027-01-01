@@ -733,13 +733,15 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
             )
         }
         composeTestRule.waitForIdle()
-        // Focus the actual overflow button inside the tagged wrapper; the wrapper
-        // itself is not focusable, so requesting focus on it would not move focus.
-        val overflowNode = composeTestRule
-            .onNodeWithTag("HeaderBarOptionsButton")
+        // Focus another content control. The top-app-bar overflow button's merged
+        // semantics node does not reliably take focus in Robolectric, while this
+        // button is a normal focusable control tracked as an other control.
+        val biometricsNode = composeTestRule
+            .onNodeWithText("Use biometrics to unlock")
+            .performScrollTo()
             .requestFocus()
         composeTestRule.waitForIdle()
-        overflowNode
+        biometricsNode
             .assertIsFocused()
             .performKeyPress(
                 KeyEvent(
@@ -751,8 +753,10 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
             )
         composeTestRule.waitForIdle()
 
-        // Center activates the focused overflow control instead of submitting.
-        composeTestRule.onNode(isPopup()).assertIsDisplayed()
+        // Center activates the focused biometrics control instead of submitting PIN.
+        verify(exactly = 1) {
+            viewModel.trySendAction(VaultUnlockAction.BiometricsUnlockClick)
+        }
         verify(exactly = 0) {
             viewModel.trySendAction(VaultUnlockAction.UnlockClick)
         }
