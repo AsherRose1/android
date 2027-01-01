@@ -51,6 +51,7 @@ import timber.log.Timber
 import java.security.GeneralSecurityException
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.Cipher
 
@@ -81,7 +82,12 @@ class SettingsRepositoryImpl(
 
     private val unlockMethodMutex = Mutex()
 
-    private val unlockMethodGeneration = AtomicLong(0L)
+    // Scoped per account so an unlock-method change for one account does
+    // not supersede an in-flight setup for a different account.
+    private val unlockMethodGenerations = ConcurrentHashMap<String, AtomicLong>()
+
+    private fun unlockMethodGeneration(userId: String): AtomicLong =
+        unlockMethodGenerations.computeIfAbsent(userId) { AtomicLong(0L) }
 
     override var appLanguage: AppLanguage
         get() = settingsDiskSource.appLanguage ?: AppLanguage.DEFAULT
@@ -760,12 +766,13 @@ class SettingsRepositoryImpl(
         // Capture setup intent before the suspendable SDK lookup so a later
         // Secure PIN request supersedes this older device-login setup instead
         // of being cleared by it when the lookup eventually returns.
-        val setupGeneration = unlockMethodGeneration.incrementAndGet()
+        val generation = unlockMethodGeneration(userId = userId)
+        val setupGeneration = generation.incrementAndGet()
         return unlockMethodMutex.withLock {
             vaultSdkSource
                 .getUserEncryptionKey(userId = userId)
                 .onSuccess { biometricsKey ->
-                    if (unlockMethodGeneration.get() != setupGeneration) {
+                    if (generation.get() != setupGeneration) {
                         return@withLock BiometricsKeyResult.Error(
                             error = IllegalStateException(
                                 "Biometric setup superseded by a newer unlock method request",
@@ -820,10 +827,11 @@ class SettingsRepositoryImpl(
         shouldRequireMasterPasswordOnRestart: Boolean,
     ) {
         val userId = activeUserId ?: return
-        val pinGeneration = unlockMethodGeneration.incrementAndGet()
+        val generation = unlockMethodGeneration(userId = userId)
+        val pinGeneration = generation.incrementAndGet()
         unconfinedScope.launch {
             unlockMethodMutex.withLock {
-                if (unlockMethodGeneration.get() != pinGeneration) return@withLock
+                if (generation.get() != pinGeneration) return@withLock
                 // Never allow a newly set Secure PIN to collide with an existing duress PIN.
                 if (duressPinManager.verifyDuressPin(userId = userId, pin = pin)) {
                     duressPinManager.clearDuressPin(userId = userId)
@@ -835,7 +843,7 @@ class SettingsRepositoryImpl(
                     )
                     .fold(
                         onSuccess = { enrollPinResponse ->
-                            if (unlockMethodGeneration.get() != pinGeneration) return@fold
+                            if (generation.get() != pinGeneration) return@fold
                             authDiskSource.apply {
                                 storeEncryptedPin(
                                     userId = userId,
@@ -875,11 +883,12 @@ class SettingsRepositoryImpl(
 
     override fun clearUnlockPin() {
         val userId = activeUserId ?: return
-        val clearGeneration = unlockMethodGeneration.incrementAndGet()
+        val generation = unlockMethodGeneration(userId = userId)
+        val clearGeneration = generation.incrementAndGet()
         clearUnlockPinLocked(userId = userId)
         unconfinedScope.launch {
             unlockMethodMutex.withLock {
-                if (unlockMethodGeneration.get() == clearGeneration) {
+                if (generation.get() == clearGeneration) {
                     clearUnlockPinLocked(userId = userId)
                 }
             }

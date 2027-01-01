@@ -1362,6 +1362,56 @@ class SettingsRepositoryTest {
 
     @Suppress("MaxLineLength")
     @Test
+    fun `setupBiometricsKey should not be superseded by Secure PIN for another account`() =
+        runTest {
+            val secondUserId = "secondUserId"
+            fakeAuthDiskSource.userState = MOCK_USER_STATE
+            val encryptionKey = CompletableDeferred<Result<String>>()
+            val cipher = mockk<Cipher> {
+                every { doFinal(any()) } returns byteArrayOf(1, 1)
+                every { iv } returns byteArrayOf(2, 2)
+            }
+            coEvery {
+                vaultSdkSource.getUserEncryptionKey(userId = USER_ID)
+            } coAnswers { encryptionKey.await() }
+            coEvery {
+                vaultSdkSource.enrollPin(userId = secondUserId, pin = "1234")
+            } returns EnrollPinResponse(
+                pinProtectedUserKeyEnvelope = "envelope",
+                userKeyEncryptedPin = "encryptedPin",
+            ).asSuccess()
+
+            var setupResult: BiometricsKeyResult? = null
+            val setupJob = launch {
+                setupResult = settingsRepository.setupBiometricsKey(cipher = cipher)
+            }
+            runCurrent()
+            // A Secure PIN request for a different account must not cancel
+            // this account's in-flight biometric setup.
+            fakeAuthDiskSource.userState = MOCK_USER_STATE.copy(
+                activeUserId = secondUserId,
+                accounts = MOCK_USER_STATE.accounts + (secondUserId to MOCK_ACCOUNT),
+            )
+            settingsRepository.storeUnlockPin(
+                pin = "1234",
+                shouldRequireMasterPasswordOnRestart = false,
+            )
+            encryptionKey.complete("asdf1234".asSuccess())
+            setupJob.join()
+            runCurrent()
+
+            assertEquals(BiometricsKeyResult.Success, setupResult)
+            assertTrue(
+                fakeAuthDiskSource.getUserBiometricUnlockKey(userId = USER_ID) != null,
+            )
+            fakeAuthDiskSource.assertEncryptedPin(
+                userId = secondUserId,
+                encryptedPin = "encryptedPin",
+            )
+        }
+
+    @Suppress("MaxLineLength")
+    @Test
     fun `storeUnlockPin when the master password on restart is required should only save an encrypted PIN to disk`() {
         val pin = "1234"
         val userKeyEncryptedPin = "encryptedPin"
