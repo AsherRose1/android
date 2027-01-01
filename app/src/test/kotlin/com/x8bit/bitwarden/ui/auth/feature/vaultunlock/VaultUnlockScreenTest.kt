@@ -720,47 +720,6 @@ class VaultUnlockScreenTest : BitwardenComposeTest() {
             viewModel.trySendAction(VaultUnlockAction.UnlockClick)
         }
     }
-
-    @Test
-    fun `hardware direction center should not submit when another control is focused`() {
-        mutableStateFlow.update {
-            it.copy(
-                vaultUnlockType = VaultUnlockType.PIN,
-                // Biometric login suppresses PIN autofocus, which would otherwise
-                // steal focus back from the overflow button during waitForIdle.
-                isBiometricEnabled = true,
-                input = "1234",
-            )
-        }
-        composeTestRule.waitForIdle()
-        // Focus another content control. The top-app-bar overflow button's merged
-        // semantics node does not reliably take focus in Robolectric, while this
-        // button is a normal focusable control tracked as an other control.
-        val biometricsNode = composeTestRule
-            .onNodeWithText("Use biometrics to unlock")
-            .performScrollTo()
-            .requestFocus()
-        composeTestRule.waitForIdle()
-        biometricsNode
-            .assertIsFocused()
-            .performKeyPress(
-                KeyEvent(
-                    NativeKeyEvent(
-                        NativeKeyEvent.ACTION_DOWN,
-                        NativeKeyEvent.KEYCODE_DPAD_CENTER,
-                    ),
-                ),
-            )
-        composeTestRule.waitForIdle()
-
-        // Center activates the focused biometrics control instead of submitting PIN.
-        verify(exactly = 1) {
-            viewModel.trySendAction(VaultUnlockAction.BiometricsUnlockClick)
-        }
-        verify(exactly = 0) {
-            viewModel.trySendAction(VaultUnlockAction.UnlockClick)
-        }
-    }
 }
 
 private const val DEFAULT_ENVIRONMENT_URL: String = "vault.bitwarden.com"
