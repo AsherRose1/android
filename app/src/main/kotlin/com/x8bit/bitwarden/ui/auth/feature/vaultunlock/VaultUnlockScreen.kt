@@ -437,9 +437,11 @@ private fun handlePinHardwareKeyEvent(
     }
 
     applyPinHardwareKeyAction(
-        digit = digit,
-        isDelete = isDelete,
-        isSubmit = isSubmit,
+        action = PinHardwareKeyAction(
+            digit = digit,
+            isDelete = isDelete,
+            isSubmit = isSubmit,
+        ),
         state = state,
         onInputChanged = onInputChanged,
         onUnlockClick = onUnlockClick,
@@ -463,21 +465,28 @@ private fun Key.isPinSubmitKey(
             (context.isPinFieldFocused ||
                 (state.input.isNotEmpty() && !context.isOtherControlFocused)))
 
+/**
+ * A hardware key press on the PIN unlock screen, classified for dispatch.
+ */
+private data class PinHardwareKeyAction(
+    val digit: Char?,
+    val isDelete: Boolean,
+    val isSubmit: Boolean,
+)
+
 private fun applyPinHardwareKeyAction(
-    digit: Char?,
-    isDelete: Boolean,
-    isSubmit: Boolean,
+    action: PinHardwareKeyAction,
     state: VaultUnlockState,
     onInputChanged: (String) -> Unit,
     onUnlockClick: () -> Unit,
 ) {
     when {
-        digit != null -> onInputChanged(state.input + digit)
-        isDelete -> if (state.input.isNotEmpty()) {
+        action.digit != null -> onInputChanged(state.input + action.digit)
+        action.isDelete -> if (state.input.isNotEmpty()) {
             onInputChanged(state.input.dropLast(1))
         }
 
-        isSubmit -> if (state.input.isNotEmpty()) {
+        action.isSubmit -> if (state.input.isNotEmpty()) {
             onUnlockClick()
         }
     }
