@@ -802,7 +802,7 @@ class CipherListViewExtensionsTest {
             )
         }
 
-        val result = cipher.toLabelIcons(isVfo1FoundationEnabled = true)
+        val result = cipher.toLabelIcons()
 
         assertEquals(expected, result)
     }
@@ -823,7 +823,7 @@ class CipherListViewExtensionsTest {
             )
         }
 
-        val result = cipher.toLabelIcons(isVfo1FoundationEnabled = true)
+        val result = cipher.toLabelIcons()
 
         assertEquals(expected, result)
     }
@@ -864,7 +864,7 @@ class CipherListViewExtensionsTest {
             )
         }
 
-        val result = cipher.toLabelIcons(isVfo1FoundationEnabled = true)
+        val result = cipher.toLabelIcons()
 
         assertEquals(expected, result)
     }

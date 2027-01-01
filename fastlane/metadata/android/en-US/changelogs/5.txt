@@ -1,0 +1,1 @@
+Steward 2026.12.0-steward.5: December upstream sync plus autofill fixes (IPv6 URI matching, TOTP quick tile, Digital Asset Links fallback), Credential Provider blank-name crash fix, large-vault sync memory protection, pasted-password cleanup, TalkBack password semantics, extra FIDO2 browser entries, and PIN unlock reliability fixes.
